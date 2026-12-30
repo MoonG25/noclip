@@ -1411,92 +1411,6 @@ function breakerPanel() {
   return c;
 }
 
-// 스마일러의 얼굴: 검은 바탕 위에 빛나는 눈 둘과 귀까지 찢어진 웃음. 가산 혼합이라 검은색은 보이지 않는다
-function smileFace(open) {
-  const W = 512;
-  const H = 384;
-  const [c, x] = canvas(W, H);
-  x.fillStyle = '#000';
-  x.fillRect(0, 0, W, H);
-  const r = new RNG(303);
-  x.shadowColor = 'rgba(255,250,225,0.9)';
-  // 눈: 동공 없는 하얀 눈. 양쪽 크기가 조금 다르다
-  for (const s of [-1, 1]) {
-    const ex = W / 2 + s * 94;
-    const ey = 112 + (s > 0 ? 6 : 0);
-    const rx = (open ? 34 : 24) + (s > 0 ? 3 : 0);
-    const ry = (open ? 31 : 19) + (s > 0 ? 2 : 0);
-    x.shadowBlur = 30;
-    x.fillStyle = '#fbf6e2';
-    x.beginPath();
-    x.ellipse(ex, ey, rx, ry, s * -0.18, 0, Math.PI * 2);
-    x.fill();
-  }
-  // 웃음: 위아래 두 곡선 사이를 이빨로 채운다
-  const top = (u) => 214 - Math.sin(u * Math.PI) * (open ? 4 : 30) - (1 - Math.sin(u * Math.PI)) * 46;
-  const bot = (u) => 214 + Math.sin(u * Math.PI) * (open ? 120 : 52) - (1 - Math.sin(u * Math.PI)) * 46;
-  const x0 = 48;
-  const x1 = W - 48;
-  const N = open ? 22 : 26;
-  x.shadowBlur = 18;
-  for (let i = 0; i < N; i++) {
-    const ua = i / N;
-    const ub = (i + 1) / N;
-    const ax = x0 + (x1 - x0) * ua;
-    const bx = x0 + (x1 - x0) * ub;
-    const um = (ua + ub) / 2;
-    const t = top(um);
-    const b = bot(um);
-    const tone = 228 + Math.floor(r.next() * 27);
-    x.fillStyle = `rgb(${tone},${tone - 6},${tone - 26})`;
-    if (open) {
-      // 위아래 이빨이 길게 늘어진다
-      const len = (b - t) * (0.32 + r.next() * 0.12);
-      x.beginPath();
-      x.moveTo(ax, t);
-      x.lineTo(bx, t);
-      x.lineTo((ax + bx) / 2 + (r.next() - 0.5) * 4, t + len);
-      x.closePath();
-      x.fill();
-      x.beginPath();
-      x.moveTo(ax, b);
-      x.lineTo(bx, b);
-      x.lineTo((ax + bx) / 2 + (r.next() - 0.5) * 4, b - len * 0.9);
-      x.closePath();
-      x.fill();
-    } else {
-      // 다문 이빨: 크기도 높이도 제각각, 군데군데 빠져 있다
-      if (r.next() < 0.08) continue;
-      const m = (t + b) / 2 + (r.next() - 0.5) * 6;
-      const gap = 1 + r.next() * 3;
-      const lean = (r.next() - 0.5) * 5;
-      const tooth = (y0, y1) => {
-        x.beginPath();
-        x.moveTo(ax + gap, y0);
-        x.lineTo(bx - gap, y0);
-        x.lineTo(bx - gap + lean, y1);
-        x.lineTo(ax + gap + lean, y1);
-        x.closePath();
-        x.fill();
-      };
-      tooth(t + (r.next() - 0.5) * 6, m - 2 - r.next() * 5);
-      tooth(m + 1 + r.next() * 4, b + (r.next() - 0.5) * 6);
-    }
-  }
-  // 입꼬리가 귀 쪽으로 가늘게 찢어진다
-  x.shadowBlur = 10;
-  x.strokeStyle = 'rgba(240,235,215,0.8)';
-  x.lineWidth = 3;
-  for (const s of [-1, 1]) {
-    x.beginPath();
-    const cx = s < 0 ? x0 : x1;
-    x.moveTo(cx, top(0));
-    x.quadraticCurveTo(cx + s * 22, top(0) - 30, cx + s * 30, top(0) - 70);
-    x.stroke();
-  }
-  return c;
-}
-
 export function makeTextures(renderer) {
   const a = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return {
@@ -1543,7 +1457,5 @@ export function makeTextures(renderer) {
     elecBox: toTex(elecBox(), a, { repeat: false }),
     transformer: toTex(transformer(), a),
     breakerPanel: toTex(breakerPanel(), a, { repeat: false }),
-    smile: toTex(smileFace(false), a, { repeat: false }),
-    smileOpen: toTex(smileFace(true), a, { repeat: false }),
   };
 }

@@ -1,6 +1,7 @@
-// 엔티티 공통: 경로 이동, 끼임 처리, 순간이동, 소리 듣기, 조사·수색·배회 루틴.
+// 엔티티 공통: 경로 이동, 끼임 처리, 소리 듣기, 조사·수색·배회 루틴.
 // 종류별 클래스는 _build / update / _animate / jumpscarePose 를 구현한다.
 import * as THREE from 'three';
+import { nextWaypoint, openCenter, visible } from '../horror/creatures/navigation.js';
 
 export const WANDER = 'wander';
 export const INVESTIGATE = 'investigate';
@@ -13,7 +14,7 @@ export function blobShadow(tex, sx, sz, z = 0) {
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({
       color: 0x000000,
-      alphaMap: tex.glow,
+      map: tex.glow,
       transparent: true,
       opacity: 0.6,
       depthWrite: false,
@@ -62,7 +63,12 @@ export class EntityBase {
   }
 
   reset(level, theme) {
-    const c = level.center(...level.entityCell);
+    const c = openCenter(level, level.entityCell) || openCenter(level, level.spawnCell);
+    this.bypass = null;
+    this.nearCooldown = 0;
+    this.closeCall = false;
+    this.reaction = 0;
+    this.travel = 0;
     this.pos.set(c.x, 0, c.z);
     this.mesh.position.copy(this.pos);
     this.cfg = theme.entity;
@@ -105,10 +111,13 @@ export class EntityBase {
   }
 
   // 아직 잠들어 있으면 true. 깨어나는 프레임에 'awake' 이벤트
-  _sleeping(dt, ev) {
+  _sleeping(dt, ev, player) {
+    this.nearCooldown -= dt;
+    this.reaction -= dt;
     if (this.active) return false;
     this.grace -= dt;
-    if (this.grace > 0) return true;
+    if (this.grace > 0 || this.pos.distanceTo(player.pos) < 7) return true;
+    this.reaction = 1.55;
     this.active = true;
     this.mesh.visible = true;
     this.syncMesh();
@@ -120,7 +129,7 @@ export class EntityBase {
     const dx = player.pos.x - this.pos.x;
     const dz = player.pos.z - this.pos.z;
     this.dist = Math.hypot(dx, dz);
-    this.los = this.dist < 40 && level.lineOfSight(this.pos.x, this.pos.z, player.pos.x, player.pos.z);
+    this.los = this.dist < 40 && visible(level, this.pos, player.pos, this.dist);
     return { dx, dz };
   }
 
@@ -152,20 +161,6 @@ export class EntityBase {
     return true;
   }
 
-  _teleportNear(level, player) {
-    const [px, py] = level.cellAt(player.pos.x, player.pos.z);
-    for (let i = 0; i < 12; i++) {
-      const [cx, cy] = level.randomCellAround(px, py, 5, 8, this.passable(level));
-      const c = level.center(cx, cy);
-      if (!level.lineOfSight(c.x, c.z, player.pos.x, player.pos.z)) {
-        this.pos.set(c.x, 0, c.z);
-        this.path = [];
-        this.syncMesh();
-        return;
-      }
-    }
-  }
-
   // 추격 대상이 아닐 때의 조사 → 수색 → 배회 루틴
   _routine(dt, level, player, ex, ey) {
     let target = null;
@@ -192,12 +187,15 @@ export class EntityBase {
         this.path = level.findPath(ex, ey, ...c, this.passable(level));
         if (Math.random() < 0.35) this.pauseT = 1.5 + Math.random() * 3.5;
       }
-      // 너무 멀리서 헤매면 플레이어 근처(보이지 않는 곳)로 옮겨온다
+      // 먼 구역에서는 수집품이나 출구 쪽으로 순찰한다. 플레이어의 좌표를 목표로 쓰지 않는다.
       if (this.dist > 34) {
         this.farT += dt;
-        if (this.farT > 35) {
+        if (this.farT > 17) {
           this.farT = 0;
-          this._teleportNear(level, player);
+          const patrol = level.items.filter(it => !it.taken && it.type === level.theme.goal.item);
+          const dest = patrol[Math.floor(Math.random() * patrol.length)] || level.exit;
+          const near = level.randomCellAround(...level.cellAt(dest.x, dest.z), 1, 3, this.passable(level));
+          this.path = level.findPath(ex, ey, ...near, this.passable(level));
         }
       } else this.farT = 0;
     }
@@ -223,38 +221,44 @@ export class EntityBase {
   // 경로 또는 직선 목표로 이동. 움직였으면 true
   _move(dt, level, target, speed, face, canMove = true) {
     if (!target && this.path.length) {
-      const c = level.center(...this.path[0]);
-      if (Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 0.35) this.path.shift();
+      const c = openCenter(level, this.path[0]);
+      if (!c || Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 0.35) this.path.shift();
       else target = c;
     }
     this.pauseT -= dt;
+    this.travel = 0;
+    const beforeX = this.pos.x, beforeZ = this.pos.z;
     let moving = false;
-    if (canMove && target && (this.pauseT <= 0 || this.state === CHASE)) {
+    const trying = canMove && target && (this.pauseT <= 0 || this.state === CHASE) && (this.reaction <= 0 || this.fleeing);
+    if (trying) {
+      target = nextWaypoint(this, level, target, dt);
       this.speed += (speed - this.speed) * Math.min(1, dt * 2.5);
       const tx = target.x - this.pos.x;
       const tz = target.z - this.pos.z;
       const tl = Math.hypot(tx, tz);
       if (tl > 0.01) {
-        const step = Math.min(tl, this.speed * dt);
+        const step = Math.min(tl, this.speed * dt, 0.22);
         this.pos.x += (tx / tl) * step;
         this.pos.z += (tz / tl) * step;
         this.yaw = angleLerp(this.yaw, Math.atan2(tx, tz), Math.min(1, dt * 6));
-        moving = true;
       }
-      level.collide(this.pos, 0.28, true);
+      level.collide(this.pos, 0.245);
+      if (level.hitsCollider(this.pos.x, this.pos.z, 0.244)) {
+        this.pos.x = beforeX;
+        this.pos.z = beforeZ;
+      }
+      this.travel = Math.hypot(this.pos.x - beforeX, this.pos.z - beforeZ);
+      moving = this.travel > 0.0001;
     } else {
       this.speed *= Math.max(0, 1 - dt * 5);
       if (canMove && face) this.yaw = angleLerp(this.yaw, Math.atan2(face.x - this.pos.x, face.z - this.pos.z), Math.min(1, dt * 3));
     }
 
-    // 끼임 감지: 1.2초 동안 거의 못 움직였으면 셀 중앙 쪽으로 빼낸다
+    // 끼임 감지: 막힌 경로만 버리고 위치는 그대로 유지한다
     this.stuckT += dt;
     if (this.stuckT > 1.2) {
-      if (moving && Math.hypot(this.pos.x - this.stuckRef.x, this.pos.z - this.stuckRef.z) < 0.25) {
-        const [cx, cy] = level.cellAt(this.pos.x, this.pos.z);
-        const c = level.center(cx, cy);
-        this.pos.x += (c.x - this.pos.x) * 0.5;
-        this.pos.z += (c.z - this.pos.z) * 0.5;
+      if (trying && Math.hypot(this.pos.x - this.stuckRef.x, this.pos.z - this.stuckRef.z) < 0.25) {
+        this.bypass = null;
         this.path = [];
       }
       this.stuckT = 0;
@@ -264,7 +268,7 @@ export class EntityBase {
   }
 
   _footstep(dt, stride, ev) {
-    this.stepT += this.speed * dt;
+    this.stepT += this.travel;
     if (this.stepT > stride) {
       this.stepT = 0;
       ev.push('step');

@@ -1,27 +1,40 @@
-// LEVEL 3 · 스마일러
-// 어둠 속에서만 움직이는 웃는 얼굴. 정상 등이 켜진 칸으로는 들어오지 못하고, 불빛 가장자리에서 기다린다.
-// 손전등을 보고 온다: 켜고 있으면 멀리서도 보고, 벽 너머에서도 불빛 쪽으로 다가온다.
-// 차단기를 올려 등이 들어오면 그 자리에서 쉿 소리를 내며 어둠으로 달아난다.
+// LEVEL 3 · 허물 (THE MOLT)
+import { startHunt, hunt } from '../horror/creatures/moltHunt.js';
 import * as THREE from 'three';
-import { EntityBase, CHASE } from './base.js';
+import { EntityBase, CHASE, blobShadow } from './base.js';
+import { segment, breastbone, rigidParts } from '../horror/creatures/sculpt.js';
+import { buildGrip, resetGrip, pullFace, RIP_AT } from '../horror/creatures/smilerGrip.js';
+import { buildHead } from '../horror/creatures/smilerHead.js';
+import { contactCheck } from '../horror/creatures/navigation.js';
 
 const _v = new THREE.Vector3();
 
-export class Smiler extends EntityBase {
+export class Molt extends EntityBase {
   get awakeMessage() {
-    return '…어둠 속에서 무언가 웃고 있다';
+    return '허물  ·  불빛 끝에 누군가 서 있다';
   }
 
   // 길을 찾을 때 켜진 등 아래 칸은 지나지 않는다
   passable(level) {
+    if (this.shedReady) return null;
     const W = level.W;
     return (i) => !level.isLit(i % W, (i / W) | 0);
   }
 
   _build(tex) {
     const g = new THREE.Group();
-    // 몸은 빛을 반사하지 않는 검은 형체. 손전등을 비추면 사람 모양의 구멍처럼 보인다
-    const black = new THREE.MeshBasicMaterial({ color: 0x020203 });
+    // 손전등을 가까이 대도 시선이 얼굴에 머물도록 몸통의 반사광을 억제한다.
+    const black = new THREE.MeshPhongMaterial({ color: 0x060607, specular: 0x030304, shininess: 24 });
+    this.boneLight = { value: 0 };
+    black.onBeforeCompile = shader => {
+      shader.uniforms.boneLight = this.boneLight;
+      shader.fragmentShader = 'uniform float boneLight;\n' + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float brightest = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b);
+        outgoingLight *= mix(1./(1.+95.*brightest), 1.52/(1.+6.*brightest), boneLight);
+        #include <opaque_fragment>
+      `);
+    };
     const body = new THREE.Group();
     g.add(body);
     this.body = body;
@@ -39,66 +52,44 @@ export class Smiler extends EntityBase {
     };
     // 가늘고 긴 다리
     this.legs = [];
+    this.knees = [];
     for (const s of [-1, 1]) {
       const hip = pivot(s * 0.1, 1.0, 0);
-      mesh(new THREE.CylinderGeometry(0.06, 0.035, 1.0, 6), 0, -0.5, 0, hip);
+      mesh(segment([0.043, 0.04, 0.054, 0.082, 0.066], 0.51, -0.028), 0, 0, 0, hip);
+      const knee = pivot(0, -0.51, 0, hip);
+      mesh(segment([0.001, 0.026, 0.023, 0.05, 0.046, 0.044], 0.5, 0.052), 0, 0, 0, knee);
+      this.knees.push(knee);
       this.legs.push(hip);
     }
     // 앞으로 굽은 몸통
     const torso = pivot(0, 1.0, 0);
     this.torso = torso;
-    const chest = mesh(new THREE.CylinderGeometry(0.2, 0.11, 0.8, 8), 0, 0.4, 0, torso);
-    chest.scale.z = 0.6;
+    const chest = mesh(segment([0.15,0.154,0.133,0.127,0.143,0.176,0.207,0.213,0.07], 0.88, 0.078), 0, 0.82, 0, torso);
+    chest.scale.z = 0.5;
     // 무릎까지 늘어진 팔
     this.arms = [];
+    this.elbows = [];
+    this.grips = [];
+    const head = pivot(0, 0.996, 0.045, torso);
     for (const s of [-1, 1]) {
-      const sh = pivot(s * 0.22, 0.76, 0, torso);
-      mesh(new THREE.CylinderGeometry(0.04, 0.025, 1.05, 6), 0, -0.52, 0, sh);
-      // 손가락처럼 갈라진 끝
-      for (const f of [-1, 0, 1]) {
-        const fg = mesh(new THREE.CylinderGeometry(0.012, 0.004, 0.2, 4), f * 0.025, -1.12, 0, sh);
-        fg.rotation.z = f * 0.18;
-      }
+      const sh = pivot(s * 0.204, 0.687 + 0.026 * s, -0.016, torso);
+      const shoulder = mesh(new THREE.SphereGeometry(0.078, 14, 10), s * 0.174, 0.682 + 0.022 * s, -0.018, torso);
+      shoulder.scale.set(1.32, 0.97, 0.92);
+      shoulder.rotation.z = -0.32 * s;
+      const length = 0.6 + s * 0.044;
+      mesh(segment([0.045,0.024,0.031,0.039,0.074,0.055], length, 0.042), 0, 0, 0, sh);
+      const elbow = pivot(0, -length, 0, sh);
+      mesh(segment([0.037,0.017,0.02,0.034,0.05,0.037], 0.57, 0.04), 0, 0, 0, elbow);
+      this.grips.push(buildGrip(elbow,s,head));
+      this.elbows.push(elbow);
       this.arms.push(sh);
     }
-    mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.16, 6), 0, 0.86, 0, torso);
-    const head = pivot(0, 1.02, 0.04, torso);
-    mesh(new THREE.SphereGeometry(0.2, 12, 10), 0, 0, 0, head).scale.set(1, 1.15, 0.9);
-    // 얼굴: 안개에 묻히지 않고 가산 혼합으로 빛난다 (검은 부분은 보이지 않는다)
-    this.faceMat = new THREE.MeshBasicMaterial({
-      map: tex.smile,
-      transparent: true,
-      opacity: 1,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-    });
-    // 색을 1보다 크게 줘서 어둠 속에서 하얗게 타오르게 한다. 웃음은 머리보다 넓다
-    this.faceMat.color.setRGB(1.7, 1.65, 1.5);
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.675), this.faceMat);
-    this.face.position.set(0, -0.04, 0.26);
-    this.face.renderOrder = 10;
-    // 얼굴 뒤의 어둠: 머리보다 넓은 웃음이 검은 바탕 위에 떠 있게 한다 (작은 머리가 웃음 사이로 비치지 않게)
-    this.voidMat = new THREE.MeshBasicMaterial({ color: 0x020203, alphaMap: tex.shade, transparent: true, depthWrite: false });
-    this.void = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.8), this.voidMat);
-    this.void.position.set(0, -0.04, 0.245);
-    this.void.renderOrder = 9;
-    head.add(this.void, this.face);
-    this.halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: tex.glow,
-        color: 0xfff2d0,
-        transparent: true,
-        opacity: 0.12,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        fog: false,
-      }),
-    );
-    this.halo.position.set(0, -0.02, 0.15);
-    this.halo.scale.setScalar(1.3);
-    head.add(this.halo);
+    mesh(segment([0.081, 0.062, 0.06, 0.074], 0.33, 0.009), 0, 1.03, 0.026, torso);
+    breastbone(torso, black);
+    rigidParts(torso);
+    this.setJaw = buildHead(head,this.grips);
     this.head = head;
+    g.add(blobShadow(tex, 1.14, 1.42));
     g.visible = false;
     return g;
   }
@@ -114,11 +105,21 @@ export class Smiler extends EntityBase {
     this.blinkT = 3;
     this.fadeK = 1;
     this.tilt = 0;
+    this.lean = 0;
+    this.torso.rotation.set(0, 0, 0);
     this.tiltT = 2;
-    this.face.scale.setScalar(1);
-    this.faceMat.map = this.tex.smile;
-    this.faceMat.depthTest = true;
-    this.voidMat.depthTest = true;
+    this.gape = 0;
+    this.tension = 0;
+    this.reach = 0;
+    this.focus = null;
+    this.charge = 0;
+    this.tripped = false;
+    this.shedReady = false;
+    this.peel = 0;
+    this.grips.forEach(resetGrip);
+    this.head.position.y = .996;
+    this.boneLight.value = 0;
+    this.setJaw(0);
   }
 
   syncMesh() {
@@ -126,20 +127,32 @@ export class Smiler extends EntityBase {
   }
 
   // 가장 가까운 어두운 칸 (불빛을 피해 달아날 곳, 불빛 밖에서 기다릴 곳)
-  _darkNear(level, cx, cy) {
+  _darkNear(level, cx, cy, from = null) {
     const { dist } = level.bfs(cx, cy);
+    // 밝은 구역 반대편의 고립된 어둠을 택하지 않는다.
+    const walk = from && level.bfs(...from, -1, -1, this.passable(level)).dist;
     let best = -1;
     for (let i = 0; i < dist.length; i++) {
-      if (dist[i] < 0 || level.isLit(i % level.W, (i / level.W) | 0)) continue;
-      if (best < 0 || dist[i] < dist[best]) best = i;
+      if (dist[i] < 0 || walk?.[i] < 0 || level.isLit(i % level.W, (i / level.W) | 0)) continue;
+      if (best < 0 || dist[i] < dist[best] || (walk && dist[i] === dist[best] && walk[i] < walk[best])) best = i;
     }
     return best < 0 ? null : [best % level.W, (best / level.W) | 0];
   }
 
-  update(dt, { level, player, time, camera }) {
+  hear(...args) {
+    return !this.shedReady && super.hear(...args);
+  }
+
+  update(dt, context) {
+    const { level, player, time, camera, have = 0 } = context;
     const ev = [];
-    if (this._sleeping(dt, ev)) return ev;
+    if (!this.shedReady && level.goalTotal > 0 && have * 2 > level.goalTotal) startHunt(this);
+    if (this._sleeping(dt, ev, player)) return ev;
     this._sense(player, level);
+    if (this.shedReady) {
+      hunt(this, dt, context, ev);
+      return this._flush(ev);
+    }
     const cfg = this.cfg;
     const [ex, ey] = level.cellAt(this.pos.x, this.pos.z);
     const [px, py] = level.cellAt(player.pos.x, player.pos.z);
@@ -169,6 +182,7 @@ export class Smiler extends EntityBase {
       this.lostT = 0;
       if (this.state !== CHASE) {
         this.state = CHASE;
+        this.reaction = Math.max(this.reaction, 0.44);
         this.path = [];
         this.repath = 0;
         ev.push('chase');
@@ -213,7 +227,7 @@ export class Smiler extends EntityBase {
           this.repath -= dt;
           if (this.repath <= 0) {
             this.repath = 0.5;
-            const d = this._darkNear(level, tx, ty);
+            const d = this._darkNear(level, tx, ty, [ex, ey]);
             this.path = d ? level.findPath(ex, ey, ...d, this.passable(level)) : [];
           }
           if (!this.path.length) {
@@ -229,15 +243,18 @@ export class Smiler extends EntityBase {
     this.blockT -= dt;
     const bx = this.pos.x;
     const bz = this.pos.z;
-    const moving = this._move(dt, level, target, speed, player.pos);
+    let moving = this._move(dt, level, target, speed, player.pos);
     if (!this.fleeing) {
       const [nx, ny] = level.cellAt(this.pos.x, this.pos.z);
       if ((nx !== ex || ny !== ey) && level.isLit(nx, ny)) {
         this.pos.x = bx;
         this.pos.z = bz;
+        this.travel = 0;
+        moving = false;
+        this.lurking = sees;
         // 곧장 가는 길이 불빛에 막혔다: 잠시 어둠을 따라 돌아간다
         this.blockT = 1.2;
-        this.repath = 0;
+        if (!this.lurking) this.repath = 0;
       }
     }
     if (moving) this._footstep(dt, this.state === CHASE ? 1.1 : 1.5, ev);
@@ -254,7 +271,7 @@ export class Smiler extends EntityBase {
       if (this.dist > 14) this.lurkSaid = false;
     }
 
-    if (!this.fleeing && this.dist < 0.9 && this.los) ev.push('caught');
+    contactCheck(this, level, player, ev, !playerLit && !this.fleeing, 0.9);
     this._animate(dt, time, camera, moving);
     return this._flush(ev);
   }
@@ -267,15 +284,7 @@ export class Smiler extends EntityBase {
   }
 
   jumpscarePose() {
-    this.faceMat.map = this.tex.smileOpen;
-    this.faceMat.opacity = 1;
-    this.voidMat.opacity = 1;
-    // 코앞까지 덮친 순간에는 굽은 몸통·목이 웃음을 가리지 않게 얼굴을 맨 위에 그린다
-    this.faceMat.depthTest = false;
-    this.voidMat.depthTest = false;
-    this.face.scale.setScalar(1.35);
-    this.halo.material.opacity = 0.3;
-    this.torso.rotation.x = 0.35;
+    // 시점은 이전 프레임의 실제 머리 위치를 따라간다. 몸을 굽히는 시점은 contactPose가 정한다.
     for (let i = 0; i < 2; i++) {
       this.arms[i].rotation.x = -1.2;
       this.arms[i].rotation.z = (i ? -1 : 1) * 0.35;
@@ -288,36 +297,65 @@ export class Smiler extends EntityBase {
 
   _animate(dt, time, camera, moving) {
     const chase = this.state === CHASE;
-    this.faceMat.map = this.fleeing ? this.tex.smileOpen : this.tex.smile;
-    this.face.scale.setScalar(1);
-    this.halo.material.opacity = 0.12;
-    this.walk += this.speed * dt * 2.2;
+    const change = THREE.MathUtils.smoothstep(this.peel, .08, .84);
+    const pull = Math.sin(change * Math.PI);
+    const hand = THREE.MathUtils.smoothstep(this.peel, .46, .84);
+    const kick = (at) => {
+      const u = Math.max(0,this.peel - at);
+      return Math.sin(46*u)*Math.exp(-u*19);
+    };
+    const flinch = kick(RIP_AT[0]+.025) - kick(RIP_AT[1]+.025);
+    this.head.position.y = .996 + .04 * change;
+    this.boneLight.value = change;
+    this.walk += this.travel * 3.85;
     const w = this.walk;
     const k = moving ? Math.min(1, this.speed / 1.5) : 0;
-    // 발이 바닥에 거의 닿지 않는 듯 미끄러지며 위아래로 출렁인다
-    this.mesh.position.set(this.pos.x, Math.sin(time * 1.4) * 0.03, this.pos.z);
+    this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = this.yaw;
-    this.legs[0].rotation.x = Math.sin(w) * 0.25 * k;
-    this.legs[1].rotation.x = -Math.sin(w) * 0.25 * k;
-    this.torso.rotation.x = chase ? 0.42 : 0.18;
+    const height = 0.944 - Math.abs(Math.sin(w)) * 0.058 * k;
+    this.body.position.y = height - 1;
+    const lunging = chase && !this.lurking && this.reaction <= 0;
+    this.reach += ((lunging ? 1 : 0) - this.reach) * (1 - Math.exp(-dt * 10));
+    const a = this.reach, b = 1 - a;
+    const rest = (human, bare) => b * THREE.MathUtils.lerp(human, bare, hand);
+    this.torso.rotation.x = 0.13 + this.reach * 0.13;
+    this.torso.rotation.z = THREE.MathUtils.lerp(
+      Math.sin(time * 1.25) * 0.008 + (this.lurking ? -0.11 : 0.024),
+      Math.sin(time * 1.9) * 0.024 + (this.lurking ? -0.18 : 0.052), change);
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1;
-      if (chase) {
-        this.arms[i].rotation.x = -0.6 + Math.sin(w * 2 + i) * 0.25;
-        this.arms[i].rotation.z = s * 0.25;
-      } else {
-        this.arms[i].rotation.x = Math.sin(time * 0.8 + i * 1.7) * 0.08 + Math.sin(w + i * Math.PI) * 0.15 * k;
-        this.arms[i].rotation.z = s * 0.05;
-      }
+      const lift = 0.12 * Math.max(0, -s * Math.cos(w)) * k;
+      const y = height - lift;
+      const z = s * Math.sin(w) * 0.38 * k;
+      const bend = Math.acos(THREE.MathUtils.clamp((y*y + z*z - 0.51**2 - 0.5**2) / (2 * 0.51 * 0.5), -1, 1));
+      this.legs[i].rotation.x = Math.atan2(z, y) + Math.atan2(0.5 * Math.sin(bend), 0.51 + 0.5 * Math.cos(bend));
+      this.knees[i].rotation.x = -bend;
+      const swing = Math.sin(w + i * Math.PI) * k;
+      // 양손을 놓으면 한 손은 턱 옆에 남는다.
+      this.arms[i].rotation.set(
+        rest(i ? .06 : .24, i ? .02 : .01) - a * (.57 + .1*change) + swing * (.08 + .05*change + a*.25),
+        i ? -.19*b : rest(.11,.07),
+        rest(i ? .12 : -.17, i ? .2 : -.39) - a*s*(.31 + .09*s + change*(.18+.07*s)),
+      );
+      this.elbows[i].rotation.set(
+        rest(i ? -.26 : -.52, i ? -.33 + .05*Math.sin(time*1.7) : -2.62) - a * (.53 + swing*.31),
+        i ? b*.21 : 0,
+        rest(i ? -.1 : .12, i ? -.18 : -.054) + a*(.22 + .07*change)*s,
+      );
     }
     // 웃음은 늘 나를 본다. 고개는 가끔 천천히 기운다
     this.tiltT -= dt;
     if (this.tiltT <= 0) {
       this.tiltT = 2 + Math.random() * 4;
-      this.tilt = (Math.random() - 0.5) * 0.9;
+      this.tilt = (Math.random() - 0.5) * 0.22;
     }
     this.head.lookAt(camera.getWorldPosition(_v));
-    this.head.rotateZ(this.tilt * (chase ? 0.4 : 1));
+    const idle = this.tilt * (chase ? .4 : 1);
+    const inclination = THREE.MathUtils.lerp(this.lurking && this.lurkT > 1.3 ? -.29 : idle,
+      this.lurking ? .37 : idle*2.9, change);
+    this.lean += (inclination - this.lean) * (1 - Math.exp(-dt * 1.8));
+    this.head.rotateZ(this.lean + pull*(.23-.51*change) - .245*flinch);
+    this.head.rotateX((.046 + .032*this.reach)*(1-change) - .081*pull - .09*Math.abs(flinch));
     // 배회할 때는 가끔 웃음이 꺼졌다가 다시 떠오른다 (어디 있는지 놓치게)
     this.blinkT -= dt;
     let want = 1;
@@ -326,7 +364,15 @@ export class Smiler extends EntityBase {
       if (this.blinkT <= 0) this.blinkT = 4 + Math.random() * 7;
     }
     this.fadeK += (want - this.fadeK) * Math.min(1, dt * 6);
-    this.faceMat.opacity = this.fadeK * (0.92 + Math.random() * 0.08);
-    this.voidMat.opacity = this.fadeK;
+    // 눈가가 굳은 채 입꼬리만 뒤늦게 올라가고, 턱은 거의 움직이지 않는다.
+    const near = 1 - THREE.MathUtils.smoothstep(this.dist, 1.9, 5.8);
+    const target = this.fleeing ? 0 : 0.18 + 0.64 * near + (this.lurking ? 0.13 : 0);
+    this.tension += (target - this.tension) * (1 - Math.exp(-dt * 1.4));
+    const gape = THREE.MathUtils.lerp(this.reach*.19, this.fleeing ? .48 : .008 + this.reach*.038, change);
+    this.gape += (gape - this.gape) * (1 - Math.exp(-dt*(3+2*change)));
+    const reflection = THREE.MathUtils.lerp(.41 + 1.65*THREE.MathUtils.smoothstep(this.dist,1.1,4.5),
+      .68 + .54*THREE.MathUtils.smoothstep(this.dist,2,6), change);
+    this.setJaw(this.gape + .19*Math.abs(flinch), this.fadeK * reflection, this.tension + (1-this.tension)*pull, this.peel);
+    pullFace(this);
   }
 }

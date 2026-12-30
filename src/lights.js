@@ -21,6 +21,7 @@ export class LightRig {
   setLevel(level) {
     const t = level.theme;
     this.level = level;
+    this.blackout = 0;
     this.base = t.lights.intensity;
     for (const l of this.lights) {
       l.color.setHex(t.lights.color);
@@ -29,7 +30,7 @@ export class LightRig {
     this.hemi.color.setHex(t.ambient.sky);
     this.hemi.groundColor.setHex(t.ambient.ground);
     this.hemi.intensity = t.ambient.intensity;
-    this.ambientBase = t.ambient.intensity;
+    this.ambientBase = t.ambient.intensity * (t.water ? 1.26 : t.id === 'lobby' ? 0.7 : 1);
   }
 
   // 정전 연출 (0~1). 엔티티가 처음 깨어날 때 쓴다.
@@ -46,6 +47,7 @@ export class LightRig {
     const fl = (entity.cfg && entity.cfg.flicker) || { radius: 7, chance: 0.85 };
     this.blackout = Math.max(0, this.blackout - dt);
     const out = this.blackout > 0;
+    lv.reduceFlash = this.reduceFlash;
     const slot = Math.floor(time * 14);
 
     for (let i = 0; i < fx.length; i++) {
@@ -63,6 +65,8 @@ export class LightRig {
         if (hash1(slot * 1.7 + f.phase) < p) b = 0.05;
       }
       if (out) b = 0;
+      if (this.reduceFlash && f.state !== 0) b = Math.max(b, 0.78);
+      b *= 1 - (f.dip || 0) * (this.reduceFlash ? 0.22 : 1);
       if (Math.abs(b - f.b) > 0.01) {
         f.b = b;
         lv.setFixture(i, b);
@@ -97,11 +101,12 @@ export class LightRig {
       }
       const f = n[1];
       l.position.set(n[2], lv.wallH - 0.35, n[3]);
-      l.intensity = this.base * f.b;
+      if (f.tint) l.color.copy(f.tint);
+      l.intensity = this.base * f.b * (f.watts || 1);
       local += f.b * Math.max(0, 1 - Math.sqrt(n[0]) / 7);
     }
     this.localLight = Math.min(1, local);
-    this.hemi.intensity = this.ambientBase * (out ? 0.15 : 1);
+    this.hemi.intensity = this.ambientBase * (out && !this.reduceFlash ? 0.15 : 1);
     return this.localLight;
   }
 }

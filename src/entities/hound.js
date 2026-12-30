@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EntityBase, WANDER, CHASE, SEARCH, blobShadow } from './base.js';
+import { contactCheck } from '../horror/creatures/navigation.js';
+import { rigidParts, tendons } from '../horror/creatures/sculpt.js';
+import { dressHound, listenPose, release, skull } from '../horror/creatures/houndAnatomy.js';
 
 const ARM_UP = -0.25; // 위팔: 살짝 앞으로
 const ARM_FORE = 0.35; // 아래팔: 뒤로 꺾여 바닥을 짚는다
@@ -78,7 +81,6 @@ function limb(profile) {
   );
 }
 
-const lerp = (a, b, t) => a + (b - a) * t;
 const RISE = 1.25; // 일어설 때 몸통을 세우는 각도
 
 export class Hound extends EntityBase {
@@ -92,11 +94,11 @@ export class Hound extends EntityBase {
     const g = new THREE.Group();
     g.position.z = -0.45;
     root.add(g);
-    const skin = new THREE.MeshLambertMaterial({ map: tex.houndSkin, side: THREE.DoubleSide });
+    const skin = new THREE.MeshPhongMaterial({ map: tex.houndSkin, color: 0xb6aaa0, side: THREE.DoubleSide, specular: 0x432f28, shininess: 27 });
     const nail = new THREE.MeshLambertMaterial({ color: 0x1a1212 });
     const hairMat = new THREE.MeshLambertMaterial({ color: 0x0b0908 });
     // 인형처럼 얼굴은 약하게 스스로 빛나게 해서 어두운 곳에서도 읽히게 한다
-    this.faceMat = new THREE.MeshLambertMaterial({ map: tex.houndFace, emissive: 0x3a332b });
+    this.faceMat = new THREE.MeshPhongMaterial({ map: tex.houndFace, vertexColors:true, emissive: 0x0e0b0b, specular:0x191213 });
     const add = (parent, geo, mat, x = 0, y = 0, z = 0) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -145,6 +147,8 @@ export class Hound extends EntityBase {
       }
     }
 
+    rigidParts(hips);
+    this.ribs = tendons(hips, skin);
     // 앞다리: 사람 팔. 팔꿈치가 뒤로 꺾여 손바닥으로 바닥을 짚는다
     this.arms = [];
     for (const s of [-1, 1]) {
@@ -158,6 +162,9 @@ export class Hound extends EntityBase {
       add(el, limb([[0.024, -0.38], [0.03, -0.3], [0.04, -0.12], [0.037, 0]]), skin);
       const wr = pivot(el, 0, -0.38, 0);
       this._hand(wr, skin, nail, add, s);
+      rigidParts(wr);
+      rigidParts(sh);
+      rigidParts(el);
       this.arms.push({ sh, el, wr });
     }
 
@@ -173,6 +180,8 @@ export class Hound extends EntityBase {
       add(kn, limb([[0.028, -0.47], [0.034, -0.4], [0.05, -0.22], [0.055, -0.1], [0.045, 0]]), skin);
       const an = pivot(kn, 0, -0.47, 0);
       this._foot(an, skin, nail, add);
+      rigidParts(an);
+      rigidParts(kn);
       this.legs.push({ hip, kn, an });
     }
 
@@ -184,13 +193,14 @@ export class Hound extends EntityBase {
     const face = pivot(head, 0, 0, 0);
     face.scale.setScalar(1.7);
     const SC = new THREE.Vector3(0.86, 1.06, 0.95);
-    add(face, new THREE.SphereGeometry(0.1, 28, 18), this.faceMat).scale.copy(SC);
+    add(face, skull(), this.faceMat).scale.copy(SC);
     const front = Math.PI / 2;
     const win = 1.2;
     add(face, new THREE.SphereGeometry(0.106, 20, 12, front + win / 2, Math.PI * 2 - win, 0, Math.PI * 0.62), hairMat).scale.copy(SC);
-    add(face, new THREE.SphereGeometry(0.108, 20, 6, 0, Math.PI * 2, 0, Math.PI * 0.22), hairMat).scale.copy(SC);
+    add(face, new THREE.SphereGeometry(0.109, 28, 10, 0, Math.PI * 2, 0, Math.PI * 0.29), hairMat).scale.copy(SC);
     this.hair = this._hair(face, hairMat, SC);
-    root.add(blobShadow(tex, 1.0, 2.0, -0.2));
+    dressHound(this,root,face,skin,hairMat,blobShadow,tex);
+    root.add(blobShadow(tex, 2.25, 2.95, -0.68));
     root.scale.setScalar(1.15);
     return root;
   }
@@ -252,6 +262,16 @@ export class Hound extends EntityBase {
       geo.translate(0, -len / 2, 0);
       geo.applyQuaternion(q.setFromUnitVectors(up, dir));
       geo.translate(root.x, root.y, root.z);
+      // 뒤쪽 가닥은 바닥에 닿은 길이만큼 뒤로 끌린다.
+      const p = geo.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const drop = -p.getY(j) * Math.cos(HEAD_X) + p.getZ(j) * Math.sin(HEAD_X);
+        if (drop > 0.332) {
+          const extra = drop - 0.332;
+          p.setY(j, p.getY(j) + extra * 0.77);
+          p.setZ(j, p.getZ(j) - extra);
+        }
+      }
       if (fringe) fringeGeos.push({ geo, left: root.x < 0 });
       else geos.push(geo);
     }
@@ -276,10 +296,14 @@ export class Hound extends EntityBase {
     super.reset(level, theme);
     this.listenT = 0;
     this.listenYaw = 0;
+    this.scentT = 0;
+    this.fold = 0;
     this.huntTarget = null;
     this.hips.rotation.set(0, 0, 0);
     this.rise = 0;
     this.fringe.visible = true;
+    this.faceMat.color.setScalar(1);
+    this.openJaw(0);
     this.setScream(false);
   }
 
@@ -299,7 +323,10 @@ export class Hound extends EntityBase {
     if (d > eff) return false;
     // 가까운 소리거나 이미 뭔가 들은 상태면 곧장 달려든다
     if (d < eff * 0.55 || this.state !== WANDER) {
-      if (this.state !== CHASE) this.pending.push('chase');
+      if (this.state !== CHASE) {
+        this.pending.push('chase');
+        this.reaction = Math.max(this.reaction, 0.48);
+      }
       this.state = CHASE;
       this.huntTarget = { x, z };
       this.repath = 0;
@@ -315,10 +342,18 @@ export class Hound extends EntityBase {
 
   update(dt, { level, player, time, camera }) {
     const ev = [];
-    if (this._sleeping(dt, ev)) return ev;
+    if (this._sleeping(dt, ev, player)) return ev;
     this._sense(player, level);
     this.listenT -= dt;
     const [ex, ey] = level.cellAt(this.pos.x, this.pos.z);
+    const narrow = level.hitsCollider(this.pos.x, this.pos.z, 0.85);
+    this.fold += (Number(narrow) - this.fold) * Math.min(1, dt * 6);
+    // 바로 옆의 숨소리에는 고개를 돌리기만 한다. 추적하려면 발소리가 필요하다.
+    this.scentT -= dt;
+    if (!this.chasing && this.los && this.dist < 2.3 && this.listenT <= 0 && this.scentT <= 0) {
+      this._listen(player.pos.x, player.pos.z, 1.85, ev);
+      this.scentT = 9;
+    }
     let target = null;
     let speed = this.cfg.wander;
 
@@ -344,18 +379,21 @@ export class Hound extends EntityBase {
       ({ target, speed } = this._routine(dt, level, player, ex, ey));
     }
 
-    const moving = this._move(dt, level, target, speed, null, true);
+    const moving = this._move(dt, level, target, speed, null, this.listenT <= 0);
     if (moving) this._footstep(dt, this.state === CHASE ? 1.3 : 0.8, ev);
     // 벽 너머로는 잡지 못한다
-    if (this.dist < 0.95 && this.los) ev.push('caught');
+    contactCheck(this, level, player, ev, this.listenT <= 0, this.chasing ? 0.9 : 0.66);
     this._animate(dt, time, moving);
     return this._flush(ev);
   }
 
   jumpscarePose() {
+    release(this);
     this.syncMesh();
     this.setScream(true);
     this.fringe.visible = false;
+    this.faceMat.color.setScalar(0.23);
+    this.openJaw(0.9);
     this.hair.rotation.set(0.6, 0, 0); // 덮치는 기세에 머리카락이 뒤로 젖혀진다
     // 앞발을 들고 일어서며 두 팔을 뻗는다
     this.hips.rotation.set(-0.8, 0, 0);
@@ -363,50 +401,24 @@ export class Hound extends EntityBase {
     for (const a of this.arms) {
       a.sh.rotation.x = -1.3;
       a.el.rotation.x = 0.2;
-      a.sh.scale.set(1, 1.3, 1);
+      a.sh.scale.set(1, 1.03, 1);
     }
   }
 
   _animate(dt, time, moving) {
     const hunt = this.state === CHASE;
     this.setScream(hunt);
-    this.walk += this.speed * dt * (hunt ? 2.4 : 3.2);
+    this.walk += this.travel * (hunt ? 3.48 : 4.4);
+    this.ribs.scale.x = 1 + 0.055 * Math.sin(time * (hunt ? 8.6 : 3.4));
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = this.yaw;
     const k = moving ? Math.min(1, this.speed / 1.2) : 0;
     const w = this.walk;
-    // 대각선 다리끼리 같이 움직인다 (왼앞·오른뒤 / 오른앞·왼뒤)
-    for (let i = 0; i < 2; i++) {
-      const a = this.arms[i];
-      const pa = w + (i ? Math.PI : 0);
-      a.sh.rotation.x = ARM_UP + Math.sin(pa) * 0.35 * k;
-      a.el.rotation.x = ARM_FORE + Math.max(0, Math.sin(pa + Math.PI / 2)) * 0.35 * k;
-      a.wr.rotation.x = -(a.sh.rotation.x + a.el.rotation.x);
-      const l = this.legs[i];
-      const pl = w + (i ? 0 : Math.PI);
-      l.hip.rotation.x = LEG_UP + Math.sin(pl) * 0.3 * k;
-      l.kn.rotation.x = LEG_KNEE + Math.max(0, Math.sin(pl + Math.PI / 2)) * 0.45 * k;
-      l.an.rotation.x = -(l.hip.rotation.x + l.kn.rotation.x);
-    }
-    // 귀를 기울일 때는 뒷다리로 천천히 일어선다. 팔은 무릎 아래까지 늘어난다
+    // 실제 체중 이동과 양발·손의 접지는 listenPose에서 함께 푼다.
+    const bob = -Math.abs(Math.sin(w)) * 0.035 * k;
     this.rise += ((this.listenT > 0 && !hunt ? 1 : 0) - this.rise) * Math.min(1, dt * 2.6);
     const u = this.rise;
-    if (u > 0.001) {
-      for (let i = 0; i < 2; i++) {
-        const a = this.arms[i];
-        a.sh.rotation.x = lerp(a.sh.rotation.x, RISE - 0.12 + Math.sin(time * 1.3 + i) * 0.05, u);
-        a.el.rotation.x = lerp(a.el.rotation.x, 0.06, u);
-        a.wr.rotation.x = lerp(a.wr.rotation.x, -0.2, u);
-        a.sh.rotation.z = lerp(0, (i ? 1 : -1) * 0.12, u);
-        a.sh.scale.set(1, lerp(1, 1.5, u), 1);
-        const l = this.legs[i];
-        l.hip.rotation.x = lerp(l.hip.rotation.x, -0.04, u);
-        l.kn.rotation.x = lerp(l.kn.rotation.x, 0.06, u);
-        l.an.rotation.x = -(l.hip.rotation.x + l.kn.rotation.x);
-      }
-    } else for (const a of this.arms) a.sh.scale.set(1, 1, 1);
-    this.hips.position.y = HIPS.y + Math.abs(Math.sin(w)) * 0.03 * k * (1 - u);
-    this.hips.rotation.set(lerp(hunt ? 0.06 : 0, -RISE, u), 0, Math.sin(w) * 0.05 * k);
+    this.hips.position.y = HIPS.y + bob * (1 - u) + 0.042 * u;
 
     // 머리: 좌우로 천천히 흔들다가, 귀를 기울일 때는 소리 쪽으로 고개를 꺾는다
     let hx = HEAD_X;
@@ -423,11 +435,13 @@ export class Hound extends EntityBase {
     }
     // 일어서면 고개를 거의 똑바로 세우고 정면을 본다 (살짝만 기울인다)
     this.head.rotation.set(hx + (RISE + 0.12 - HEAD_X) * u, hy * (1 - u * 0.8), hz * (1 - u * 0.75));
-    if (Math.random() < (hunt ? 0.2 : 0.02)) this.head.rotation.z += (Math.random() - 0.5) * 0.8;
-    this.hair.rotation.set(0, 0, Math.sin(time * 1.7) * 0.04 + Math.sin(w) * 0.05 * k);
+    this.head.rotation.z += Math.sin(time * 23) * (hunt ? 0.075 : 0.012);
+    this.hair.rotation.set(0.11 * k + 0.05 * Math.cos(w) * k, 0, Math.sin(time * 1.7) * 0.04 + Math.sin(w) * 0.05 * k);
+    this.hair.scale.y = (1 - 0.17 * this.fold - (hunt ? 0.12 : 0)) * (1 - u) + u * 1.1;
     // 일어서거나 사냥할 때 앞머리가 양쪽으로 갈라지며 얼굴이 드러난다
     const reveal = Math.max(u, hunt ? 0.55 : 0);
     this.fringeL.rotation.set(0, -1.15 * reveal, 0);
     this.fringeR.rotation.set(0, 1.15 * reveal, 0);
+    listenPose(this, time, u, k, hunt);
   }
 }

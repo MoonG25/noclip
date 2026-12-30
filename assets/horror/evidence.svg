@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="294" viewBox="0 0 1200 294" role="img" aria-label="NOCLIP · MISSING PERSONS 96-1015">
+<defs>
+<path id="type" fill-rule="evenodd" d="M6 128V4h26l32 75V4h21v124H59L27 54v74zm97-99Q103 3 130 3h26q26 0 26 26v74q0 26-26 26h-26q-27 0-27-26zm24 2v70q0 8 8 8h15q8 0 8-8V31q0-8-8-8h-15q-8 0-8 8zm152 15h-24V31q0-8-8-8h-14q-9 0-9 8v70q0 8 9 8h14q8 0 8-8V84h24v19q0 26-26 26h-26q-27 0-27-26V29q0-26 27-26h26q26 0 26 26zm18-42h24v103h43v21h-67zm84 0h24v124h-24zm45 0h52q28 0 28 27v26q0 26-28 26h-28v45h-24zm24 20v39h23q9 0 9-9V33q0-9-9-9z"/>
+<clipPath id="slice"><path d="M0 0h517v38H0zm0 40h517v49H0zm0 51h517v2H0zm0 3h517v38H0z"/></clipPath>
+<clipPath id="tear"><path d="M0 38h517v2H0zm0 51h517v2H0zm0 4h517v1H0z"/></clipPath>
+<pattern id="tape" width="4" height="4" patternUnits="userSpaceOnUse"><path fill="#eeeadd" d="M0 0h4v3H0z"/><path fill="#ccc9be" d="M0 3h4v1H0z"/></pattern>
+</defs>
+<rect width="1200" height="294" fill="#0b0b09"/>
+<path fill="none" stroke="#888478" stroke-width="2" d="M26 51V24h28m1092 0h28v27M26 243v27h28m1092 0h28v-27"/>
+<g fill="#b8b4a9" font-family="monospace" font-size="17" letter-spacing="2">
+  <circle cx="71" cy="52" r="7" fill="#c83c30"/>
+  <text x="91" y="58" fill="#dedace">REC</text>
+  <text x="1135" y="58" text-anchor="end">AM 03:14:00</text>
+  <text x="65" y="247">SP  00:00:00</text>
+  <text x="1135" y="247" text-anchor="end">OCT. 15 1996</text>
+  <text x="600" y="240" text-anchor="middle" font-size="16" letter-spacing="5">MISSING PERSONS &#160; / &#160; 96-1015</text>
+</g>
+<g transform="translate(344 66)">
+<g clip-path="url(#slice)"><use href="#type" x="2.4" fill="#da412e"/><use href="#type" x="-2" fill="#658a92"/><use href="#type" fill="url(#tape)"/></g>
+<g clip-path="url(#tear)"><use href="#type" x="9" fill="#e8e2d4"/></g>
+</g>
+<path stroke="#efe8d5" opacity=".11" d="M0 152h451m50 0h25m99 0h120m137 0h318M58 155h149M0 276h850m30 0h120m23 0h177M0 279h116m505 0h432"/>
+</svg>

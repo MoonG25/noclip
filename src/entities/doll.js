@@ -3,6 +3,9 @@
 // 눈을 떼거나, 불이 꺼지거나 깜빡이거나, 테이프가 튀는 순간 다가온다.
 import * as THREE from 'three';
 import { EntityBase, CHASE, blobShadow } from './base.js';
+import { contactCheck } from '../horror/creatures/navigation.js';
+import { dollDetails, pleats, segment } from '../horror/creatures/sculpt.js';
+import { catchRatchet, finishDoll } from '../horror/creatures/dollFinish.js';
 
 const HEAD_R = 0.23;
 const _v = new THREE.Vector3();
@@ -16,7 +19,7 @@ export class Doll extends EntityBase {
 
   _build(tex) {
     const g = new THREE.Group();
-    const porcelain = new THREE.MeshLambertMaterial({ color: 0xe6d8c6 });
+    const porcelain = new THREE.MeshPhongMaterial({ color: 0xe6d8c6, specular: 0x655443, shininess: 47 });
     const dressMat = new THREE.MeshLambertMaterial({ map: tex.dress, side: THREE.DoubleSide });
     const hairMat = new THREE.MeshLambertMaterial({ map: tex.hair });
     const sockMat = new THREE.MeshLambertMaterial({ color: 0xe6e0d4 });
@@ -41,13 +44,16 @@ export class Doll extends EntityBase {
     // 다리: 구체 관절이 드러난 도자기 다리, 흰 양말, 검은 구두
     this.legs = [];
     this.shins = [];
+    this.shoes = [];
     for (const s of [-1, 1]) {
       const hip = pivot(s * 0.09, 0.95, 0);
       mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.45, 8), porcelain, 0, -0.225, 0, hip);
       mesh(new THREE.SphereGeometry(0.05, 8, 6), porcelain, 0, -0.47, 0, hip);
       const knee = pivot(0, -0.47, 0, hip);
-      mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.42, 8), sockMat, 0, -0.21, 0, knee);
-      mesh(new THREE.BoxGeometry(0.09, 0.07, 0.17), shoeMat, 0, -0.45, 0.03, knee);
+      mesh(segment([0.037, 0.039, 0.05, 0.056, 0.04], 0.42), sockMat, 0, 0, 0, knee);
+      const shoe = mesh(new THREE.SphereGeometry(1, 12, 8), shoeMat, 0, -0.441, 0.042, knee);
+      shoe.scale.set(0.055, 0.039, 0.1);
+      this.shoes.push(shoe);
       this.legs.push(hip);
       this.shins.push(knee);
     }
@@ -61,11 +67,10 @@ export class Doll extends EntityBase {
         new THREE.Vector2(0.2, 0.93),
         new THREE.Vector2(0.15, 1.03),
       ],
-      14,
+      80,
     );
-    mesh(skirt, dressMat);
-    const hem = mesh(new THREE.TorusGeometry(0.4, 0.035, 6, 20), dressMat, 0, 0.43, 0);
-    hem.rotation.x = Math.PI / 2;
+    mesh(pleats(skirt), dressMat);
+    mesh(pleats(new THREE.TorusGeometry(0.399, 0.013, 5, 80).rotateX(Math.PI / 2).translate(0, 0.42, 0)), sockMat);
     mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.36, 12), dressMat, 0, 1.2, 0);
     mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.04, 16), sockMat, 0, 1.39, 0);
     // 목의 리본
@@ -94,11 +99,22 @@ export class Doll extends EntityBase {
     }
 
     // 목과 머리
+    dollDetails(this, porcelain, ribbonMat);
     mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.12, 8), porcelain, 0, 1.45, 0);
     mesh(new THREE.SphereGeometry(0.045, 8, 6), porcelain, 0, 1.5, 0);
     const head = pivot(0, 1.69, 0);
-    this.faceMat = new THREE.MeshLambertMaterial({ map: tex.dollFace, emissive: 0x2a2520 });
-    mesh(new THREE.SphereGeometry(HEAD_R, 28, 18), this.faceMat, 0, 0, 0, head);
+    this.faceMat = new THREE.MeshPhongMaterial({ map: tex.dollFace, emissive: 0x211d18, specular: 0x464246, shininess: 32 });
+    const mask = new THREE.SphereGeometry(HEAD_R, 90, 52);
+    const p = mask.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const x = p.getX(j), y = p.getY(j), z = p.getZ(j);
+      if (z < 0) continue;
+      const socket = (Math.abs(x) - 0.087) ** 2 + y * y;
+      const nose = x * x * 1.7 + (y + 0.046) ** 2;
+      p.setZ(j, z + 0.025 * Math.exp(-nose / 0.0008) + 0.033 * Math.exp(-socket / 0.0013) - 0.017 * Math.exp(-socket / 0.003));
+    }
+    mask.computeVertexNormals();
+    mesh(mask, this.faceMat, 0, 0, 0, head);
     // 머리카락: 얼굴 쪽만 비운 반구 + 정수리
     const front = Math.PI / 2;
     const win = 1.45;
@@ -128,12 +144,13 @@ export class Doll extends EntityBase {
           fog: false,
         }),
       );
-      sp.position.set(-Math.cos(phi) * HEAD_R * 1.04, 0.002, Math.sin(phi) * HEAD_R * 1.04);
+      sp.position.set(-Math.cos(phi) * HEAD_R * 1.04, 0.002, Math.sin(phi) * HEAD_R * 1.10);
       sp.scale.setScalar(0.045);
       head.add(sp);
       this.glints.push(sp);
     }
     this.head = head;
+    finishDoll(this, tex, porcelain, dressMat, hairMat, ribbonMat, sockMat);
     g.add(blobShadow(tex, 1.1, 1.1));
     g.visible = false;
     return g;
@@ -148,14 +165,19 @@ export class Doll extends EntityBase {
     super.reset(level, theme);
     this.tilt = 0.5;
     this.tiltT = 2;
+    this.detent = -1;
     this.observed = false;
     this.seenT = 0;
+    this.body.rotation.set(0, 0, 0);
+    this.body.position.set(0, 0, 0);
+    this.head.rotation.set(0.04, 0, this.tilt);
+    for (const limb of [...this.arms, ...this.forearms, ...this.legs, ...this.shins]) limb.rotation.set(0, 0, 0);
     this.setScream(false);
   }
 
   // 플레이어가 지금 이 인형을 "보고" 있는가: 화면 안 + 벽에 안 가림 + 빛이 닿음
   _observed(player, level, camera, glitch) {
-    if (glitch > 0.55 || !this.los) return false;
+    if (!this.los) return false;
     camera.updateMatrixWorld();
     let inView = false;
     for (const h of [0.9, 1.7]) {
@@ -190,10 +212,10 @@ export class Doll extends EntityBase {
 
   update(dt, { level, player, time, camera, glitch }) {
     const ev = [];
-    if (this._sleeping(dt, ev)) return ev;
+    if (this._sleeping(dt, ev, player)) return ev;
     this._sense(player, level);
     const observed = this._observed(player, level, camera, glitch);
-    if (observed && !this.observed) this.syncMesh(); // 보는 순간의 모습이 진짜 위치다
+    if (observed && !this.observed) catchRatchet(this, camera);
     this.observed = observed;
 
     // 인형은 어둠 속에서도 본다
@@ -203,6 +225,7 @@ export class Doll extends EntityBase {
       this.lostT = 0;
       if (this.state !== CHASE) {
         this.state = CHASE;
+        this.reaction = Math.max(this.reaction, 0.44);
         this.path = [];
         this.repath = 0;
         ev.push('chase');
@@ -229,7 +252,7 @@ export class Doll extends EntityBase {
     const moving = this._move(dt, level, target, speed, player.pos, !observed);
     if (moving) this._footstep(dt, this.state === CHASE ? 0.9 : 1.2, ev);
     // 벽 너머로는 잡지 못한다
-    if (this.dist < 0.95 && this.los) ev.push('caught');
+    contactCheck(this, level, player, ev, !observed, 0.83);
     this._animate(dt, time, camera, moving, observed);
     return this._flush(ev);
   }
@@ -244,17 +267,28 @@ export class Doll extends EntityBase {
     }
   }
 
+  // 회전한 타원체의 수직 투영으로 신발 밑창의 최저점을 구한다.
+  plantFeet() {
+    this.body.position.y = 0;
+    let low = Infinity;
+    for (const shoe of this.shoes) {
+      shoe.updateWorldMatrix(true, false);
+      const m = shoe.matrixWorld.elements;
+      low = Math.min(low, m[13] - Math.hypot(m[1], m[5], m[9]));
+    }
+    this.body.position.y = this.mesh.position.y - low;
+  }
+
   _animate(dt, time, camera, moving, observed) {
     const chase = this.state === CHASE;
-    this.setScream(chase);
+    // 유리눈이 나란히 렌즈를 향하는 것은 실제 포획 때뿐이다.
+    this.setScream(false);
     if (observed) {
-      // 얼어붙는다. 오래 쳐다보고 있으면 고개만 아주 조금씩 꺾인다
       this.seenT += dt;
-      if (this.seenT > 3 && Math.random() < dt * 0.5) this.head.rotateZ((Math.random() - 0.5) * 0.5);
       return;
     }
     this.seenT = 0;
-    this.walk += this.speed * dt * 2.6;
+    this.walk += this.travel * 3.9;
     // 고개 각도는 몇 초마다 갑자기 꺾인다
     this.tiltT -= dt;
     if (this.tiltT <= 0) {
@@ -266,6 +300,11 @@ export class Doll extends EntityBase {
     if (this.poseT > 0) return;
     this.poseT = chase ? 0.07 : 0.12;
 
+    // 고정 자세에만 쓰던 어깨 비틀림과 팔꿈치 회전을 해제한다.
+    for (let i = 0; i < 2; i++) {
+      this.arms[i].rotation.y = 0;
+      this.forearms[i].rotation.y = this.forearms[i].rotation.z = 0;
+    }
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = this.yaw;
     const k = moving ? Math.min(1, this.speed / 1.5) : 0;
@@ -276,7 +315,8 @@ export class Doll extends EntityBase {
     this.shins[0].rotation.x = Math.max(0, -Math.sin(w)) * 0.5 * k;
     this.shins[1].rotation.x = Math.max(0, Math.sin(w)) * 0.5 * k;
     this.body.rotation.z = Math.sin(w * 0.5) * 0.12 * k;
-    this.body.rotation.x = chase ? 0.22 : 0.03;
+    this.body.rotation.x = chase ? 0.12 : 0.03;
+    this.plantFeet();
     if (chase) {
       // 두 팔을 앞으로 뻗고 덜덜 떨며 다가온다
       for (let i = 0; i < 2; i++) {

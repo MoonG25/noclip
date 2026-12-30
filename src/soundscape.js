@@ -41,6 +41,7 @@ export class Soundscape {
     this.emitT = 0;
     this.dripT = 1;
     this.eventT = 8;
+    this.spots = new Set();
 
     // 형광등 목소리: 120Hz 톱니 + 60Hz 사인 + 고음 지글거림. 등마다 아주 조금씩 음이 달라 맥놀이가 생긴다
     this.hum = [];
@@ -135,8 +136,7 @@ export class Soundscape {
       this.wade = ctx.createGain();
       this.wade.gain.value = 0;
       a._loop(a.white).connect(bp).connect(this.wade);
-      this.wade.connect(a.master);
-      this.wade.connect(a.reverbSend);
+      this.wade.connect(a.sfx);
     }
 
     // 설비실: 변압기 웅웅거림. 100Hz 자기 왜곡음과 배음, 철심이 떠는 지글거림
@@ -188,7 +188,7 @@ export class Soundscape {
       a._loop(a.brown).connect(lp).connect(am);
       this.duct = ctx.createGain();
       this.duct.gain.value = 0;
-      am.connect(this.duct).connect(a.master);
+      am.connect(this.duct).connect(a.bed);
     }
     this.engine = { next: 0, beat: 0, pauseT: 0 };
 
@@ -204,7 +204,7 @@ export class Soundscape {
       this.beaconGate.gain.value = 0;
       this.beaconP = this._panner(3, 1.0);
       this.beaconIn.connect(this.beaconLP).connect(this.beaconGate).connect(this.beaconP);
-      this._route(this.beaconP, 0.7);
+      this._route(this.beaconP, 0.7, a.comp);
       // 테이프가 늘어난 듯 음이 살짝 흔들린다
       this.wow = a._osc('sine', 0.55);
       this.wowAmt = ctx.createGain();
@@ -226,8 +226,8 @@ export class Soundscape {
   }
 
   // 정위된 소리를 직접음과 잔향으로 나눠 보낸다
-  _route(node, send) {
-    node.connect(this.a.master);
+  _route(node, send, dest = this.a.bed) {
+    node.connect(dest);
     const s = this.ctx.createGain();
     s.gain.value = send;
     node.connect(s).connect(this.a.reverbSend);
@@ -267,6 +267,7 @@ export class Soundscape {
 
   // 레벨이 바뀔 때: 잔향을 갈아 끼우고, 풀룸 전용 소리를 켜고 끈다
   setLevel(level) {
+    this._releaseSpots(Infinity);
     const a = this.a;
     const ctx = this.ctx;
     this.level = level;
@@ -276,13 +277,18 @@ export class Soundscape {
       const conv = ctx.createConvolver();
       conv.buffer = this._impulse(SPACES[space] || SPACES.lobby);
       a.reverbSend.disconnect();
-      a.reverbSend.connect(conv).connect(a.master);
+      a.reverbSend.connect(conv).connect(a.comp);
       const old = this.reverb;
       this.reverb = conv;
       if (old) setTimeout(() => old.disconnect(), 200);
     }
     const t = ctx.currentTime;
     const pool = !!level.theme.audio.pool;
+    this.wade.gain.setTargetAtTime(0, t, 0.1);
+    this.beaconIn.gain.cancelScheduledValues(t);
+    this.beaconIn.gain.setValueAtTime(0.42, t);
+    this.emitT = this.occT = 0;
+    this.eventT = 8;
     this.pool = pool;
     for (const l of this.laps) l.g.gain.setTargetAtTime(pool ? 0.28 : 0, t, 0.6);
     this.pump.g.gain.setTargetAtTime(0, t, 0.3);
@@ -312,6 +318,7 @@ export class Soundscape {
   }
 
   stop() {
+    this._releaseSpots(Infinity);
     const t = this.ctx.currentTime;
     this.music.on = false;
     this.beaconGate.gain.setTargetAtTime(0, t, 0.3);
@@ -329,6 +336,7 @@ export class Soundscape {
     const lv = this.level;
     if (!lv) return;
     const t = this.ctx.currentTime;
+    this._releaseSpots(t);
     const near = (x, z) => {
       const w = lv.wrapDelta(x - cam.x, z - cam.z);
       return { x: cam.x + w.x, z: cam.z + w.z, d: Math.hypot(w.x, w.z) };
@@ -346,6 +354,7 @@ export class Soundscape {
       const f = n[1];
       if (h.f !== f) {
         h.f = f;
+        h.b = f.b;
         this._place(h.p, n[2], lv.wallH - 0.15, n[3], 0.01);
       } else this._place(h.p, n[2], lv.wallH - 0.15, n[3]);
       // 꺼졌다 켜질 때 '틱' 하고 안정기가 운다
@@ -397,7 +406,7 @@ export class Soundscape {
       }
       // 물을 헤치는 소리
       const speed = Math.hypot(player.vel.x, player.vel.y);
-      this.wade.gain.setTargetAtTime(player.inWater ? Math.min(0.12, speed * 0.05) : 0, t, 0.12);
+      this.wade.gain.setTargetAtTime(player.inWater ? Math.min(0.12, speed * (0.025 + this.a.depth * 0.03)) : 0, t, 0.12);
       // 천장에서 떨어지는 물방울
       this.dripT -= dt;
       if (this.dripT <= 0) {
@@ -406,11 +415,11 @@ export class Soundscape {
         const r = 2 + Math.random() * 9;
         const x = cam.x + Math.cos(ang) * r;
         const z = cam.z + Math.sin(ang) * r;
-        this._drip(x, lv.groundAt(x, z) + 0.02, z, lv.isWaterAt(x, z), checkOcc && !lv.lineOfSight(cam.x, cam.z, x, z));
+        this._drip(x, lv.groundAt(x, z) + 0.02, z, lv.isWaterAt(x, z), !lv.lineOfSight(cam.x, cam.z, x, z));
       }
       // 텅 빈 수영장의 먼 소리들
       this.eventT -= dt;
-      if (this.eventT <= 0) {
+      if (this.eventT <= 0 && this.a.canPlayAmbient) {
         this.eventT = 9 + Math.random() * 16;
         const ang = Math.random() * Math.PI * 2;
         const r = 14 + Math.random() * 22;
@@ -477,12 +486,12 @@ export class Soundscape {
       const r = 2 + Math.random() * 8;
       const x = cam.x + Math.cos(ang) * r;
       const z = cam.z + Math.sin(ang) * r;
-      this._drip(x, 0.02, z, false, checkOcc && !lv.lineOfSight(cam.x, cam.z, x, z));
+      this._drip(x, 0.02, z, false, !lv.lineOfSight(cam.x, cam.z, x, z));
     }
 
     // 설비실의 소리들
     this.eventT -= dt;
-    if (this.eventT <= 0) {
+    if (this.eventT <= 0 && this.a.canPlayAmbient) {
       this.eventT = 4 + Math.random() * 9;
       this._stationEvent(cam);
     }
@@ -579,7 +588,7 @@ export class Soundscape {
         tt += 0.01 + Math.random() * 0.07;
       }
       a._tone(out, t, { type: 'sawtooth', f0: 120, f1: 110, gain: 0.08, attack: 0.01, decay: tt - t });
-      if (!o) lv.sparkAt(p.x, p.y, p.z);
+      if (!o && !a.reduceFlash) lv.sparkAt(p.x, p.y, p.z);
     } else if (kind === 2) {
       // 수격: 배관 속에서 쇠망치로 치는 듯한 소리가 몇 번 지나간다
       const p = this._pickNear(lv.pipes, cam, 6, 26);
@@ -648,15 +657,23 @@ export class Soundscape {
     p.positionY.value = y;
     p.positionZ.value = z;
     inp.connect(lp).connect(p);
-    p.connect(this.a.master);
+    p.connect(this.a.dry);
     const s = ctx.createGain();
     s.gain.value = send;
-    p.connect(s).connect(this.a.reverbSend);
-    setTimeout(() => {
-      p.disconnect();
-      s.disconnect();
-    }, life * 1000);
+    p.connect(s).connect(this.a.shotSend);
+    this.spots.add({ p, s, inp, end: ctx.currentTime + life });
     return inp;
+  }
+
+  // Use the audio clock. Pausing suspends this clock and every source on it.
+  _releaseSpots(now) {
+    for (const spot of this.spots) {
+      if (spot.end > now && this.spots.size <= 28) continue;
+      spot.inp.disconnect();
+      spot.p.disconnect();
+      spot.s.disconnect();
+      this.spots.delete(spot);
+    }
   }
 
   _tink(x, y, z) {
@@ -705,7 +722,7 @@ export class Soundscape {
       o.connect(g).connect(out);
       o.start(t);
       o.stop(t + 0.7);
-      setTimeout(() => vib.stop(), 900);
+      vib.stop(t + 0.9);
     } else if (kind === 2) {
       // 공이 타일 위에서 통통 튀다 멈춘다
       let gap = 0.5;
@@ -777,6 +794,7 @@ export class Soundscape {
       const o = ctx.createOscillator();
       o.frequency.value = f * mul;
       this.wowAmt.connect(o.detune);
+      o.onended = () => this.wowAmt.disconnect(o.detune);
       const og = ctx.createGain();
       og.gain.setValueAtTime(amp, t);
       og.gain.exponentialRampToValueAtTime(0.0001, t + dec);
@@ -803,8 +821,7 @@ export class Soundscape {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.12, t + 1.6);
     g.gain.linearRampToValueAtTime(0, t + 3.2);
-    g.connect(a.master);
-    g.connect(a.reverbSend);
+    g.connect(a.sfx);
     for (const f of [523.25, 659.25, 783.99, 1046.5]) {
       const o = ctx.createOscillator();
       o.type = 'triangle';
@@ -814,6 +831,6 @@ export class Soundscape {
       o.start(t);
       o.stop(t + 3.3);
     }
-    setTimeout(() => this.beaconIn.gain.setValueAtTime(0.42, ctx.currentTime), 4000);
+    this.beaconIn.gain.setValueAtTime(0.42, t + 4);
   }
 }

@@ -53,9 +53,9 @@ export function createMenu(opts) {
     const row = $('tapes-row');
     row.innerHTML = '';
     const list = opts.levels.map((l, i) => ({ i, l }));
-    list.push({ i: opts.levels.length, teaser: true }); // 아직 없는 테이프 한 장
+    list.push({ i: opts.levels.length, teaser: true });
     for (const t of list) {
-      const locked = t.teaser || t.i > p.unlocked;
+      const locked = t.teaser ? opts.archive.length < 4 : t.i > p.unlocked;
       const btn = document.createElement('button');
       btn.className = 'tape' + (locked ? ' locked' : '');
       btn.dataset.index = t.i;
@@ -63,10 +63,15 @@ export function createMenu(opts) {
       if (locked) {
         cover = '<canvas width="96" height="128"></canvas><div class="nosig">NO SIGNAL</div>';
         label = '???';
-        meta = t.teaser ? '<b>LEVEL ?</b> · 녹화되지 않음' : `<b>${t.l.code}</b> · 잠김`;
+        meta = t.teaser ? `<b>CH 04</b> · 복원 ${opts.archive.length}/4` : `<b>${t.l.code}</b> · 잠김`;
         hover = t.teaser
-          ? '<p>아직 아무도 돌아오지 못한 테이프.</p>'
+          ? '<p>네 곳에 남은 녹음 원본을 회수하면 재생할 수 있다.</p>'
           : '<p>이전 테이프를 끝까지 녹화하면 재생할 수 있습니다.</p>';
+      } else if (t.teaser) {
+        cover = '<img src="assets/horror/wordmark.svg" alt="">';
+        label = '무인 녹화';
+        meta = '<b>CH 04</b> · 복원 완료';
+        hover = '<p>카메라를 의자 위에 두고 모두 나갔다.</p>';
       } else {
         const tp = t.l.tape;
         cover = `<img src="${tp.cover}" alt=""><span class="rec"><i>●</i> REC</span>`;
@@ -188,6 +193,8 @@ export function createMenu(opts) {
   }
 
   function insert() {
+    // 브라우저가 사용자 입력을 인정하는 동안 잠금을 요청한다.
+    opts.onInsert?.();
     dialog = false;
     busy = true;
     dlg.classList.add('hidden');
@@ -224,6 +231,10 @@ export function createMenu(opts) {
         void el.offsetWidth;
         el.classList.add('shake');
         return;
+      }
+      if (Number(el.dataset.index) === opts.levels.length) {
+        opts.sound('insert');
+        return opts.onArchive();
       }
       askInsert(Number(el.dataset.index));
     }

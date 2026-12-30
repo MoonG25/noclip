@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Hound } from './entities/hound.js';
 import { Doll } from './entities/doll.js';
 import { Nothing } from './entities/none.js';
-import { Smiler } from './entities/smiler.js';
+import { Molt } from './entities/smiler.js';
 import { LightRig } from './lights.js';
 import { AudioEngine } from './audio.js';
 import { VHS } from './vhs.js';
@@ -14,6 +14,12 @@ import { makeTextures } from './textures.js';
 import { randomSeed } from './rng.js';
 import { createMenu } from './menu.js';
 import { loadProgress, recordClear, markSeen } from './progress.js';
+import { Recording, loadArchive } from './horror/recording.js';
+import { defaults, setupOptions, displayOptions } from './horror/options.js';
+import { createMonitor } from './horror/monitor.js';
+import { postscript } from './horror/postscript.js';
+import { prepareCreature } from './horror/creatures/sculpt.js';
+import { createMouseLook } from './horror/mouseLook.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test'); // 자동 테스트용: 포인터 락 없이 동작
@@ -31,11 +37,13 @@ const vhs = new VHS(renderer);
 const lights = new LightRig(scene);
 const player = new Player(camera);
 // 레벨마다 다른 엔티티. 테마의 entity.kind 로 고른다
-const entities = { hound: new Hound(tex), doll: new Doll(tex), smiler: new Smiler(tex), none: new Nothing() };
+const entities = { hound: new Hound(tex), doll: new Doll(tex), molt: new Molt(tex), none: new Nothing() };
 for (const e of Object.values(entities)) scene.add(e.mesh);
 let entity = entities.hound;
 const hud = new HUD();
 let audio = null;
+let recording, monitor;
+const archive = loadArchive();
 
 const game = {
   state: 'title',
@@ -64,20 +72,25 @@ const game = {
 
 // 설정: 감도·음량·밝기. 타이틀과 일시정지 화면의 슬라이더가 같은 값을 공유한다
 const SETTINGS_KEY = 'noclip.settings';
-const settings = { sens: 1, volume: 0.8, bright: 1 };
+const settings = { ...defaults };
 try {
   const old = Number(localStorage.getItem('noclip.sens'));
   if (old) settings.sens = old;
   Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 } catch {}
 
+setupOptions(settings);
 function applySettings() {
-  if (audio) audio.setVolume(settings.volume);
+  audio?.configure(settings);
+  player.configure(settings);
+  vhs.configure(settings);
+  lights.reduceFlash = settings.reduceFlash;
   if (game.level) vhs.uniforms.exposure.value = game.level.theme.exposure * settings.bright;
-  for (const el of document.querySelectorAll('[data-setting]')) el.value = settings[el.dataset.setting];
+  displayOptions(settings);
 }
 
 const ITEM_LABEL = {
+  tape: '원본 테이프 회수',
   fuse: '퓨즈 줍기',
   key: '열쇠 줍기',
   token: '탈의실 토큰 줍기',
@@ -95,6 +108,17 @@ const DXY = [
 
 // ---------- 레벨 ----------
 function loadLevel(index, seed) {
+  game.postscript = null;
+  $('screen-end').classList.remove('recovered');
+  monitor?.reset();
+  clearTimeout(game.intro);
+  game.titleView = null;
+  game.target = null;
+  game.sanityT = game.noise = lights.blackout = 0;
+  hud.message('', 0.01);
+  hud.prompt('');
+  hud.el.tc.classList.add('hidden');
+  vhs.uniforms.white.value = 0;
   if (game.level) {
     scene.remove(game.level.root);
     game.level.dispose();
@@ -104,6 +128,8 @@ function loadLevel(index, seed) {
   Object.assign(game, { level, levelIndex: index, seed, have: 0, powerQ: [], lurkHint: false });
   scene.add(level.root);
   scene.fog = new THREE.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
+  camera.far = theme.fog.far + 4;
+  camera.updateProjectionMatrix();
   scene.background = new THREE.Color(theme.fog.color);
   lights.setLevel(level);
   vhs.uniforms.exposure.value = theme.exposure * settings.bright;
@@ -122,6 +148,8 @@ function loadLevel(index, seed) {
   for (const e of Object.values(entities)) e.hide();
   entity = entities[theme.entity.kind];
   entity.reset(level, theme);
+  prepareCreature(renderer, scene, camera, vhs.rt, entity, tex);
+  recording = new Recording({ game, player, camera, entity, audio, tex, settings, vhs, hud, archive });
   if (audio) {
     audio.setTheme(theme);
     audio.setEntityKind(theme.entity.kind);
@@ -145,20 +173,13 @@ function showScreen(id) {
 }
 
 function setState(s) {
+  mouseLook.reset();
   game.state = s;
   const inGame = s === 'playing' || s === 'reading' || s === 'caught' || s === 'transition';
   hud.show(inGame);
   if (inGame) showScreen(null);
   if (s !== 'reading') hud.closeNote();
   player.frozen = s !== 'playing';
-}
-
-function lockPointer() {
-  if (TEST) return;
-  try {
-    const p = canvas.requestPointerLock();
-    if (p && p.catch) p.catch(() => {});
-  } catch {}
 }
 
 function unlockPointer() {
@@ -170,7 +191,7 @@ function ensureAudio() {
     audio = new AudioEngine(camera);
     audio.setEntityKind(entity.cfg.kind);
     audio.attachEntity(entity.audioAnchor);
-    audio.setVolume(settings.volume);
+    audio.configure(settings);
     if (game.level) {
       audio.setTheme(game.level.theme);
       audio.setLevel(game.level);
@@ -181,7 +202,7 @@ function ensureAudio() {
 
 const progress = loadProgress();
 
-function startGame(index = defaultTape()) {
+function startGame(index = defaultTape(), fixedSeed) {
   if (game.scare) endTitleScare(false);
   ensureAudio();
   menu.hide();
@@ -190,13 +211,12 @@ function startGame(index = defaultTape()) {
   game.notes.clear();
   player.battery = 100;
   const seed = params.has('seed') ? Number(params.get('seed')) : randomSeed();
-  loadLevel(Math.min(LEVELS.length - 1, index), seed);
+  loadLevel(Math.max(0, Math.min(LEVELS.length - 1, index | 0)), fixedSeed ?? (Number.isFinite(seed) ? seed : randomSeed()));
   beginLevel();
-  lockPointer();
 }
 
 function defaultTape() {
-  return Math.min(LEVELS.length - 1, Number(params.get('level')) || 0);
+  return Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level')) | 0));
 }
 
 function beginLevel() {
@@ -206,8 +226,10 @@ function beginLevel() {
   game.fade = 0;
   game.glitch = 0.8;
   hud.titleCard(t.code, `${t.subtitle} · ${t.name}`, t.hint);
-  setTimeout(() => {
-    if (game.state === 'playing' && game.levelIndex === 0) hud.message('벽 너머로 빠졌다. 여기서 나가야 한다.', 4);
+  game.intro = setTimeout(() => {
+    if (game.state !== 'playing' || game.level.theme !== t || game.have || hud.msgT > 0) return;
+    if (game.levelIndex === 0) hud.message('벽 너머로 빠졌다. 여기서 나가야 한다.', 4);
+    if (game.levelIndex === 1) hud.message('손전등이 닿으면 열쇠가 울린다.\n그 소리를 듣고 오는 게 있다.', 4);
   }, 3600);
 }
 
@@ -218,6 +240,7 @@ function pause() {
   player.frozen = true;
   player.keys = {};
   showScreen('screen-pause');
+  hud.closeNote();
   if (audio) audio.ctx.suspend();
 }
 
@@ -227,7 +250,7 @@ function resume() {
   showScreen(null);
   setState(game.resumeState || 'playing');
   if (game.state === 'reading') hud.openNote(game.readingText);
-  lockPointer();
+  mouseLook.lock();
 }
 
 function toTitle() {
@@ -262,7 +285,7 @@ function findTarget() {
     const d = Math.hypot(dx, dy, dz);
     // 거리는 수평으로 잰다. 물속 바닥에 가라앉은 것도 물가에서 손을 뻗어 주울 수 있게
     const hd = Math.hypot(dx, dz);
-    if (hd > 2.4 || d > 3.2) continue;
+    if (hd > 2.4 || d > 3.2 || !lv.lineOfSight(cp.x, cp.z, it.x, it.z)) continue;
     const dot = (dx * _fwd.x + dy * _fwd.y + dz * _fwd.z) / d;
     if (dot < 0.82 && hd > 1.1) continue;
     const score = d * (2 - dot);
@@ -274,7 +297,7 @@ function findTarget() {
   const ex = lv.exit;
   const we = lv.wrapDelta(ex.x - cp.x, ex.z - cp.z);
   const de = Math.hypot(we.x, we.z);
-  if (ex.kind === 'door' && de < 1.7 && de < bestScore) best = { kind: 'exit' };
+  if (ex.kind === 'door' && de < 1.7 && de < bestScore && lv.lineOfSight(cp.x, cp.z, ex.x, ex.z)) best = { kind: 'exit' };
   return best;
 }
 
@@ -289,13 +312,15 @@ function promptFor(t) {
 }
 
 function interact() {
+  if (player.focused) return;
   if (game.state === 'reading') {
     setState('playing');
     return;
   }
   if (game.state !== 'playing') return;
-  const t = game.target;
+  const t = findTarget();
   if (!t) return;
+  player.reach();
   const lv = game.level;
   if (t.kind === 'exit') {
     if (lv.exit.unlocked) exitLevel();
@@ -303,10 +328,18 @@ function interact() {
     return;
   }
   const it = t.it;
-  if (it.type === 'note') {
-    game.notes.add(it.text);
-    game.readingText = it.text;
-    hud.openNote(it.text);
+  recording.pickup();
+  if (it.type === 'note' || it.type === 'tape') {
+    if (it.type === 'tape') {
+      it.taken = true;
+      it.mesh.visible = false;
+      game.readingText = recording.readTape();
+    } else {
+      game.notes.add(it.text);
+      game.readingText = it.text;
+    }
+    hud.openNote(game.readingText);
+    hud.prompt('');
     setState('reading');
     audio.click();
     return;
@@ -324,14 +357,23 @@ function interact() {
     if (it.shadow) it.shadow.visible = false;
     audio.pickup();
   }
-  if (it.type === lv.theme.goal.item) {
+  if (it.type === lv.theme.goal?.item) {
     const g = lv.theme.goal;
     game.have++;
+    if (!it.fixed) {
+      audio.cue(it.type === 'key' ? 'metal' : 'tick', it.x, it.z, 0.6);
+      if (it.type === 'fuse') {
+        entity.hear(it.x, it.z, 5, lv);
+        game.noise = Math.max(game.noise, 0.3);
+      }
+    }
     if (game.have >= lv.goalTotal && !lv.exit.unlocked) {
       lv.exit.unlocked = true;
       lv.exit.obj.setUnlocked(true);
       audio.unlock();
-      hud.message('어딘가에서 전원이 들어오는 소리가 났다.\n비상구로 가라.', 5);
+      if (!it.fixed) hud.message(it.type === 'key' ? '세 번째 자물쇠가 풀렸다.\n비상구로 가라.' : '어딘가에서 전원이 들어오는 소리가 났다.\n비상구로 가라.', 5);
+    } else if (it.fixed && game.have === 2) {
+      hud.message('차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
     } else hud.message(`${g.done || `${g.name} 획득`} (${game.have}/${lv.goalTotal})`);
     updateObjective();
   } else if (it.type === 'battery') {
@@ -346,6 +388,8 @@ function interact() {
 }
 
 function exitLevel() {
+  recording.cancel();
+  audio.setTension(0, 0);
   recordClear(progress, game.levelIndex, game.levelT, LEVELS.length);
   setState('transition');
   game.transT = 0;
@@ -356,7 +400,9 @@ function exitLevel() {
   player.keys = {};
 }
 
-function caught() {
+function caught(variant) {
+  if (game.level.wrap || game.state !== 'playing') return;
+  recording.caught(variant);
   markSeen(progress, game.levelIndex);
   setState('caught');
   game.caughtT = 0;
@@ -378,25 +424,29 @@ function update(dt) {
       let best = null;
       for (const r of lv.rooms) if (!best || r.w * r.h > best.w * best.h) best = r;
       const c = best ? { x: (best.x0 + best.w / 2) * lv.S, z: (best.y0 + best.h / 2) * lv.S } : lv.center(...lv.spawnCell);
-      game.titleView = { level: lv, x: c.x, z: c.z };
+      const view = lv.landmarks?.[0];
+      game.titleView = view ? { level: lv, x: view.x, z: view.z, yaw: Math.atan2(view.x-view.tx, view.z-view.tz) } : { level: lv, ...c, yaw: 0.6 };
     }
     const sc = game.scare;
     camera.position.set(game.titleView.x, 1.55, game.titleView.z);
     if (sc) camera.rotation.set(sc.pitch, sc.yaw, 0);
-    else camera.rotation.set(Math.sin(game.time * 0.1) * 0.04, game.time * 0.045 + 0.6, 0);
+    else camera.rotation.set(-0.05, game.titleView.yaw + (settings.comfort ? 0 : Math.sin(game.time * 0.09) * 0.12), 0);
     updateTitleScare(dt);
     lights.update(dt, game.time, camera.position, entity);
-    vhs.uniforms.fade.value = game.scare ? game.scare.fade : 0.62;
+    vhs.uniforms.fade.value = game.scare ? game.scare.fade : 0.91;
     vhs.uniforms.stress.value = 0;
     vhs.uniforms.glitch.value = Math.max(game.glitch, game.menuGlitch);
     return;
   }
-  if (s === 'paused' || s === 'dead' || s === 'ending') return;
+  if (s === 'ending') return game.postscript?.(dt);
+  if (s === 'paused' || s === 'dead') return;
 
-  if (s === 'playing' || s === 'reading' || s === 'transition') game.elapsed += dt;
-  if (s === 'playing' || s === 'reading') game.levelT += dt;
+  if (s === 'reading') return;
+  if (s === 'playing' || s === 'transition') game.elapsed += dt;
+  if (s === 'playing') game.levelT += dt;
   game.fade = Math.min(1, game.fade + dt * 0.8);
 
+  mouseLook.update(dt);
   const { steps } = player.update(dt, lv, game.time);
   // 오디오 레벨 미터: 발소리·마이크 소리가 튀었다가 서서히 가라앉는다
   game.noise = Math.max(0, game.noise - dt * 1.2);
@@ -411,14 +461,20 @@ function update(dt) {
   audio.update(dt, { cam: camera.position, lights, player });
 
   if (s === 'caught') updateCaught(dt);
-  else {
-    const ev = entity.update(dt, { level: lv, player, time: game.time, camera, glitch: game.glitch });
+  else if (s === 'playing') {
+    const ev = entity.update(dt, { level: lv, have: game.have, player, time: game.time, camera, comfort: settings.comfort, glitch: game.glitch });
     for (const e of ev) {
+      recording.signal(e);
       if (e === 'awake') {
         lights.flash(1.4);
         audio.stinger();
         game.glitch = 0.7;
         hud.message(entity.awakeMessage, 4);
+      } else if (e === 'stall') {
+        hud.message('허물이 멈췄다. 지금 비상구로 뛰어!', 3);
+      } else if (e === 'pursuit') {
+        audio.entityAlert();
+        hud.message(lv.exit.unlocked ? '비상구까지 뛰어!' : '뛰어! 켜진 등 아래로 가면 허물이 느려진다.', 3);
       } else if (e === 'chase') {
         audio.stinger();
         audio.entityAlert();
@@ -438,6 +494,7 @@ function update(dt) {
       else if (e === 'caught' && s !== 'transition') caught();
     }
   }
+  if (game.state === 'dead') return;
   lv.update(game.time);
   // 차단기를 올린 뒤 가까운 등부터 하나씩 들어온다
   if (game.powerQ.length) {
@@ -454,13 +511,14 @@ function update(dt) {
   player.sanity -= dt * (prox * 0.045 + (dark ? (lv.theme.darkDrain ?? 0.007) : 0));
   if (prox === 0 && !dark) player.sanity += dt * 0.004;
   player.sanity = Math.max(0, Math.min(1, player.sanity));
-  if (player.sanity < 0.15 && s === 'playing') {
+  if (!lv.wrap && player.sanity < 0.15 && s === 'playing') {
     game.sanityT -= dt;
     if (game.sanityT <= 0) {
       game.sanityT = 12;
-      entity.hear(player.pos.x, player.pos.z, 999, lv);
+      audio.cue('breath', player.pos.x, player.pos.z);
+      entity.hear(player.pos.x, player.pos.z, 7, lv);
       game.glitch = 0.5;
-      hud.message('그것이 당신을 느낀다');
+      hud.message('숨소리가 새어 나왔다');
     }
   }
   if (player.sanity < 0.4 && Math.random() < dt * 0.15) game.glitch = Math.max(game.glitch, 0.35);
@@ -477,9 +535,10 @@ function update(dt) {
     }
   }
 
-  if (s === 'playing') {
-    game.target = findTarget();
+  if (game.state === 'playing') {
+    game.target = player.focused ? null : findTarget();
     hud.prompt(promptFor(game.target));
+    recording.update(dt);
     // 빛이 새어 나오는 탈출로는 걸어 들어가기만 하면 된다
     const ex = lv.exit;
     if (ex.kind === 'light') {
@@ -492,7 +551,8 @@ function update(dt) {
     game.transT += dt;
     if (game.transWhite) {
       // 빛 속으로: 앞으로 천천히 끌려 들어가며 화면이 하얗게 탄다
-      vhs.uniforms.white.value = Math.min(1, game.transT / 2.4);
+      vhs.uniforms.white.value = Math.min(1, game.transT / 2.4) * (settings.reduceFlash ? 0.12 : 1);
+      if (settings.reduceFlash) game.fade = Math.max(0, 1 - game.transT / 2.4);
       player.pos.x -= Math.sin(player.yaw) * dt * 0.6;
       player.pos.z -= Math.cos(player.yaw) * dt * 0.6;
     } else game.fade = Math.max(0, 1 - game.transT / 1.4);
@@ -504,6 +564,7 @@ function update(dt) {
         audio.setStatic(0, 0.3);
         beginLevel();
       } else endGame();
+      return;
     }
   }
 
@@ -540,6 +601,8 @@ const IDLE_FIRST = 40;
 const IDLE_AGAIN = 150;
 
 function updateTitleScare(dt) {
+  if (game.scare && (menu.current !== 'title' || settings.reduceFlash || settings.comfort || !settings.impact)) endTitleScare(false);
+  if (!settings.impact || settings.reduceFlash || settings.comfort) return;
   if (!game.scare) {
     if (!menu.open || menu.current !== 'title' || document.hidden || entity !== entities.hound) {
       game.idleT = 0;
@@ -619,7 +682,7 @@ function updateTitleScare(dt) {
 }
 
 function startTitleScare() {
-  game.scare = { t: 0, step: 0, yaw: game.time * 0.045 + 0.6, pitch: 0, fade: 0.62, hair: entity.hair ? entity.hair.rotation.clone() : null };
+  game.scare = { t: 0, step: 0, yaw: camera.rotation.y, pitch: 0, fade: 0.91, hair: entity.hair ? entity.hair.rotation.clone() : null };
 }
 
 // 카메라 정면 d 미터 (벽에 가리거나 벽 속이면 더 가까이)
@@ -672,7 +735,7 @@ const _head = new THREE.Vector3();
 function updateCaught(dt) {
   game.caughtT += dt;
   // 처음엔 얼굴이 또렷하게 보이고, 마지막에 테이프가 완전히 찢어진다
-  game.glitch = game.caughtT < 0.9 ? 0.3 : 1;
+  game.glitch = game.caughtT < 0.9 ? 0.2 : game.caughtT < 1.24 ? 1 : 0.35;
   // 그것이 덮쳐 오는 자세를 잡고, 고개가 강제로 그것을 향한다
   entity.yaw = Math.atan2(player.pos.x - entity.pos.x, player.pos.z - entity.pos.z);
   entity.mesh.rotation.y = entity.yaw;
@@ -687,7 +750,7 @@ function updateCaught(dt) {
   let dyaw = yaw - player.yaw;
   while (dyaw > Math.PI) dyaw -= Math.PI * 2;
   while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-  const k = Math.min(1, dt * 14);
+  const k = Math.min(1, dt * (settings.comfort ? 5 : 9 + 5 * recording.forceAtContact));
   player.yaw += dyaw * k;
   player.pitch += (pitch - player.pitch) * k;
   // 얼굴이 화면을 채울 때까지 다가온다 (몸 중심이 아니라 머리 기준)
@@ -695,16 +758,22 @@ function updateCaught(dt) {
   if (Math.hypot(dx, dz) > 0.55 && toward > 0.3) {
     entity.pos.x += ((player.pos.x - entity.pos.x) / toward) * dt * 3;
     entity.pos.z += ((player.pos.z - entity.pos.z) / toward) * dt * 3;
+    game.level.collide(entity.pos, 0.24);
   }
   entity.syncMesh();
   if (entity.faceCamera) entity.faceCamera(camera);
   else entity.head.lookAt(camera.position);
-  if (game.caughtT > 1.3) {
+  recording.drop(game.caughtT);
+  if (game.caughtT > 1.45) {
     setState('dead');
     unlockPointer();
     audio.setStatic(0.15, 0.2);
     audio.setEntityMood(false, false);
-    $('dead-text').textContent = `${game.level.theme.code} · 테이프가 여기서 끊겨 있다.\n끊긴 횟수 ${game.deaths}회`;
+    const hint = { hound: '발소리가 멎은 자리를 뒤진다. C로 조용히 비켜라.', doll: '빛을 비추고 시선을 고정한 채 물러나라.', molt: entity.shedReady ? '허물은 빛 속에서도 쫓아온다. 코너를 돌고 등 아래로 달려라.' : '허물이 손전등을 본다. 불을 끄고 켜진 등 아래로 가라.' };
+    audio.setBreath(0);
+    audio.setTension(0, 0);
+    vhs.uniforms.glitch.value = 0.32;
+    $('dead-text').textContent = `${game.level.theme.code} · 중단 ${game.deaths}회\n${hint[entity.cfg.kind]}`;
     showScreen('screen-dead');
   }
 }
@@ -712,10 +781,21 @@ function updateCaught(dt) {
 function retry() {
   ensureAudio();
   audio.setStatic(0, 0.1);
-  loadLevel(game.levelIndex, randomSeed());
+  loadLevel(game.levelIndex, game.seed);
+  entity.grace += Math.min(12, game.deaths * 3);
   player.battery = Math.max(player.battery, 60);
   beginLevel();
-  lockPointer();
+  mouseLook.lock();
+}
+
+function playArchive(replay = true) {
+  menu.hide();
+  ensureAudio();
+  loadLevel(0, 1996);
+  game.postscript = postscript({ level: game.level, stage: recording.stage, camera, audio, lights, entity, vhs, settings }, replay);
+  setState('ending');
+  showScreen('screen-end');
+  game.postscript(0);
 }
 
 function endGame() {
@@ -726,17 +806,22 @@ function endGame() {
   audio.setHum(0);
   const sec = Math.floor(game.elapsed);
   const total = LEVELS.reduce((n, l) => n + l.notes.length, 0);
+  $('screen-end').querySelector('h2').textContent = '■ STOP';
+  $('screen-end').querySelector('.sub').textContent = '96–1015  /  테이프 회수 완료';
   $('end-text').textContent =
     `녹화 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초\n` +
     `발견한 쪽지 ${game.notes.size}/${total}장\n` +
     `테이프가 끊긴 횟수 ${game.deaths}회\n\n` +
-    '비상구 너머에는 또 다른 복도가 있었다.\n형광등 소리가 다시 들리기 시작한다.\n\n— 녹화는 여기서 끝난다 —';
+    recording.ending(progress);
+  if (archive.length === 4) playArchive(false);
   showScreen('screen-end');
 }
 
 function render() {
+  monitor?.before();
   if (game.level) game.level.updateView(camera.position, (scene.fog ? scene.fog.far : 60) + 8);
   vhs.render(scene, camera);
+  monitor?.after();
 }
 
 let last = performance.now();
@@ -744,7 +829,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  game.time += dt;
+  if (game.state !== 'paused' && game.state !== 'dead' && game.state !== 'reading') game.time += dt;
   update(dt);
   render();
 }
@@ -760,28 +845,20 @@ function resize() {
 
 // ---------- 입력 ----------
 addEventListener('resize', resize);
-document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement) pause();
-});
-document.addEventListener('mousemove', (e) => {
-  if (game.state !== 'playing') return;
-  if (!TEST && !document.pointerLockElement) return;
-  player.look(e.movementX, e.movementY, 0.0022 * settings.sens);
-});
-canvas.addEventListener('click', () => {
-  if (game.state === 'playing' && !document.pointerLockElement) lockPointer();
-});
+const mouseLook = createMouseLook(canvas, game, player, settings, TEST, pause);
 addEventListener('keydown', (e) => {
-  if (e.code === 'Tab') e.preventDefault();
+  if (e.code === 'Tab' && game.state === 'playing') e.preventDefault();
+  if (e.code === 'KeyR' && game.state === 'dead' && !e.repeat) retry();
   if (game.state === 'playing' || game.state === 'reading') {
     player.keys[e.code] = true;
     if (e.repeat) return;
     if (e.code === 'KeyE') interact();
+    if (e.code === 'KeyV' && !player.focused && game.state === 'playing') recording.scan();
     if (e.code === 'KeyF' && game.state === 'playing') {
       player.toggleFlash();
       audio.click();
     }
-    if (TEST && e.code === 'Escape') pause();
+    if (e.code === 'Escape' && !document.pointerLockElement) pause();
   }
 });
 addEventListener('keyup', (e) => {
@@ -801,7 +878,7 @@ $('screen-pause').addEventListener('click', (e) => {
 });
 for (const el of document.querySelectorAll('[data-setting]')) {
   el.addEventListener('input', () => {
-    settings[el.dataset.setting] = Number(el.value);
+    settings[el.dataset.setting] = Number(el.type === 'checkbox' ? el.checked : el.value);
     applySettings();
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -813,7 +890,7 @@ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)'
   $('mobile-warn').classList.remove('hidden');
 }
 $('opt-mic').addEventListener('change', async (e) => {
-  if (!e.target.checked) return;
+  if (!e.target.checked) return audio?.disableMic();
   ensureAudio();
   try {
     if (!audio.mic) await audio.enableMic();
@@ -827,10 +904,13 @@ $('opt-mic').addEventListener('change', async (e) => {
 // 메뉴 소리는 오디오가 준비된 뒤에만 (첫 클릭·키 입력 때 만든다)
 const UI_SOUNDS = { move: 'uiMove', select: 'uiSelect', back: 'uiBack', denied: 'denied', insert: 'tapeInsert' };
 const menu = createMenu({
+  archive,
+  onArchive: playArchive,
   levels: LEVELS,
   progress: () => progress,
   defaultTape: defaultTape(),
   test: TEST,
+  onInsert: mouseLook.lock,
   onStart: (i) => startGame(i),
   onFirstInput: () => ensureAudio(),
   sound: (name) => {
@@ -844,6 +924,8 @@ const menu = createMenu({
 
 if (TEST) {
   window.__noclip = {
+    get recording() { return recording; },
+    settings, applySettings, vhs, renderer, update, render, caught, pause, resume, retry, toTitle,
     game,
     player,
     entities,
@@ -865,6 +947,7 @@ if (TEST) {
       game.idleT = 1e9;
     },
   };
+  monitor = createMonitor(window.__noclip);
 }
 
 resize();

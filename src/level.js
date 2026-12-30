@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RNG } from './rng.js';
+import { shapeRoutes, freeEntitySpawn } from './horror/environment/layout.js';
+import { dressLevel } from './horror/environment/index.js';
 import { box, worldUV, makeItem, makeExit, makeLightExit, makeBreaker, deskGeoms } from './props.js';
 
 export const OPEN = 0;
@@ -450,6 +452,7 @@ export class Level {
       }
     }
 
+    shapeRoutes(this);
     if (t.water) this._genWater();
 
     // 6. 거리 기반 배치: 출구, 엔티티 시작점
@@ -466,11 +469,22 @@ export class Level {
       for (let d = 0; d < 4; d++) if (this.getEdge(x, y, d) === WALL) exitOpts.push([x, y, d]);
     }
     if (!exitOpts.length) {
-      // 안전장치: 가장 먼 셀의 아무 벽
-      const i = dist.indexOf(this.maxDist);
-      const x = i % W;
-      const y = (i / W) | 0;
-      for (let d = 0; d < 4; d++) if (this.getEdge(x, y, d) === WALL) exitOpts.push([x, y, d]);
+      // 가장 먼 칸이 벽 없는 수영장 한가운데일 수도 있다.
+      const ranked = Array.from(dist.keys()).sort((a, b) => dist[b] - dist[a]);
+      for (const i of ranked) {
+        if (this.water[i]) continue;
+        const x = i % W, y = (i / W) | 0;
+        for (let d = 0; d < 4; d++) if (this.getEdge(x, y, d) === WALL) exitOpts.push([x, y, d]);
+        if (exitOpts.length) break;
+      }
+      if (!exitOpts.length) {
+        // 모든 마른 칸이 열려 있다면 벽 앞 한 칸을 데크로 만든다.
+        const i = ranked.find(k => [0,1,2,3].some(d => this.getEdge(k % W, (k / W) | 0, d) === WALL));
+        const x = i % W, y = (i / W) | 0;
+        this.water[i] = 0;
+        this._labelWater();
+        exitOpts.push([x, y, [0,1,2,3].find(d => this.getEdge(x, y, d) === WALL)]);
+      }
     }
     this.exitFace = r.pick(exitOpts);
     this.reserved.add(this.exitFace.join(','));
@@ -503,6 +517,7 @@ export class Level {
     const noise = Float32Array.from({ length: W * H }, () => r.next());
     const poolRoom = new Uint8Array(this.rooms.length);
     this.rooms.forEach((room, k) => (poolRoom[k] = r.chance(cfg.room) ? 1 : 0));
+    if (this.hall) poolRoom[this.hall.id] = 1;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
@@ -707,6 +722,8 @@ export class Level {
     add(wallG, wallMat);
     this._placeItems();
     this._buildDetails();
+    dressLevel(this);
+    freeEntitySpawn(this);
   }
 
   // ---------- 소품 ----------
@@ -1255,8 +1272,8 @@ export class Level {
         for (let x = room.x0; x < room.x0 + room.w; x++) this.reserved.add(`${x},${y},${side}`);
 
       // 교탁
-      const tdx = bx + nx * 1.3;
-      const tdz = bz + nz * 1.3;
+      const tdx = bx + nx * 1.02;
+      const tdz = bz + nz * 1.02;
       const tw = Math.abs(nx) > 0 ? 0.7 : 1.4;
       const td = Math.abs(nx) > 0 ? 1.4 : 0.7;
       wood.push(worldUV(new THREE.BoxGeometry(tw, 0.78, td).translate(tdx, 0.39, tdz), 1.5, 1.5));
@@ -1264,19 +1281,21 @@ export class Level {
 
       // 학생 책상 격자
       const rot = Math.atan2(nx, nz);
-      const inset = 1.3;
-      const x0 = minX + inset + (side === 1 ? 1.4 : 0);
-      const x1 = maxX - inset - (side === 0 ? 1.4 : 0);
-      const z0 = minZ + inset + (side === 3 ? 1.4 : 0);
-      const z1 = maxZ - inset - (side === 2 ? 1.4 : 0);
-      const stepAcross = 1.25;
-      const stepDepth = 1.45;
-      const sx = Math.abs(nx) > 0 ? stepDepth : stepAcross;
-      const sz = Math.abs(nx) > 0 ? stepAcross : stepDepth;
-      for (let x = x0; x <= x1 + 1e-3; x += sx) {
-        for (let z = z0; z <= z1 + 1e-3; z += sz) {
+      // 반 칸씩 나눠 문과 각 셀 중심을 잇는 통로를 85cm 이상 남긴다.
+      const step = S / 2;
+      for (let ix = 0; ix < room.w * 2; ix++) {
+        for (let iz = 0; iz < room.h * 2; iz++) {
           if (r.chance(0.12)) continue;
-          const a = rot + (r.next() - 0.5) * 0.3;
+          // 뒷벽을 향하는 반, 한가운데가 비어 있는 반을 섞는다.
+          const reverse = room.id % 3 === 2;
+          const a = rot + (reverse ? Math.PI : 0) + (r.next() - 0.5) * 0.24;
+          // 의자가 책상 뒤 50cm에 있으므로 둘의 중점을 격자에 맞춘다.
+          const x = room.x0 * S + (ix + .5) * step - Math.sin(a) * .25;
+          const z = room.y0 * S + (iz + .5) * step - Math.cos(a) * .25;
+          const dx = x - (minX + maxX) / 2, dz = z - (minZ + maxZ) / 2;
+          if (room.id % 3 === 1 && dx * dx + dz * dz < 3.6) continue;
+          if (Math.abs((x - bx) * nx + (z - bz) * nz) < 2) continue;
+          (this.desks ||= []).push({x,z,a});
           const g = deskGeoms(x, z, a);
           wood.push(...g.wood);
           metal.push(...g.metal);
@@ -1425,7 +1444,7 @@ export class Level {
     this._shadowGeo = new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2);
     this._shadowMat = new THREE.MeshBasicMaterial({
       color: 0x000000,
-      alphaMap: this.tex.glow,
+      map: this.tex.glow,
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
@@ -1507,10 +1526,22 @@ export class Level {
       const goalCells = pick(t.goal.count + 2, Math.floor(this.maxDist * 0.35), Math.max(3, Math.floor(W / 4)));
       const put = t.goal.wall ? spawnWall : spawnItem;
       for (const c of goalCells) if (placed < t.goal.count && put(t.goal.item, c)) placed++;
+      // 예비 후보도 벽이 없거나 가구가 가득한 경우 새 칸을 다시 찾는다.
+      while (placed < t.goal.count) {
+        const [cell] = pick(1, 1, 3);
+        if (!cell) break;
+        if (put(t.goal.item, cell)) placed++;
+      }
     }
     this.goalTotal = placed;
-    for (const c of pick(t.pickups.battery, 2, 3)) spawnItem('battery', c);
-    for (const c of pick(t.pickups.water, 2, 3)) spawnItem('water', c);
+    for (const type of ['battery', 'water']) {
+      let left = t.pickups[type];
+      while (left > 0) {
+        const options = pick(left, 2, 3);
+        if (!options.length) break;
+        for (const c of options) if (spawnItem(type, c)) left--;
+      }
+    }
 
     // 쪽지: 벽에 붙인다
     const faces = [];
@@ -1546,12 +1577,14 @@ export class Level {
   }
 
   update(time) {
+    if (this.fans) this.fans.forEach((fan, i) => { fan.rotation.z = time * (.67 + .22*i) + .16 * Math.sin(time * 2.6); });
+    if (this.motes) this.motes.position.set(Math.sin(time*.29)*.18, Math.cos(time*.47)*.16, Math.sin(time*.41)*.09);
     const dt = Math.min(0.1, time - (this._lastT ?? time));
     this._lastT = time;
     if (this.spark) {
       // 합선 불꽃: 몇 번 번쩍이다 꺼진다
       this.sparkT = Math.max(0, this.sparkT - dt);
-      const on = this.sparkT > 0 && Math.random() < 0.55;
+      const on = !this.reduceFlash && this.sparkT > 0 && Math.random() < 0.55;
       this.spark.intensity = on ? 4 + Math.random() * 6 : 0;
       this.sparkSprite.visible = on;
     }
@@ -1593,7 +1626,7 @@ export class Level {
 
   setFixture(i, b) {
     const col = this.panelMesh.geometry.attributes.color;
-    const c = this.panelColor;
+    const c = this.fixtures[i].panel || this.panelColor;
     const v = 0.06 + b * 0.94;
     for (let k = 0; k < 4; k++) col.setXYZ(i * 4 + k, c.r * v, c.g * v, c.b * v);
     if (this.lightPool) {
@@ -1636,6 +1669,7 @@ export class Level {
   }
 
   dispose() {
+    for (const map of this.caustics || []) map.dispose();
     this.root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) o.material.dispose();

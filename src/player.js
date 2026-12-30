@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createHand } from './horror/sensory/hand.js';
 
 const WALK = 2.6;
 const SPRINT = 5.0;
@@ -27,6 +28,7 @@ export class Player {
     this.sprinting = false;
     this.lit = 1;
     this.frozen = false;
+    this.focused = false;
     this.groundY = 0;
     this.inWater = false;
 
@@ -39,10 +41,26 @@ export class Player {
     this.spill.target = this.flashlight.target;
     camera.add(this.flashlight, this.spill, this.flashlight.target);
     this.beamK = 1;
+    this.grip = createHand(camera);
+    this.hand = this.grip.hand;
+    this.configure({});
+  }
+
+  configure({ shake = 1, bob = 1, comfort, reduceFlash }) {
+    this.shake = comfort ? 0 : shake;
+    this.motion = comfort ? 0 : bob;
+    this.reduceFlash = !!reduceFlash;
+  }
+
+  reach() {
+    this.grip.reach();
   }
 
   reset(x, z, yaw) {
     this.pos.set(x, 0, z);
+    this.focused = false;
+    this.camera.zoom = 1;
+    this.camera.updateProjectionMatrix();
     this.groundY = 0;
     this.inWater = false;
     this.vel.set(0, 0);
@@ -52,10 +70,16 @@ export class Player {
     this.exhausted = false;
     this.sanity = 1;
     this.keys = {};
+    this.stepDist = this.bob = this.crouch = 0;
+    this.flashlight.intensity = this.spill.intensity = 0;
+    this.beamK = 1;
+    this.grip.reset();
+    this.camera.userData.tape = (this.camera.userData.tape || 0) + 1;
+    this.camera.userData.light = 1;
   }
 
   look(dx, dy, sens) {
-    if (this.frozen) return;
+    if (this.frozen || this.focused) return;
     this.yaw -= dx * sens;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * sens));
   }
@@ -81,10 +105,10 @@ export class Player {
   }
 
   // 손전등이 처음 닿는 곳까지의 거리 (벽·바닥·천장). 0.2m 간격으로 6m까지만 본다
-  _beamDistance(level) {
+  _beamDistance(level, limit = 6) {
     const f = this.forward(_dir);
     const c = this.camera.position;
-    for (let t = 0.2; t < 6; t += 0.2) {
+    for (let t = 0.2; t < limit; t += 0.2) {
       const x = c.x + f.x * t;
       const y = c.y + f.y * t;
       const z = c.z + f.z * t;
@@ -97,10 +121,12 @@ export class Player {
   update(dt, level, time) {
     const k = this.keys;
     const steps = [];
-    const fwd = this.frozen ? 0 : (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
-    const str = this.frozen ? 0 : (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+    const still = this.frozen || this.focused;
+    if (this.focused) this.vel.set(0, 0);
+    const fwd = still ? 0 : (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+    const str = still ? 0 : (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     const crouching = !this.frozen && (k.KeyC || k.ControlLeft);
-    this.crouch += ((crouching ? 1 : 0) - this.crouch) * Math.min(1, dt * 10);
+    if (!this.focused) this.crouch += ((crouching ? 1 : 0) - this.crouch) * Math.min(1, dt * 10);
 
     const moving = fwd !== 0 || str !== 0;
     this.sprinting = !!(k.ShiftLeft || k.ShiftRight) && fwd > 0 && !this.exhausted && !crouching && moving;
@@ -124,7 +150,9 @@ export class Player {
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.y * dt;
     level.collide(this.pos, RADIUS);
-    const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z);
+    // 풀룸 경계를 넘을 때 세계 폭만큼 걷거나 손이 튀지 않게 한다.
+    const delta = level.wrapDelta(this.pos.x - before.x, this.pos.z - before.z);
+    const moved = Math.hypot(delta.x, delta.z);
 
     // 스태미나: 다 쓰면 한동안 못 뛴다
     if (this.sprinting) {
@@ -149,15 +177,15 @@ export class Player {
     // 헤드밥 + 숨찬 흔들림
     const spd = moved / Math.max(dt, 1e-4);
     this.bob += moved * (Math.PI * 2) / (stride * 2);
-    const amp = Math.min(1, spd / WALK) * (this.sprinting ? 0.07 : 0.035);
+    const amp = this.motion * Math.min(1, spd / WALK) * (this.sprinting ? 0.07 : 0.035);
     // 물에 들어가거나 나올 때 시점이 계단처럼 부드럽게 내려가고 올라간다
     const ground = level.groundAt ? level.groundAt(this.pos.x, this.pos.z) : 0;
     this.groundY += (ground - this.groundY) * Math.min(1, dt * 6);
     const eye = this.groundY + 1.62 - this.crouch * 0.6;
-    const pant = this.exhausted ? Math.sin(time * 9) * 0.012 : 0;
+    const pant = this.exhausted ? this.motion * Math.sin(time * 9) * 0.012 : 0;
     this.camera.position.set(this.pos.x, eye + Math.abs(Math.sin(this.bob)) * amp + pant, this.pos.z);
     const roll = Math.sin(this.bob * 0.5) * amp * 0.25 + Math.sin(time * 0.6) * 0.004;
-    this.camera.rotation.set(this.pitch + Math.sin(time * 0.9) * 0.003, this.yaw, roll);
+    this.camera.rotation.set(this.pitch + this.shake * Math.sin(time * 0.9) * 0.003, this.yaw, this.shake * roll);
 
     // 손전등 배터리
     if (this.flashOn) {
@@ -165,13 +193,15 @@ export class Player {
       if (this.battery <= 0) this.flashOn = false;
     }
     // 앞이 막혀 있으면 덜 밝게: 벽에 바짝 대도 하얗게 타지 않는다 (캠코더 자동 노출처럼)
-    const hit = this.flashOn ? this._beamDistance(level) : 6;
+    const hit = this._beamDistance(level, this.flashOn ? 6 : 1.1);
     const want = Math.min(1, Math.max(0.16, Math.pow((hit - 0.2) / 2.6, 1.1)));
     this.beamK += (want - this.beamK) * Math.min(1, dt * 8);
     let fi = this.flashOn ? 34 * this.beamK : 0;
-    if (this.flashOn && this.battery < 15 && Math.sin(time * 37) * Math.sin(time * 13.3) > 0.6) fi *= 0.15;
+    if (!this.reduceFlash && this.flashOn && this.battery < 15 && Math.sin(time * 37) * Math.sin(time * 13.3) > 0.6) fi *= 0.15;
     this.flashlight.intensity = fi;
     this.spill.intensity = fi * 0.16;
+    this.grip.update(this, dt, time, hit, spd, this.shake, this.motion);
+    this.camera.userData.light = Math.min(1, this.lit + (this.flashOn ? 0.35 : 0));
 
     return { steps, moved };
   }

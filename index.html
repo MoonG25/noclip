@@ -25,6 +25,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=VT323&family=Oswald:wght@300;400;500&family=Nanum+Pen+Script&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="src/horror/monitor.css" />
     <script type="importmap">
       {
         "imports": {
@@ -58,6 +59,7 @@
       <div id="crosshair"></div>
       <div id="stamina"><div id="stamina-fill"></div></div>
       <div id="prompt"></div>
+      <div id="cue" role="status"></div>
       <div id="message"></div>
       <!-- 캠코더 오디오 레벨: 지금 내가 내는 소리의 크기 -->
       <div id="audio-meter"><span>AUDIO</span><div class="segs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em id="mic-tag" class="hidden">● MIC</em></div>
@@ -81,13 +83,14 @@
       <div class="osd-tl" id="osd-mode">PLAY ▶</div>
       <div class="osd-tr"><div id="osd-time">AM 3:14:00</div><div>OCT. 15 1996</div></div>
       <div class="osd-bl">SP&nbsp;&nbsp;<span id="osd-counter">0:00:00</span></div>
-      <div class="osd-br">NOCLIP v0.7</div>
+      <div class="osd-br">VHS &nbsp; STEREO</div>
     </div>
 
     <section id="screen-title" class="screen menu">
       <div class="menu-col">
-        <h1 class="logo glitch" data-text="NOCLIP">NOCLIP</h1>
-        <p class="menu-sub">탐사 기록 테이프 · 1996. 10. 15 · AM 3:14</p>
+        <p class="slate">MISSING PERSONS &nbsp; / &nbsp; 96–1015</p>
+        <h1 class="logo"><img src="assets/horror/wordmark.svg" alt="NOCLIP"></h1>
+        <p class="menu-sub">폐교 지하 실종 사건 &nbsp; ─ &nbsp; 회수 영상 01</p>
         <nav class="menu-list" data-list="title">
           <button class="mi hidden" data-action="continue" id="mi-continue"><span class="ko">이어서 녹화</span><em id="mi-continue-tag">CONTINUE</em></button>
           <button class="mi" data-action="new" id="btn-start"><span class="ko">새 녹화</span><em>NEW TAPE</em></button>
@@ -96,7 +99,7 @@
         </nav>
         <p id="mobile-warn" class="mobile-warn hidden">이 게임은 키보드와 마우스가 필요합니다. 데스크톱 브라우저에서 플레이해 주세요.</p>
       </div>
-      <p class="menu-warn">헤드폰 권장 · 화면 깜빡임과 갑작스러운 큰 소리가 있습니다</p>
+      <p class="menu-warn">심리 공포 · 섬광과 갑작스러운 큰 소리 주의 &nbsp; / &nbsp; 헤드폰 권장</p>
       <div class="keyhint"><span>[↑↓] 선택</span><span>[ENTER] 확인</span></div>
     </section>
 
@@ -136,6 +139,7 @@
             <span>웅크리기</span><b>C</b>
             <span>손전등</span><b>F</b>
             <span>줍기 · 상호작용</span><b>E</b>
+            <span>목표 신호 탐색 · 소음 발생</span><b>V</b>
             <span>일시정지</span><b>ESC</b>
           </div>
         </div>
@@ -174,9 +178,9 @@
     <section id="screen-dead" class="screen blue hidden">
       <div class="panel">
         <h2>NO SIGNAL</h2>
-        <p class="sub">신호 없음</p>
+        <p class="sub">REC &nbsp; ■ &nbsp; 마지막 프레임</p>
         <p class="story" id="dead-text">테이프가 여기서 끊겨 있다.</p>
-        <button id="btn-retry" class="btn">◀◀ 되감기</button>
+        <button id="btn-retry" class="btn">◀◀ 되감기 &nbsp; [R]</button>
         <button id="btn-dead-quit" class="btn ghost">■ 타이틀로</button>
       </div>
     </section>
@@ -184,7 +188,7 @@
     <section id="screen-end" class="screen hidden">
       <div class="panel">
         <h2>■ STOP</h2>
-        <p class="sub">녹화 종료</p>
+        <p class="sub">96–1015 &nbsp; / &nbsp; 테이프 회수 완료</p>
         <p class="story" id="end-text"></p>
         <button id="btn-again" class="btn">● 처음부터</button>
       </div>
