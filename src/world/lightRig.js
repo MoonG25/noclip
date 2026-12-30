@@ -65,7 +65,6 @@ export class LightRig {
       }
       if (this.reduceFlash && state[i] !== BROKEN) b = Math.max(b, .78);
       b *= 1 - (fixtures.lamps[i].dip || 0) * (this.reduceFlash ? .22 : 1);
-      if (fixtures.emergency?.has(i)) b = 1;
       if (Math.abs(b - brightness[i]) > 0.01) fixtures.set(i, b);
     }
     fixtures.flush();
@@ -77,7 +76,7 @@ export class LightRig {
     const { nearest } = this;
     let count = 0;
     for (let i = 0; i < fixtures.count; i++) {
-      if (fixtures.state[i] === BROKEN && !fixtures.emergency?.has(i)) continue;
+      if (fixtures.state[i] === BROKEN) continue;
       const dx = grid.deltaX(fixtures.x[i] - eye.x);
       const dz = grid.deltaZ(fixtures.z[i] - eye.z);
       const d2 = dx * dx + dz * dz;

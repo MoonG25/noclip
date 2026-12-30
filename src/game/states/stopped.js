@@ -73,7 +73,6 @@ export class Dead extends Stopped {
   }
   _retry() {
     const { game } = this;
-    if (game.growth) return game.growth.retry();
     const { flashlight } = game.player;
     game.wakeAudio();
     game.audio.beds.setStatic(0, 0.1);

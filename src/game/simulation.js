@@ -94,7 +94,7 @@ export class Simulation {
     this.noise = Math.max(0, this.noise - dt * NOISE_FADE);
     this.game.input.mouse.update(dt);
     const loud = player.update(dt, time, level);
-    if (loud) this._footstep(loud * (player.mods?.noise ?? 1));
+    if (loud) this._footstep(loud);
     lights.update(dt, time, camera.position, entity);
     player.lit = lights.localLight;
     act.call(this, dt);
@@ -122,8 +122,7 @@ export class Simulation {
     world.have = game.goal.have;
     world.level = game.level;
     world.comfort = game.settings.comfort;
-    if (game.growth && game.levelIndex === 2) return;
-    for (const event of game.entity.update(dt * (game.growth?.speed ?? 1), world)) {
+    for (const event of game.entity.update(dt, world)) {
       game.recording.signal(event);
       REACTIONS[event]?.(game);
     }
@@ -162,7 +161,7 @@ export class Simulation {
   _restoreLamps(dt) {
     const { restoring } = this;
     for (let i = restoring.length - 1; i >= 0; i--) {
-      restoring[i].delay -= dt / (this.game.player.mods?.interaction ?? 1);
+      restoring[i].delay -= dt;
       if (restoring[i].delay > 0) continue;
       this.game.level.fixtures.restore(restoring[i].cell);
       restoring.splice(i, 1);
@@ -176,7 +175,7 @@ export class Simulation {
     const proximity = entity.proximity();
     const dark = lights.localLight < 0.25 && !player.flashlight.on;
     const drain = proximity * 0.045 + (dark ? level.theme.darkDrain ?? DARK_DRAIN : 0);
-    player.sanity = clamp01(player.sanity + dt * (drain ? -drain * (player.mods?.drain ?? 1) : 0.004 * (player.mods?.recover ?? 1)));
+    player.sanity = clamp01(player.sanity + dt * (drain ? -drain : 0.004));
     if (player.sanity < 0.4 && Math.random() < dt * 0.15) fx.kick(0.35);
     if (player.sanity >= 0.15 || player.frozen || player.focused) return;
     this.dreadT -= dt;

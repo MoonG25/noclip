@@ -1,1 +1,0 @@
-{"name":"noclip-growth","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test","patch":"node patch.mjs"},"devDependencies":{"three":"0.160.0","playwright-core":"1.63.0"}}

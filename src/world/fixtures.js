@@ -62,7 +62,7 @@ export class Fixtures {
 
   // 켜진 등 아래 칸인가 (깜빡이는 등은 믿을 수 없다: 정상 등이 지금 켜져 있을 때만)
   isLit(cell) {
-    return this.emergency?.has(cell) || (this.state[cell] === STEADY && this.brightness[cell] > 0.3);
+    return this.state[cell] === STEADY && this.brightness[cell] > 0.3;
   }
 
   restore(cell) {

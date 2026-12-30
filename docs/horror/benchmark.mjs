@@ -11,8 +11,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text());
   });
-  const port = Number(process.env.NOCLIP_TEST_PORT || 8766);
-  await page.goto('http://127.0.0.1:' + port + '/?classic&test&seed=1996', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto('http://127.0.0.1:8766/?test&seed=1996', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => window.__booted, null, { timeout: 25000 });
   console.log(
     'boot',

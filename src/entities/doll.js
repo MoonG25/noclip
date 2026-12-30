@@ -62,7 +62,7 @@ export class Doll extends Entity {
       for (const h of [1.0, 1.6]) {
         _d.set(this.pos.x - camera.position.x, h - camera.position.y, this.pos.z - camera.position.z);
         const dl = _d.length();
-        if (dl < 22 * (player.mods?.range ?? 1) && _f.dot(_d) / dl > Math.cos(0.42 * (player.mods?.cone ?? 1))) return true;
+        if (dl < 22 && _f.dot(_d) / dl > Math.cos(0.42)) return true;
       }
     }
     if (this.dist > 16) return false;

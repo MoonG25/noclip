@@ -126,7 +126,6 @@ export class Menu {
   }
 
   _run(action) {
-    if (action === 'lab') return this.openLab();
     if (action === 'continue') return this._ask(this.progress.unlocked);
     if (action === 'new') return this._ask(this.defaultTape);
     this.sound('uiSelect');
@@ -168,15 +167,11 @@ export class Menu {
     setHidden($('insert-fx'), false);
     this.sound('tapeInsert');
     this.glitch(1, 0);
-    this.insertTimer = setTimeout(() => this.finishInsert(), INSERT_MS);
-  }
-
-  finishInsert() {
-    if (!this.busy) return;
-    clearTimeout(this.insertTimer);
-    setHidden($('insert-fx'), true);
-    this.busy = false;
-    this.onStart(this.pending);
+    setTimeout(() => {
+      setHidden($('insert-fx'), true);
+      this.busy = false;
+      this.onStart(this.pending);
+    }, INSERT_MS);
   }
 
   // ---------- 입력 ----------
@@ -197,13 +192,7 @@ export class Menu {
   }
 
   _keydown(e) {
-    if (this.busy && (e.code === 'Enter' || e.code === 'Space')) return this.finishInsert();
     if (!this.current || this.busy) return;
-    if (this.current === 'title' && !this.asking && !e.repeat && e.code === 'KeyM') {
-      $('edition-switch').click();
-      return;
-    }
-    if (e.target === $('edition-switch') && e.code === 'Enter') return;
     this.onInput();
     if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return; // 슬라이더 조작은 그대로
     const list = this.activeList;

@@ -30,8 +30,8 @@ export class Beds {
   setStatic(level, tc) {
     this.static.fade(level * 0.35, tc);
   }
-  setBreath(level, duration = 1) {
-    this.breath.fade(level * 0.08, level ? 0.4 : 0.4 * duration);
+  setBreath(level) {
+    this.breath.fade(level * 0.08, 0.4);
   }
 
   // 그것이 가까울수록 빠르고 세게 뛴다

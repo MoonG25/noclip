@@ -36,7 +36,7 @@ await page.route('**/*', async (r) => {
 const url = 'http://127.0.0.1:8765/';
 const run = (fn) => page.evaluate(fn);
 const open = async (query = '?test&seed=1996') => {
-  await page.goto(url + (query ? query + '&classic' : '?classic'));
+  await page.goto(url + query);
   await page.waitForFunction(() => window.__booted, null, { timeout: 25000 });
 };
 try {

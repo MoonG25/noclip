@@ -13,7 +13,7 @@ export class Caught extends State {
     this.game.recording.caught(variant);
     const { progress, levelIndex, tape, audio, player } = this.game;
     this.t = 0;
-    if (!this.game.growth) progress.markSeen(levelIndex);
+    progress.markSeen(levelIndex);
     tape.deaths++;
     audio.jumpscare();
     player.keys.clear();

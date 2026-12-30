@@ -55,8 +55,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 try {
   const page = await browser.newPage();
   page.on('pageerror', (err) => { throw err; });
-  const port = Number(process.env.NOCLIP_TEST_PORT || 8766);
-  await page.goto('http://127.0.0.1:' + port + '/?classic&test');
+  await page.goto('http://127.0.0.1:8766/?test');
   await page.waitForFunction(() => window.__booted);
   for (let i = 0; i < 4; i++) {
     for (const mode of (i === 3 ? ['walk', 'light', 'run', 'crouch'] : i === 2 ? ['walk', 'save'] : ['walk'])) {

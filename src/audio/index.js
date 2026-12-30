@@ -96,7 +96,7 @@ export class AudioEngine {
     updateListening(this, dt, eye, player, entity);
     this.scape.update(dt, eye, lights, player);
     this.beds.setHum(lights.localLight);
-    this.beds.setBreath((player.exhausted ? 1 : player.sprinting ? 0.4 : 0) * (player.mods?.voice ?? 1), player.mods?.breath);
+    this.beds.setBreath(player.exhausted ? 1 : player.sprinting ? 0.4 : 0);
     this.beds.heartbeat(dt, entity.proximity());
     this.voice.setMood(entity.active, entity.chasing);
     this.voice.update(dt);

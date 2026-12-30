@@ -1,9 +1,6 @@
 import * as T from 'three';
 import { Director, direction } from './director/index.js';
 import { contactPose } from './creatures/contact.js';
-import { localKey } from '../core/edition.js';
-
-const archiveKey = localKey('noclip.recovery');
 
 export const fragments = [
   '녹음 일지   03:11\n\n핀 마이크 세 개를 나눠 줬다.\n남은 한 개는 314호 빈 의자에 올려뒀다.',
@@ -68,7 +65,7 @@ export function placeTape(lv, tex) {
 
 export function loadArchive() {
   try {
-    const data = JSON.parse(localStorage.getItem(archiveKey));
+    const data = JSON.parse(localStorage.getItem('noclip.recovery'));
     return fragments.flatMap((_, i) => (data?.includes?.(i) ? [i] : []));
   } catch {
     return [];
@@ -90,7 +87,7 @@ export class Recording extends Director {
     if (!this.archive.includes(i)) {
       this.archive.push(i);
       try {
-        if (!this.game.growth) localStorage.setItem(archiveKey, JSON.stringify(this.archive));
+        localStorage.setItem('noclip.recovery', JSON.stringify(this.archive));
       } catch {}
     }
     return 'CH 0' + (i + 1) + '  /  ' + this.archive.length + ' of 4\n' + fragments[i];
@@ -115,7 +112,7 @@ export class Recording extends Director {
       .map((o) => ({ o, path: lv.findPath(...cell, ...lv.cellAt(o.x, o.z)) }))
       .sort((a, b) => a.path.length - b.path.length);
     const at = path.length ? lv.center(...path[0]) : o;
-    this.scanAt = this.time + 6 * (p.mods?.interaction ?? 1);
+    this.scanAt = this.time + 6;
     this.audio.cue('rewind', p.pos.x, p.pos.z, 0.57);
     this.audio.cue(lv.exit.unlocked ? 'slam' : ['tick', 'metal', '', 'hiss'][g.levelIndex], at.x, at.z);
     this.hud.message(

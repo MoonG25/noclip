@@ -37,7 +37,7 @@ export class Flashlight {
 
   update(dt, time, level, reduceFlash) {
     if (this.on) {
-      this.battery = Math.max(0, this.battery - dt * DRAIN / (this.mods?.battery ?? 1));
+      this.battery = Math.max(0, this.battery - dt * DRAIN);
       this.on = this.battery > 0;
     }
     // 앞이 막혀 있으면 덜 밝게: 벽에 바짝 대도 하얗게 타지 않는다 (캠코더 자동 노출처럼)

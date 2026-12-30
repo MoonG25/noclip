@@ -47,7 +47,7 @@ export function createMouseLook(canvas, game, player, settings, test, pause) {
     y = e.clientY;
     if (!game.state.playable || player.focused) return reset();
     const relative = doc.pointerLockElement === canvas || test;
-    const sensitivity = 0.0022 * settings.sens * (player.mods?.perception ?? 1);
+    const sensitivity = 0.0022 * settings.sens;
     if (relative && (e.movementX || e.movementY)) {
       turn = tilt = 0;
       player.look(e.movementX, e.movementY, sensitivity);

@@ -72,7 +72,6 @@ export function interact(target, game) {
   const { audio, tape, level } = game;
   if (game.player.focused || target.taken) return;
   game.player.reach();
-  if (target !== level.exit) game.growth?.take(target);
   if (target.type === 'tape') {
     target.taken = true;
     target.object.visible = false;
@@ -109,13 +108,13 @@ function take(item, game) {
   else CONSUME[item.type](game);
 }
 
-function collect({ goal, audio, hud, growth }) {
+function collect({ goal, audio, hud }) {
   goal.collect();
   if (goal.complete) {
     audio.sfx.unlock();
     hud.message('어딘가에서 전원이 들어오는 소리가 났다.\n비상구로 가라.', 5);
   } else if (goal.item === 'breaker' && goal.have === 2) {
-    hud.message(growth ? '차단기 2/3  ·  정상등 아래로 물러나라' : '차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
+    hud.message('차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
   } else hud.message(goal.collected);
   hud.objective(goal.objective);
 }
