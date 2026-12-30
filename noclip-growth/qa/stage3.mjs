@@ -1,0 +1,37 @@
+import {boot,collect} from './browser.mjs';
+import assert from 'node:assert/strict';
+const {run,wait,done,click,shot,press,page,open}=await boot();
+try {
+ await click('[data-action=lab]');
+ await run(async()=>{const s=__noclip.game.growth;await s.v.tx('qa',p=>{p.cr=800;p.stock.cell=2});s.ui.open('home')});
+ await click('[data-tabid=gear]');await shot('03-gear');
+ await click('[data-tabid=contracts]');await click('[data-job=quiet]');
+ await wait(()=>__noclip.game.growth.p.jobs.selected==='quiet');await shot('03-contracts');
+ await click('[data-tabid=expedition]');await click('[data-exp=endless]');
+ await wait(()=>__noclip.game.growth.p.expeditionMode==='endless');
+ await click('[data-do=start]');await wait(()=>__noclip.game.mode==='playing');
+ await press('h');await wait(()=>__noclip.game.growth.inShelter);
+ await click('[data-exp=reroll]');await wait(()=>__noclip.game.growth.p.active.expedition.rerolls===1);
+ const first=await run(()=>__noclip.game.growth.p.active.expedition);
+ await shot('03-choices');await press('Escape');
+ await wait(()=>__noclip.game.mode==='playing');
+ await run(()=>{__noclip.player.flashlight.battery=50});await press('b');
+ await wait(()=>__noclip.game.growth.p.stock.cell===1);
+ await open();await click('[data-do=resume]');await wait(()=>__noclip.game.mode==='playing');
+ assert.deepEqual(await run(()=>__noclip.game.growth.a.expedition),first);
+ await press('b');await press('h');
+ await click('[data-exp=pick]');await wait(()=>__noclip.game.growth.p.active.expedition.perks.length===1);
+ await click('[data-exp=branch][data-option=safe]');await wait(()=>__noclip.game.growth.p.active.expedition.branch==='safe');await press('Escape');
+ assert.equal(await run(()=>__noclip.game.growth.p.stock.cell),1);
+ await run(collect,'fuse');await run(collect,'fuse');await run(collect,'fuse');await run(collect,'exit');
+ await wait(()=>__noclip.game.growth.r?.outcome==='escape');
+ const r=await run(()=>__noclip.game.growth.r);assert.ok(r.fixed>=300);assert.equal(r.expedition.perks.length,1);
+ await open();await wait(()=>__noclip.game.growth.r);
+ assert.equal(await run(()=>__noclip.game.growth.p.history.length),1);
+ await click('[data-do=next]');await wait(()=>__noclip.game.mode==='playing');
+ assert.deepEqual(await run(()=>{const a=__noclip.game.growth.a;return [a.level,a.expedition.depth,a.runId,a.expedition.perks.length,a.expedition.rerolls]}),[1,2,r.runId,1,1]);
+ await run(()=>{const g=__noclip.game;g.entity.active=true;g.go('caught',1)});await press('r');
+ await wait(()=>__noclip.game.mode==='playing'&&__noclip.game.growth.a.expedition.depth===1);
+ assert.deepEqual(await run(()=>__noclip.game.growth.a.expedition.perks),[]);
+ console.log('stage3 ok',r.fixed,r.jobs);
+} catch(e){console.log((await page.locator('body').innerText()).slice(-900));throw e}finally{await done()}

@@ -1,0 +1,30 @@
+import {boot,collect} from './browser.mjs';
+import assert from 'node:assert/strict';
+const {run,wait,done,click,shot,press,open,page}=await boot();
+try{
+ await click('[data-action=lab]');await click('[data-do=start]');
+ await wait(()=>__noclip.game.mode==='playing');
+ await press('Escape');await wait(()=>__noclip.game.mode==='paused');
+ await wait(()=>__noclip.audio.mixer.ctx.state==='suspended');
+ await click('#btn-resume');await wait(()=>__noclip.audio.mixer.ctx.state==='running');
+ await page.keyboard.down('w');await page.waitForTimeout(2100);await page.keyboard.up('w');await run(collect,'tape');await run(collect,'fuse');
+ const id=await run(async()=>{const s=__noclip.game.growth;await s.save();return s.a.id});
+ await open();await click('[data-do=resume]');await wait(()=>__noclip.game.mode==='playing');
+ assert.deepEqual(await run(()=>{const g=__noclip.game;return [g.have,g.growth.a.id,g.archive.length]}),[1,id,1]);
+ await run(()=>{const g=__noclip.game;g.entity.active=g.entity.mesh.visible=true;g.entity.pos.copy(g.player.pos);g.entity.pos.z+=.35;g.update(.016);if(g.mode==='playing')__noclip.caught(1)});
+ await wait(()=>__noclip.game.growth.r);
+ await open();
+ await wait(()=>__noclip.game.growth.ui.page==='report');
+ await shot('01-loss');
+ await click('[data-buy=noise]');await wait(()=>__noclip.game.growth.p.upgrades.noise===1);await shot('01-buy');
+ const start=Date.now();await press('r');
+ await wait(()=>__noclip.game.mode==='playing');console.log('retry ms',Date.now()-start);
+ assert.deepEqual(await run(()=>{const g=__noclip.game;return [g.player.mods.noise,g.growth.a.id!==g.growth.p.history[0].id,g.have]}),[.97,true,0]);
+ await page.keyboard.down('w');await page.waitForTimeout(1300);await page.keyboard.up('w');await shot('01-retry');
+ await run(collect,'fuse');await run(collect,'fuse');await run(collect,'fuse');await run(collect,'exit');
+ await wait(()=>__noclip.game.growth.r?.outcome==='escape');await shot('01-escape');
+ const state=()=>{const {p}=__noclip.game.growth;return [p.cr,p.history.length,p.archive,p.progress.unlocked,p.upgrades.noise]};
+ const before=await run(state);await open();assert.deepEqual(await run(state),before);assert.deepEqual(before.slice(1),[2,[0],1,1]);
+ assert.equal(await run(()=>localStorage.getItem('noclip.recovery')||localStorage.getItem('noclip.progress')),null);
+ console.log('stage1 ok',before);
+} catch(e){console.log(await page.locator('body').innerText().catch(()=>''));throw e}finally{await done()}

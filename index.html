@@ -3,7 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>NOCLIP</title>
+    <meta name="offline-edition" content="1">
+    <title>NOCLIP  /  제4채널</title>
+    <link rel="stylesheet" href="noclip-growth/console.css">
     <meta name="description" content="1996년 10월 15일, 폐교 지하에서 발견된 마지막 테이프. 끝없이 이어지는 백룸 어딘가에서 무언가가 듣고, 보고 있습니다. 브라우저에서 바로 플레이." />
     <meta name="theme-color" content="#000000" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -102,6 +104,7 @@
         <p class="menu-sub">폐교 지하 실종 사건 &nbsp; ─ &nbsp; 회수 영상 01</p>
         <nav class="menu-list" data-list="title">
           <button class="mi hidden" data-action="continue" id="mi-continue"><span class="ko">이어서 녹화</span><em id="mi-continue-tag">CONTINUE</em></button>
+          <button class="mi" data-action="lab"><span class="ko">녹화 준비실</span><em>CHANNEL 04</em></button>
           <button class="mi" data-action="new" id="btn-start"><span class="ko">새 녹화</span><em>NEW TAPE</em></button>
           <button class="mi" data-action="tapes"><span class="ko">테이프 선택</span><em>VHS TAPES</em></button>
           <button class="mi" data-action="settings"><span class="ko">설정</span><em>SETTINGS</em></button>
@@ -110,6 +113,7 @@
       </div>
       <p class="menu-warn">심리 공포 · 섬광과 갑작스러운 큰 소리 주의 &nbsp; / &nbsp; 헤드폰 권장</p>
       <div class="keyhint"><span>[↑↓] 선택</span><span>[ENTER] 확인</span></div>
+      <a id="edition-switch" href="?classic">[M] 클래식</a>
     </section>
 
     <section id="screen-tapes" class="screen menu hidden">

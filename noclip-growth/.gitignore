@@ -1,0 +1,4 @@
+.stage/
+.private/
+spec.md
+*.tmp

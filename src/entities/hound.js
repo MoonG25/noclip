@@ -52,6 +52,7 @@ export class Hound extends Entity {
   }
 
   hear(x, z, radius, level = this.level) {
+    if (level.jamHound) return false;
     if (!this.active) return false;
     const d = Math.hypot(x - this.pos.x, z - this.pos.z);
     const los = level.lineOfSight(this.pos.x, this.pos.z, x, z);

@@ -1,0 +1,17 @@
+#growth .loader{text-align:center}
+#growth .cassette{display:flex;justify-content:space-around;align-items:center;width:280px;height:145px;margin:40px auto;background:repeating-linear-gradient(#191b19 0 3px,#232322 3px 4px);box-shadow:inset 0 0 4px 6px #0c0d0c;border:3px solid #61655c;animation:insert .92s ease-in-out both}
+#growth .cassette i{width:60px;height:60px;background:#b3ac8c;border:20px solid #060606;outline:1px solid #767770;border-radius:50%}
+@keyframes insert{80%,100%{transform:translateY(40px) rotateX(80deg);opacity:0}}
+#growth .identity{padding:5%;max-width:560px;margin:20px auto;border:1px solid #a8b0a3;background:linear-gradient(110deg,#41534b,#213025);box-shadow:0 8px 16px #0006}
+#growth .identity b{display:block;border-bottom:1px solid;padding-bottom:5px;margin-bottom:20px}
+#growth .barcode{height:42px;margin:24px 0 0;width:200px;background:repeating-linear-gradient(90deg,#b4bca6 0 2px,transparent 2px 5px,#b4bca6 5px 9px,transparent 9px 10px,#b4bca6 10px 11px,transparent 11px 16px)}
+#growth[data-page="report"] article{position:relative;padding-right:30%}
+#growth[data-page="report"] article h3{border-top:1px dashed #738274;padding-top:13px}
+#growth .stamp{position:absolute;top:8%;right:6%;width:26%;transform:rotate(3deg);text-align:center}
+#growth .stamp img{max-height:38vh;width:100%;object-fit:cover;box-shadow:0 12px 25px #0008;filter:saturate(.55)}
+#growth .stamp strong{position:absolute;right:-12px;bottom:14%;font:900 clamp(32px,5vw,75px)/1.2 Georgia;background:#301e15e0;border:5px double;padding:0 .2em;transform:rotate(-13deg)}
+#growth .stamp p,#growth .spool{font:14px/2 Consolas,monospace;color:#b5bba6;letter-spacing:.1em}
+#growth .spool{border-top:1px solid #56655b;margin-top:22px;padding-top:7px}
+@media(prefers-reduced-motion:no-preference){#growth[data-page="report"]:not(.calm) article h3{animation:loadout .35s ease-out}@keyframes loadout{from{transform:translateY(6px);opacity:.35}}}
+@media(max-width:900px){#growth .stamp{display:none}#growth[data-page="report"] article{padding-right:1.5em}}
+#growth.calm *{animation:none!important}

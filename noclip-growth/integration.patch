@@ -1,0 +1,672 @@
+diff --git a/docs/horror/benchmark.mjs b/docs/horror/benchmark.mjs
+index e58595d..394b0e6 100644
+--- a/docs/horror/benchmark.mjs
++++ b/docs/horror/benchmark.mjs
+@@ -11,7 +11,8 @@ try {
+   page.on('console', (m) => {
+     if (m.type() === 'error') console.log(m.text());
+   });
+-  await page.goto('http://127.0.0.1:8766/?test&seed=1996', { waitUntil: 'domcontentloaded', timeout: 30000 });
++  const port = Number(process.env.NOCLIP_TEST_PORT || 8766);
++  await page.goto('http://127.0.0.1:' + port + '/?classic&test&seed=1996', { waitUntil: 'domcontentloaded', timeout: 30000 });
+   await page.waitForFunction(() => window.__booted, null, { timeout: 25000 });
+   console.log(
+     'boot',
+diff --git a/docs/horror/check.mjs b/docs/horror/check.mjs
+index d11d66c..f26cc44 100644
+--- a/docs/horror/check.mjs
++++ b/docs/horror/check.mjs
+@@ -36,7 +36,7 @@ await page.route('**/*', async (r) => {
+ const url = 'http://127.0.0.1:8765/';
+ const run = (fn) => page.evaluate(fn);
+ const open = async (query = '?test&seed=1996') => {
+-  await page.goto(url + query);
++  await page.goto(url + (query ? query + '&classic' : '?classic'));
+   await page.waitForFunction(() => window.__booted, null, { timeout: 25000 });
+ };
+ try {
+diff --git a/docs/horror/serve.mjs b/docs/horror/serve.mjs
+index 90f8008..9a524a4 100644
+--- a/docs/horror/serve.mjs
++++ b/docs/horror/serve.mjs
+@@ -1,13 +1,19 @@
+ import http from 'node:http';
+ import { readFile } from 'node:fs/promises';
+ const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', jpg: 'image/jpeg', svg: 'image/svg+xml' };
+-const port = Number(process.argv[2] || 8765);
++const port = Number(process.argv.slice(2).find(arg => /^\d+$/.test(arg)) || 8765);
++const api = process.argv.includes('--offline') ? null :
++  (await import('../../noclip-growth/online/server.mjs')).createAPI('noclip-growth/.private');
+ http
+   .createServer(async (req, res) => {
+     let path = req.url.split('?')[0].slice(1) || 'index.html';
++    if (api && path.startsWith('api/')) {
++      if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) return res.writeHead(403).end();
++      return api(req, res);
++    }
+     if (
+-      path.includes('..') ||
+-      !/^(index\.html|style\.css|favicon\.svg|og\.jpg|(src|assets)\/[\w/.-]+\.(js|css|jpg|svg))$/.test(path)
++      path.includes('..') || path.includes('/.') ||
++      !/^(index\.html|style\.css|favicon\.svg|og\.jpg|(src|assets|noclip-growth)\/[\w/.-]+\.(js|css|jpg|svg))$/.test(path)
+     ) {
+       res.writeHead(404).end();
+       return;
+@@ -15,8 +21,13 @@ http
+     try {
+       if (process.argv.includes('--local-three')) path = path.replace(/^assets\/three\//, 'node_modules/three/');
+       let data = await readFile(path);
+-      if (path === 'index.html' && process.argv.includes('--local-three')) {
+-        data = data.toString().replaceAll('https://cdn.jsdelivr.net/npm/three@0.160.0/', '/assets/three/');
++      if (path === 'index.html') {
++        data = data.toString();
++        if (api) data = data.replace('<meta name="offline-edition" content="1">', '');
++        if (process.argv.includes('--local-three')) {
++          data = data.replaceAll('https://cdn.jsdelivr.net/npm/three@0.160.0/', '/assets/three/')
++            .replace(/<link [^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/g, '');
++        }
+       }
+       res.setHeader('Content-Type', types[path.split('.').pop()] + '; charset=utf-8');
+       res.end(data);
+diff --git a/docs/horror/walk.mjs b/docs/horror/walk.mjs
+index 7036176..fdef473 100644
+--- a/docs/horror/walk.mjs
++++ b/docs/horror/walk.mjs
+@@ -55,7 +55,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
+ try {
+   const page = await browser.newPage();
+   page.on('pageerror', (err) => { throw err; });
+-  await page.goto('http://127.0.0.1:8766/?test');
++  const port = Number(process.env.NOCLIP_TEST_PORT || 8766);
++  await page.goto('http://127.0.0.1:' + port + '/?classic&test');
+   await page.waitForFunction(() => window.__booted);
+   for (let i = 0; i < 4; i++) {
+     for (const mode of (i === 3 ? ['walk', 'light', 'run', 'crouch'] : i === 2 ? ['walk', 'save'] : ['walk'])) {
+diff --git a/index.html b/index.html
+index a472dfa..f99118d 100644
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,9 @@
+   <head>
+     <meta charset="utf-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+-    <title>NOCLIP</title>
++    <meta name="offline-edition" content="1">
++    <title>NOCLIP  /  제4채널</title>
++    <link rel="stylesheet" href="noclip-growth/console.css">
+     <meta name="description" content="1996년 10월 15일, 폐교 지하에서 발견된 마지막 테이프. 끝없이 이어지는 백룸 어딘가에서 무언가가 듣고, 보고 있습니다. 브라우저에서 바로 플레이." />
+     <meta name="theme-color" content="#000000" />
+     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+@@ -102,6 +104,7 @@
+         <p class="menu-sub">폐교 지하 실종 사건 &nbsp; ─ &nbsp; 회수 영상 01</p>
+         <nav class="menu-list" data-list="title">
+           <button class="mi hidden" data-action="continue" id="mi-continue"><span class="ko">이어서 녹화</span><em id="mi-continue-tag">CONTINUE</em></button>
++          <button class="mi" data-action="lab"><span class="ko">녹화 준비실</span><em>CHANNEL 04</em></button>
+           <button class="mi" data-action="new" id="btn-start"><span class="ko">새 녹화</span><em>NEW TAPE</em></button>
+           <button class="mi" data-action="tapes"><span class="ko">테이프 선택</span><em>VHS TAPES</em></button>
+           <button class="mi" data-action="settings"><span class="ko">설정</span><em>SETTINGS</em></button>
+@@ -110,6 +113,7 @@
+       </div>
+       <p class="menu-warn">심리 공포 · 섬광과 갑작스러운 큰 소리 주의 &nbsp; / &nbsp; 헤드폰 권장</p>
+       <div class="keyhint"><span>[↑↓] 선택</span><span>[ENTER] 확인</span></div>
++      <a id="edition-switch" href="?classic">[M] 클래식</a>
+     </section>
+ 
+     <section id="screen-tapes" class="screen menu hidden">
+diff --git a/src/audio/beds.js b/src/audio/beds.js
+index 2a2a876..7178046 100644
+--- a/src/audio/beds.js
++++ b/src/audio/beds.js
+@@ -30,8 +30,8 @@ export class Beds {
+   setStatic(level, tc) {
+     this.static.fade(level * 0.35, tc);
+   }
+-  setBreath(level) {
+-    this.breath.fade(level * 0.08, 0.4);
++  setBreath(level, duration = 1) {
++    this.breath.fade(level * 0.08, level ? 0.4 : 0.4 * duration);
+   }
+ 
+   // 그것이 가까울수록 빠르고 세게 뛴다
+diff --git a/src/audio/index.js b/src/audio/index.js
+index 7de606c..88cf711 100644
+--- a/src/audio/index.js
++++ b/src/audio/index.js
+@@ -96,7 +96,7 @@ export class AudioEngine {
+     updateListening(this, dt, eye, player, entity);
+     this.scape.update(dt, eye, lights, player);
+     this.beds.setHum(lights.localLight);
+-    this.beds.setBreath(player.exhausted ? 1 : player.sprinting ? 0.4 : 0);
++    this.beds.setBreath((player.exhausted ? 1 : player.sprinting ? 0.4 : 0) * (player.mods?.voice ?? 1), player.mods?.breath);
+     this.beds.heartbeat(dt, entity.proximity());
+     this.voice.setMood(entity.active, entity.chasing);
+     this.voice.update(dt);
+diff --git a/src/data/levels/index.js b/src/data/levels/index.js
+index c419406..7b1d996 100644
+--- a/src/data/levels/index.js
++++ b/src/data/levels/index.js
+@@ -4,5 +4,31 @@ import { lobby } from './lobby.js';
+ import { classrooms } from './classrooms.js';
+ import { poolrooms } from './poolrooms.js';
+ import { station } from './station.js';
++import { classic } from '../../core/edition.js';
+ 
+-export const LEVELS = [lobby, classrooms, poolrooms, station];
++// 클래식의 원본 지형과 조우 기록을 보존한다. 제4채널은 단서와 위협 설명만 교체한다.
++const quietPool = {
++  ...poolrooms,
++  hint: '안전 구역 · V 음악 추적 / X 수면 촬영',
++  tape: { ...poolrooms.tape, threat: '위협 없음 — 수면 반사와 음악의 근원을 조사한다.' },
++  notes: [
++    '네 번째 마이크를 물에 담갔다. 수면에 비친 천장을 촬영했다.',
++    poolrooms.notes[1],
++    '눈을 감으니 출구가 보인다. 젖은 소리가 들린다.',
++    poolrooms.notes[3],
++    '열린 문을 향해 음악을 따라가라.',
++  ],
++};
++const guardedStation = {
++  ...station,
++  hint: '차단기 3개로 비상구를 열어라 · 정상등의 경계로 피하라',
++  tape: { ...station.tape, threat: '스마일러 (허물) — 손전등을 끄고 정상등 아래로' },
++  notes: [
++    ...station.notes.slice(0, 2),
++    '첫 번째 차단기를 올렸다.\n켜진 등 아래로는 들어오지 못한다.',
++    '전등이 깜박이면 위험하다. 꺼지지 않는 불빛을 찾아라.',
++    station.notes[4],
++  ],
++};
++
++export const LEVELS = [lobby, classrooms, classic ? poolrooms : quietPool, classic ? station : guardedStation];
+diff --git a/src/entities/doll.js b/src/entities/doll.js
+index b9cf55e..6c9a631 100644
+--- a/src/entities/doll.js
++++ b/src/entities/doll.js
+@@ -62,7 +62,7 @@ export class Doll extends Entity {
+       for (const h of [1.0, 1.6]) {
+         _d.set(this.pos.x - camera.position.x, h - camera.position.y, this.pos.z - camera.position.z);
+         const dl = _d.length();
+-        if (dl < 22 && _f.dot(_d) / dl > Math.cos(0.42)) return true;
++        if (dl < 22 * (player.mods?.range ?? 1) && _f.dot(_d) / dl > Math.cos(0.42 * (player.mods?.cone ?? 1))) return true;
+       }
+     }
+     if (this.dist > 16) return false;
+diff --git a/src/entities/hound.js b/src/entities/hound.js
+index 027efa7..0c9ac42 100644
+--- a/src/entities/hound.js
++++ b/src/entities/hound.js
+@@ -52,6 +52,7 @@ export class Hound extends Entity {
+   }
+ 
+   hear(x, z, radius, level = this.level) {
++    if (level.jamHound) return false;
+     if (!this.active) return false;
+     const d = Math.hypot(x - this.pos.x, z - this.pos.z);
+     const los = level.lineOfSight(this.pos.x, this.pos.z, x, z);
+diff --git a/src/entities/smiler.js b/src/entities/smiler.js
+index f05e3cf..86b8538 100644
+--- a/src/entities/smiler.js
++++ b/src/entities/smiler.js
+@@ -75,7 +75,7 @@ export class Molt extends Entity {
+   }
+ 
+   _prepare({ level, have = 0 }) {
+-    if (!this.shedReady && level.goalTotal > 0 && have * 2 > level.goalTotal) startHunt(this);
++    if (!level.guardLight && !this.shedReady && level.goalTotal > 0 && have * 2 > level.goalTotal) startHunt(this);
+   }
+ 
+   _think(dt, context, ev) {
+@@ -106,7 +106,7 @@ export class Molt extends Entity {
+     const flash = player.flashOn && player.flashlight.intensity > 3;
+     let range = cfg.sight * (player.crouch > 0.5 ? 0.7 : 1);
+     if (playerLit) range = Math.max(range, cfg.lightSight * 0.7);
+-    if (flash) range = cfg.lightSight;
++    if (flash) range = cfg.lightSight * (player.mods?.range ?? 1);
+     const sees = !this.fleeing && this.los && this.dist < range;
+     if (sees) {
+       this.lastSeen.copy(player.pos);
+@@ -122,7 +122,7 @@ export class Molt extends Entity {
+ 
+     // 벽 너머의 손전등 불빛에 끌려온다
+     this.lureT -= dt;
+-    if (flash && !sees && this.state !== CHASE && !this.fleeing && this.dist < cfg.lure && this.lureT <= 0) {
++    if (flash && !sees && this.state !== CHASE && !this.fleeing && this.dist < cfg.lure * (player.mods?.cone ?? 1) && this.lureT <= 0) {
+       this.lureT = 1.5;
+       this._goInvestigate(player.pos.x, player.pos.z, level);
+     }
+diff --git a/src/game/game.js b/src/game/game.js
+index c51f56b..c27ef4a 100644
+--- a/src/game/game.js
++++ b/src/game/game.js
+@@ -83,6 +83,7 @@ export class Game {
+ 
+   // ---------- 상태 ----------
+   go(name, ...args) {
++    if (this.growth?.transition(name, args)) return;
+     this.state.leave();
+     this.state = this.states[name];
+     this.mode = name;
+@@ -96,6 +97,7 @@ export class Game {
+   // ---------- 녹화 ----------
+   // 새 테이프를 넣는다
+   record(index, seed = this.seed ?? randomSeed()) {
++    if (this.growth && !this.growth.loading) return this.growth.start(index, seed);
+     this.wakeAudio();
+     this.tape = { elapsed: 0, deaths: 0, notes: new Set() };
+     this.player.flashlight.battery = 100;
+@@ -126,7 +128,7 @@ export class Game {
+       stage.scene.remove(this.level.root);
+       this.level.dispose();
+     }
+-    const theme = LEVELS[index];
++    const theme = this.growth?.theme(index, LEVELS[index]) ?? LEVELS[index];
+     const level = new Level(theme, seed, this.materials);
+     this.level = level;
+     this.levelIndex = index;
+@@ -179,7 +181,7 @@ export class Game {
+   }
+ 
+   look(dx, dy) {
+-    this.player.look(dx, dy, LOOK_SPEED * this.settings.sens);
++    this.player.look(dx, dy, LOOK_SPEED * this.settings.sens * (this.player.mods?.perception ?? 1));
+   }
+ 
+   // ---------- 매 프레임 ----------
+@@ -203,10 +205,13 @@ export class Game {
+ 
+   update(dt) {
+     this.fx.update(dt, this.time);
++    if (this.growth?.blocked) return;
+     this.state.update(dt);
++    if (this.mode === 'playing') this.growth?.tick(dt);
+   }
+ 
+   render() {
++    if (this.growth?.labOpen) return;
+     this.monitor?.before();
+     if (this.state.live) this.level.updateView(this.camera.position, this.level.theme.fog.far + 8);
+     this.stage.render(this.state.live);
+diff --git a/src/game/interaction.js b/src/game/interaction.js
+index 4a777dc..ac7e009 100644
+--- a/src/game/interaction.js
++++ b/src/game/interaction.js
+@@ -72,6 +72,7 @@ export function interact(target, game) {
+   const { audio, tape, level } = game;
+   if (game.player.focused || target.taken) return;
+   game.player.reach();
++  if (target !== level.exit) game.growth?.take(target);
+   if (target.type === 'tape') {
+     target.taken = true;
+     target.object.visible = false;
+@@ -108,13 +109,13 @@ function take(item, game) {
+   else CONSUME[item.type](game);
+ }
+ 
+-function collect({ goal, audio, hud }) {
++function collect({ goal, audio, hud, growth }) {
+   goal.collect();
+   if (goal.complete) {
+     audio.sfx.unlock();
+     hud.message('어딘가에서 전원이 들어오는 소리가 났다.\n비상구로 가라.', 5);
+   } else if (goal.item === 'breaker' && goal.have === 2) {
+-    hud.message('차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
++    hud.message(growth ? '차단기 2/3  ·  정상등 아래로 물러나라' : '차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
+   } else hud.message(goal.collected);
+   hud.objective(goal.objective);
+ }
+diff --git a/src/game/progress.js b/src/game/progress.js
+index de05745..fbf5b65 100644
+--- a/src/game/progress.js
++++ b/src/game/progress.js
+@@ -1,7 +1,8 @@
+ // 테이프 해금과 기록. 브라우저(localStorage)에만 저장한다.
+ import { readJSON, writeJSON } from '../core/storage.js';
++import { localKey } from '../core/edition.js';
+ 
+-const KEY = 'noclip.progress';
++const KEY = localKey('noclip.progress');
+ 
+ export class Progress {
+   constructor() {
+diff --git a/src/game/settings.js b/src/game/settings.js
+index 29ec9ab..c39832c 100644
+--- a/src/game/settings.js
++++ b/src/game/settings.js
+@@ -3,12 +3,15 @@ import { defaults, setupOptions, displayOptions } from '../horror/options.js';
+ import { $$ } from '../core/dom.js';
+ import { readJSON, readNumber, writeJSON } from '../core/storage.js';
+ 
+-const KEY = 'noclip.settings';
++import { classic, localKey } from '../core/edition.js';
++
++const KEY = localKey(classic ? 'noclip.settings' : 'noclip.growth.settings');
+ const OLD_SENS_KEY = 'noclip.sens'; // 예전 버전이 감도만 따로 저장하던 자리
+ 
+ export class Settings {
+   constructor(onChange) {
+-    Object.assign(this, defaults, readJSON(KEY, { sens: readNumber(OLD_SENS_KEY, 1), volume: 0.8, bright: 1 }));
++    const original = readJSON('noclip.settings', { sens: readNumber(OLD_SENS_KEY, 1), volume: 0.8, bright: 1 });
++    Object.assign(this, defaults, readJSON(KEY, original));
+     setupOptions(this);
+     const sliders = $$('[data-setting]');
+     const sync = () => displayOptions(this);
+diff --git a/src/game/simulation.js b/src/game/simulation.js
+index 5c5192a..dfab821 100644
+--- a/src/game/simulation.js
++++ b/src/game/simulation.js
+@@ -94,7 +94,7 @@ export class Simulation {
+     this.noise = Math.max(0, this.noise - dt * NOISE_FADE);
+     this.game.input.mouse.update(dt);
+     const loud = player.update(dt, time, level);
+-    if (loud) this._footstep(loud);
++    if (loud) this._footstep(loud * (player.mods?.noise ?? 1));
+     lights.update(dt, time, camera.position, entity);
+     player.lit = lights.localLight;
+     act.call(this, dt);
+@@ -122,7 +122,8 @@ export class Simulation {
+     world.have = game.goal.have;
+     world.level = game.level;
+     world.comfort = game.settings.comfort;
+-    for (const event of game.entity.update(dt, world)) {
++    if (game.growth && game.levelIndex === 2) return;
++    for (const event of game.entity.update(dt * (game.growth?.speed ?? 1), world)) {
+       game.recording.signal(event);
+       REACTIONS[event]?.(game);
+     }
+@@ -161,7 +162,7 @@ export class Simulation {
+   _restoreLamps(dt) {
+     const { restoring } = this;
+     for (let i = restoring.length - 1; i >= 0; i--) {
+-      restoring[i].delay -= dt;
++      restoring[i].delay -= dt / (this.game.player.mods?.interaction ?? 1);
+       if (restoring[i].delay > 0) continue;
+       this.game.level.fixtures.restore(restoring[i].cell);
+       restoring.splice(i, 1);
+@@ -175,7 +176,7 @@ export class Simulation {
+     const proximity = entity.proximity();
+     const dark = lights.localLight < 0.25 && !player.flashlight.on;
+     const drain = proximity * 0.045 + (dark ? level.theme.darkDrain ?? DARK_DRAIN : 0);
+-    player.sanity = clamp01(player.sanity + dt * (drain ? -drain : 0.004));
++    player.sanity = clamp01(player.sanity + dt * (drain ? -drain * (player.mods?.drain ?? 1) : 0.004 * (player.mods?.recover ?? 1)));
+     if (player.sanity < 0.4 && Math.random() < dt * 0.15) fx.kick(0.35);
+     if (player.sanity >= 0.15 || player.frozen || player.focused) return;
+     this.dreadT -= dt;
+diff --git a/src/game/states/caught.js b/src/game/states/caught.js
+index 4285bf9..97ff054 100644
+--- a/src/game/states/caught.js
++++ b/src/game/states/caught.js
+@@ -13,7 +13,7 @@ export class Caught extends State {
+     this.game.recording.caught(variant);
+     const { progress, levelIndex, tape, audio, player } = this.game;
+     this.t = 0;
+-    progress.markSeen(levelIndex);
++    if (!this.game.growth) progress.markSeen(levelIndex);
+     tape.deaths++;
+     audio.jumpscare();
+     player.keys.clear();
+diff --git a/src/game/states/stopped.js b/src/game/states/stopped.js
+index 4144c94..2e5e9a2 100644
+--- a/src/game/states/stopped.js
++++ b/src/game/states/stopped.js
+@@ -73,6 +73,7 @@ export class Dead extends Stopped {
+   }
+   _retry() {
+     const { game } = this;
++    if (game.growth) return game.growth.retry();
+     const { flashlight } = game.player;
+     game.wakeAudio();
+     game.audio.beds.setStatic(0, 0.1);
+diff --git a/src/horror/mouseLook.js b/src/horror/mouseLook.js
+index 3e3a28c..d241055 100644
+--- a/src/horror/mouseLook.js
++++ b/src/horror/mouseLook.js
+@@ -47,7 +47,7 @@ export function createMouseLook(canvas, game, player, settings, test, pause) {
+     y = e.clientY;
+     if (!game.state.playable || player.focused) return reset();
+     const relative = doc.pointerLockElement === canvas || test;
+-    const sensitivity = 0.0022 * settings.sens;
++    const sensitivity = 0.0022 * settings.sens * (player.mods?.perception ?? 1);
+     if (relative && (e.movementX || e.movementY)) {
+       turn = tilt = 0;
+       player.look(e.movementX, e.movementY, sensitivity);
+diff --git a/src/horror/recording.js b/src/horror/recording.js
+index e82a20f..abcdc2a 100644
+--- a/src/horror/recording.js
++++ b/src/horror/recording.js
+@@ -1,6 +1,9 @@
+ import * as T from 'three';
+ import { Director, direction } from './director/index.js';
+ import { contactPose } from './creatures/contact.js';
++import { localKey } from '../core/edition.js';
++
++const archiveKey = localKey('noclip.recovery');
+ 
+ export const fragments = [
+   '녹음 일지   03:11\n\n핀 마이크 세 개를 나눠 줬다.\n남은 한 개는 314호 빈 의자에 올려뒀다.',
+@@ -65,7 +68,7 @@ export function placeTape(lv, tex) {
+ 
+ export function loadArchive() {
+   try {
+-    const data = JSON.parse(localStorage.getItem('noclip.recovery'));
++    const data = JSON.parse(localStorage.getItem(archiveKey));
+     return fragments.flatMap((_, i) => (data?.includes?.(i) ? [i] : []));
+   } catch {
+     return [];
+@@ -87,7 +90,7 @@ export class Recording extends Director {
+     if (!this.archive.includes(i)) {
+       this.archive.push(i);
+       try {
+-        localStorage.setItem('noclip.recovery', JSON.stringify(this.archive));
++        if (!this.game.growth) localStorage.setItem(archiveKey, JSON.stringify(this.archive));
+       } catch {}
+     }
+     return 'CH 0' + (i + 1) + '  /  ' + this.archive.length + ' of 4\n' + fragments[i];
+@@ -112,7 +115,7 @@ export class Recording extends Director {
+       .map((o) => ({ o, path: lv.findPath(...cell, ...lv.cellAt(o.x, o.z)) }))
+       .sort((a, b) => a.path.length - b.path.length);
+     const at = path.length ? lv.center(...path[0]) : o;
+-    this.scanAt = this.time + 6;
++    this.scanAt = this.time + 6 * (p.mods?.interaction ?? 1);
+     this.audio.cue('rewind', p.pos.x, p.pos.z, 0.57);
+     this.audio.cue(lv.exit.unlocked ? 'slam' : ['tick', 'metal', '', 'hiss'][g.levelIndex], at.x, at.z);
+     this.hud.message(
+diff --git a/src/main.js b/src/main.js
+index ff23d17..39a5efe 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -1,10 +1,22 @@
+ // 부팅: 주소의 매개변수를 읽어 게임을 만들고, 페이지에만 있는 것들(마이크 스위치, 터치 기기 안내)을 연결한다.
+ import { $, setHidden } from './core/dom.js';
+ import { Game } from './game/game.js';
++import { classic, testProfile } from './core/edition.js';
+ 
+ const params = new URLSearchParams(location.search);
+ const test = params.has('test');
+ 
++const other = new URL(location.href);
++if (classic) {
++  document.querySelector('[data-action="lab"]').remove();
++  document.title = 'NOCLIP / 클래식';
++  $('edition-switch').textContent = '[M] 제4채널';
++  other.searchParams.delete('classic');
++} else {
++  other.searchParams.set('classic', '1');
++}
++$('edition-switch').href = other.href;
++
+ const game = new Game($('game'), {
+   test,
+   seed: params.has('seed') ? Number(params.get('seed')) : null,
+@@ -25,6 +37,10 @@ $('opt-mic').addEventListener('change', async ({ target }) => {
+ // 터치 전용 기기에서는 플레이할 수 없다고 미리 알려준다
+ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) setHidden($('mobile-warn'), false);
+ 
++if (!classic) {
++  const { install } = await import('../noclip-growth/session.js');
++  await install(game, testProfile);
++}
+ game.start();
+ window.__booted = true;
+ setHidden($('loading'), true);
+diff --git a/src/player/flashlight.js b/src/player/flashlight.js
+index 12b8e03..06f7074 100644
+--- a/src/player/flashlight.js
++++ b/src/player/flashlight.js
+@@ -37,7 +37,7 @@ export class Flashlight {
+ 
+   update(dt, time, level, reduceFlash) {
+     if (this.on) {
+-      this.battery = Math.max(0, this.battery - dt * DRAIN);
++      this.battery = Math.max(0, this.battery - dt * DRAIN / (this.mods?.battery ?? 1));
+       this.on = this.battery > 0;
+     }
+     // 앞이 막혀 있으면 덜 밝게: 벽에 바짝 대도 하얗게 타지 않는다 (캠코더 자동 노출처럼)
+diff --git a/src/player/player.js b/src/player/player.js
+index 0566ace..27bad3c 100644
+--- a/src/player/player.js
++++ b/src/player/player.js
+@@ -114,7 +114,7 @@ export class Player {
+   // 실제로 움직인 거리를 돌려준다 (벽에 막히면 짧다)
+   _walk(dt, level, forward, strafe, crouching, moving) {
+     const wade = level.isWaterAt(this.pos.x, this.pos.z) ? WADE : 1;
+-    const speed = (crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * wade;
++    const speed = (crouching ? CROUCH * (this.mods?.crouch ?? 1) : this.sprinting ? SPRINT * (this.mods?.sprint ?? 1) : WALK * (this.mods?.walk ?? 1)) * wade;
+     const sin = Math.sin(this.yaw);
+     const cos = Math.cos(this.yaw);
+     const k = moving ? speed / Math.hypot(forward, strafe) : 0;
+@@ -132,12 +132,12 @@ export class Player {
+   // 스태미나: 다 쓰면 한동안 못 뛴다
+   _tire(dt) {
+     if (this.sprinting) {
+-      this.stamina = Math.max(0, this.stamina - dt / 5.5);
++      this.stamina = Math.max(0, this.stamina - dt / (5.5 * (this.mods?.stamina ?? 1)));
+       if (this.stamina === 0) this.exhausted = true;
+       return;
+     }
+-    this.stamina = Math.min(1, this.stamina + dt / (this.exhausted ? 7 : 4));
+-    if (this.stamina > 0.4) this.exhausted = false;
++    this.stamina = Math.min(1, this.stamina + dt * (this.mods?.regen ?? 1) / (this.exhausted ? 7 : 4));
++    if (this.stamina > 0.4 * (this.mods?.delay ?? 1)) this.exhausted = false;
+   }
+ 
+   _aimCamera(dt, time, level, moved, stride) {
+diff --git a/src/ui/menu.js b/src/ui/menu.js
+index e9607e9..f39ee78 100644
+--- a/src/ui/menu.js
++++ b/src/ui/menu.js
+@@ -126,6 +126,7 @@ export class Menu {
+   }
+ 
+   _run(action) {
++    if (action === 'lab') return this.openLab();
+     if (action === 'continue') return this._ask(this.progress.unlocked);
+     if (action === 'new') return this._ask(this.defaultTape);
+     this.sound('uiSelect');
+@@ -167,11 +168,15 @@ export class Menu {
+     setHidden($('insert-fx'), false);
+     this.sound('tapeInsert');
+     this.glitch(1, 0);
+-    setTimeout(() => {
+-      setHidden($('insert-fx'), true);
+-      this.busy = false;
+-      this.onStart(this.pending);
+-    }, INSERT_MS);
++    this.insertTimer = setTimeout(() => this.finishInsert(), INSERT_MS);
++  }
++
++  finishInsert() {
++    if (!this.busy) return;
++    clearTimeout(this.insertTimer);
++    setHidden($('insert-fx'), true);
++    this.busy = false;
++    this.onStart(this.pending);
+   }
+ 
+   // ---------- 입력 ----------
+@@ -192,7 +197,13 @@ export class Menu {
+   }
+ 
+   _keydown(e) {
++    if (this.busy && (e.code === 'Enter' || e.code === 'Space')) return this.finishInsert();
+     if (!this.current || this.busy) return;
++    if (this.current === 'title' && !this.asking && !e.repeat && e.code === 'KeyM') {
++      $('edition-switch').click();
++      return;
++    }
++    if (e.target === $('edition-switch') && e.code === 'Enter') return;
+     this.onInput();
+     if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return; // 슬라이더 조작은 그대로
+     const list = this.activeList;
+diff --git a/src/world/fixtures.js b/src/world/fixtures.js
+index f125bb5..28f1e2a 100644
+--- a/src/world/fixtures.js
++++ b/src/world/fixtures.js
+@@ -62,7 +62,7 @@ export class Fixtures {
+ 
+   // 켜진 등 아래 칸인가 (깜빡이는 등은 믿을 수 없다: 정상 등이 지금 켜져 있을 때만)
+   isLit(cell) {
+-    return this.state[cell] === STEADY && this.brightness[cell] > 0.3;
++    return this.emergency?.has(cell) || (this.state[cell] === STEADY && this.brightness[cell] > 0.3);
+   }
+ 
+   restore(cell) {
+diff --git a/src/world/lightRig.js b/src/world/lightRig.js
+index db26385..abe6772 100644
+--- a/src/world/lightRig.js
++++ b/src/world/lightRig.js
+@@ -65,6 +65,7 @@ export class LightRig {
+       }
+       if (this.reduceFlash && state[i] !== BROKEN) b = Math.max(b, .78);
+       b *= 1 - (fixtures.lamps[i].dip || 0) * (this.reduceFlash ? .22 : 1);
++      if (fixtures.emergency?.has(i)) b = 1;
+       if (Math.abs(b - brightness[i]) > 0.01) fixtures.set(i, b);
+     }
+     fixtures.flush();
+@@ -76,7 +77,7 @@ export class LightRig {
+     const { nearest } = this;
+     let count = 0;
+     for (let i = 0; i < fixtures.count; i++) {
+-      if (fixtures.state[i] === BROKEN) continue;
++      if (fixtures.state[i] === BROKEN && !fixtures.emergency?.has(i)) continue;
+       const dx = grid.deltaX(fixtures.x[i] - eye.x);
+       const dz = grid.deltaZ(fixtures.z[i] - eye.z);
+       const d2 = dx * dx + dz * dz;
+diff --git a/style.css b/style.css
+index 2242ffb..2c58438 100644
+--- a/style.css
++++ b/style.css
+@@ -730,6 +730,23 @@ body {
+   left: 9vw;
+   transform: none;
+ }
++#edition-switch {
++  position: absolute;
++  bottom: 11vh;
++  right: 4.5vw;
++  padding: 8px 0 8px 16px;
++  margin-bottom: -8px;
++  font: 500 clamp(12px, 1vw, 16px) var(--ko);
++  letter-spacing: 0.1em;
++  color: var(--fg);
++  text-decoration: none;
++}
++#edition-switch:hover, #edition-switch:focus-visible {
++  text-decoration: underline;
++}
++@media (max-width: 760px) {
++  #edition-switch { bottom: auto; top: 16vh; }
++}
+ #screen-tapes .keyhint,
+ #screen-settings .keyhint {
+   bottom: 4.8vh;
+diff --git a/src/core/edition.js b/src/core/edition.js
+new file mode 100644
+index 0000000..1e08bc0
+--- /dev/null
++++ b/src/core/edition.js
+@@ -0,0 +1,5 @@
++// 한 페이지 안에서는 레벨 설명, 저장 키, 메뉴가 같은 판본을 사용한다.
++const query = new URLSearchParams(globalThis.location?.search);
++export const classic = query.has('classic');
++export const testProfile = ['test', 'seed', 'level'].some((key) => query.has(key));
++export const localKey = (name) => testProfile ? name + '.test' : name;
