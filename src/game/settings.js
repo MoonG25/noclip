@@ -3,12 +3,15 @@ import { defaults, setupOptions, displayOptions } from '../horror/options.js';
 import { $$ } from '../core/dom.js';
 import { readJSON, readNumber, writeJSON } from '../core/storage.js';
 
-const KEY = 'noclip.settings';
+import { classic, localKey } from '../core/edition.js';
+
+const KEY = localKey(classic ? 'noclip.settings' : 'noclip.growth.settings');
 const OLD_SENS_KEY = 'noclip.sens'; // 예전 버전이 감도만 따로 저장하던 자리
 
 export class Settings {
   constructor(onChange) {
-    Object.assign(this, defaults, readJSON(KEY, { sens: readNumber(OLD_SENS_KEY, 1), volume: 0.8, bright: 1 }));
+    const original = readJSON('noclip.settings', { sens: readNumber(OLD_SENS_KEY, 1), volume: 0.8, bright: 1 });
+    Object.assign(this, defaults, readJSON(KEY, original));
     setupOptions(this);
     const sliders = $$('[data-setting]');
     const sync = () => displayOptions(this);

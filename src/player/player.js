@@ -114,7 +114,7 @@ export class Player {
   // 실제로 움직인 거리를 돌려준다 (벽에 막히면 짧다)
   _walk(dt, level, forward, strafe, crouching, moving) {
     const wade = level.isWaterAt(this.pos.x, this.pos.z) ? WADE : 1;
-    const speed = (crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * wade;
+    const speed = (crouching ? CROUCH * (this.mods?.crouch ?? 1) : this.sprinting ? SPRINT * (this.mods?.sprint ?? 1) : WALK * (this.mods?.walk ?? 1)) * wade;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const k = moving ? speed / Math.hypot(forward, strafe) : 0;
@@ -132,12 +132,12 @@ export class Player {
   // 스태미나: 다 쓰면 한동안 못 뛴다
   _tire(dt) {
     if (this.sprinting) {
-      this.stamina = Math.max(0, this.stamina - dt / 5.5);
+      this.stamina = Math.max(0, this.stamina - dt / (5.5 * (this.mods?.stamina ?? 1)));
       if (this.stamina === 0) this.exhausted = true;
       return;
     }
-    this.stamina = Math.min(1, this.stamina + dt / (this.exhausted ? 7 : 4));
-    if (this.stamina > 0.4) this.exhausted = false;
+    this.stamina = Math.min(1, this.stamina + dt * (this.mods?.regen ?? 1) / (this.exhausted ? 7 : 4));
+    if (this.stamina > 0.4 * (this.mods?.delay ?? 1)) this.exhausted = false;
   }
 
   _aimCamera(dt, time, level, moved, stride) {

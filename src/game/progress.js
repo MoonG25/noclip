@@ -1,7 +1,8 @@
 // 테이프 해금과 기록. 브라우저(localStorage)에만 저장한다.
 import { readJSON, writeJSON } from '../core/storage.js';
+import { localKey } from '../core/edition.js';
 
-const KEY = 'noclip.progress';
+const KEY = localKey('noclip.progress');
 
 export class Progress {
   constructor() {

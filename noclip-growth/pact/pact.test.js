@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaults,validate,prepare,taint,restore,cleanse,obscure,checkpoint} from './rules.js';
+test('311,312,316,317 consent, replay, permanent evidence, competing oaths',()=>{
+ const p=defaults(),a={events:[{type:'note'},{type:'note'}]};
+ prepare(p,a);restore(p,a,false);
+ assert.deepEqual([p.corruption,p.humanity],[0,60]);
+ for(let i=0;i<15;i++)taint(a,10);
+ checkpoint(p,a);
+ assert.equal(p.corruption,100);assert.equal(p.humanity,60);
+ const record='세 명이 승강기를 타고 있었다.';
+ assert.notEqual(obscure(record),record);assert.equal(record,'세 명이 승강기를 타고 있었다.');
+ p.oath='keep';prepare(p,a);
+ a.contractResult={passed:true};restore(p,a,true);
+ assert.deepEqual([p.humanity,p.clearance],[70,2]);
+ p.oath='erase';prepare(p,a);restore(p,a,true);
+ assert.deepEqual([p.humanity,p.clearance,a.fixedCR],[58,4,100]);
+ for(let i=0;i<4;i++)cleanse(p);
+ assert.equal(p.corruption,0);validate(p);
+ const copy=structuredClone(p);prepare(copy,{original:true});assert.deepEqual(p,copy);
+ assert.throws(()=>validate({...p,corruption:101}));
+});

@@ -83,6 +83,7 @@ export class Game {
 
   // ---------- 상태 ----------
   go(name, ...args) {
+    if (this.growth?.transition(name, args)) return;
     this.state.leave();
     this.state = this.states[name];
     this.mode = name;
@@ -96,6 +97,7 @@ export class Game {
   // ---------- 녹화 ----------
   // 새 테이프를 넣는다
   record(index, seed = this.seed ?? randomSeed()) {
+    if (this.growth && !this.growth.loading) return this.growth.start(index, seed);
     this.wakeAudio();
     this.tape = { elapsed: 0, deaths: 0, notes: new Set() };
     this.player.flashlight.battery = 100;
@@ -126,7 +128,7 @@ export class Game {
       stage.scene.remove(this.level.root);
       this.level.dispose();
     }
-    const theme = LEVELS[index];
+    const theme = this.growth?.theme(index, LEVELS[index]) ?? LEVELS[index];
     const level = new Level(theme, seed, this.materials);
     this.level = level;
     this.levelIndex = index;
@@ -179,7 +181,7 @@ export class Game {
   }
 
   look(dx, dy) {
-    this.player.look(dx, dy, LOOK_SPEED * this.settings.sens);
+    this.player.look(dx, dy, LOOK_SPEED * this.settings.sens * (this.player.mods?.perception ?? 1));
   }
 
   // ---------- 매 프레임 ----------
@@ -203,10 +205,13 @@ export class Game {
 
   update(dt) {
     this.fx.update(dt, this.time);
+    if (this.growth?.blocked) return;
     this.state.update(dt);
+    if (this.mode === 'playing') this.growth?.tick(dt);
   }
 
   render() {
+    if (this.growth?.labOpen) return;
     this.monitor?.before();
     if (this.state.live) this.level.updateView(this.camera.position, this.level.theme.fog.far + 8);
     this.stage.render(this.state.live);

@@ -75,7 +75,7 @@ export class Molt extends Entity {
   }
 
   _prepare({ level, have = 0 }) {
-    if (!this.shedReady && level.goalTotal > 0 && have * 2 > level.goalTotal) startHunt(this);
+    if (!level.guardLight && !this.shedReady && level.goalTotal > 0 && have * 2 > level.goalTotal) startHunt(this);
   }
 
   _think(dt, context, ev) {
@@ -106,7 +106,7 @@ export class Molt extends Entity {
     const flash = player.flashOn && player.flashlight.intensity > 3;
     let range = cfg.sight * (player.crouch > 0.5 ? 0.7 : 1);
     if (playerLit) range = Math.max(range, cfg.lightSight * 0.7);
-    if (flash) range = cfg.lightSight;
+    if (flash) range = cfg.lightSight * (player.mods?.range ?? 1);
     const sees = !this.fleeing && this.los && this.dist < range;
     if (sees) {
       this.lastSeen.copy(player.pos);
@@ -122,7 +122,7 @@ export class Molt extends Entity {
 
     // 벽 너머의 손전등 불빛에 끌려온다
     this.lureT -= dt;
-    if (flash && !sees && this.state !== CHASE && !this.fleeing && this.dist < cfg.lure && this.lureT <= 0) {
+    if (flash && !sees && this.state !== CHASE && !this.fleeing && this.dist < cfg.lure * (player.mods?.cone ?? 1) && this.lureT <= 0) {
       this.lureT = 1.5;
       this._goInvestigate(player.pos.x, player.pos.z, level);
     }

@@ -1,0 +1,24 @@
+HEAD cd178a35a5d8f02da709b831cbbb6c4cc26220f2
+Index identical to baseline: true
+Protected game paths / status / working copy SHA-256
+ M NOTES.md  473e7b2eafeaf6fff1503c3b84eef79795819e2c08b75c0ac483e34710960614
+ M docs/horror/CREATURES.md  880959a2ea6019f617914c3eb3d997e9be0667eadcc26f0a359d10d2dbc3bf8d
+ M src/entities/bodies/doll.js  245222ac71467ff21dba907f1f35f2791dc3418b359dc192cdbf5c1bbbe956df
+ M src/entities/bodies/hound.js  9c3224bb99d16a4f37b94216a3ffb47286a970bfb6fed5e0e123a60d9c16f097
+ M src/entities/doll.js  bdf9d95ded05bffe770362de1eecc4c47ab8dca880b663aea1c1cf00498c694e
+ M src/entities/hound.js  aa634d3f35478fd3613f2bce60a64dce28f8d1b3e562966f2e5459a70456b974
+ M src/horror/creatures/contact.js  af0a8564a0f7618c6e1e6060bbb655b1cf6e403935ac0a60284ed9ed367df162
+ M src/horror/creatures/dollFinish.js  4b8924c6231b691ccd87f095ea4c5df2b17672a4d0ed7c1a8d9554f2684cf8f6
+ M src/horror/creatures/houndAnatomy.js  c5fa30edf6977130f4da8486b3e4539b988658f9bf5d5a70c39cee8a8a562728
+ M src/horror/creatures/sculpt.js  a81ee2497a481166743a48df2b53438eb0272927aa768bf8bdabf3346b53d6d6
+ M src/horror/creatures/verify.mjs  a88d88a9c62821a5c5ea93e7675124ea3c70b75c4ad9234fc25bff43263e658c
+ M src/render/textures/doll.js  8f17424181bbb47e31936c4ba5472d56c0feb810703b1b7c11e409ff4da97d82
+ M src/render/textures/hound.js  001fda4d072997dfb0384ac5560b538db1de3a17d8b4c52e8867fac1b4d55b92
+?? screenshots/horror/creatures/doll-clockwork.jpg  3ae3f5d3207e4f16988ac6b561872878889daaac3b40e52b341c4d66b693de11
+?? screenshots/horror/creatures/doll-cover.jpg  ca175c9494095d93a2611dfe47eb1127e874d91a472470e223369679869579e0
+?? screenshots/horror/creatures/doll-glass.jpg  31624e16c40db14cc04eee7d136c5d6dc9b2b30f99f357d8dbb840198d47d081
+?? screenshots/horror/creatures/doll-ratchet.mp4  f49f383abdae38ae148d8115999588896e74985d6a21a30ee9a1042102ec7728
+?? screenshots/horror/creatures/hound-listen.mp4  056cc7c477cff450ee9a9311174c71145446b2b442b8a0285c4873264ae30f46
+?? screenshots/horror/creatures/hound-rise.jpg  2855d3ad293b6d63cb3cc39afcdf834d75c05b95569ef722a8cfef511d6884b2
+?? screenshots/horror/creatures/hound-veil.jpg  d3a37c5dfe6cf030b0d528c1cb1a3835a53189c9342f9fac10cc59f2b3f48245
+?? src/horror/creatures/porcelain.js  70234b5490b1a60bbfaf0deebf884de271c26357297a6e94d23342a572e7b009

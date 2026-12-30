@@ -1,0 +1,66 @@
+[
+  {
+    "level": 0,
+    "seed": 1996,
+    "seconds": 104.8,
+    "have": 2,
+    "alarms": 1,
+    "outcome": "death"
+  },
+  {
+    "level": 0,
+    "seed": 314,
+    "seconds": 153.4,
+    "have": 3,
+    "alarms": 6,
+    "outcome": "death"
+  },
+  {
+    "level": 0,
+    "seed": 42,
+    "seconds": 105.8,
+    "have": 1,
+    "alarms": 1,
+    "outcome": "death"
+  },
+  {
+    "level": 0,
+    "seed": 1015,
+    "seconds": 134.3,
+    "have": 3,
+    "alarms": 1,
+    "outcome": "death"
+  },
+  {
+    "level": 0,
+    "seed": 1,
+    "seconds": 142.5,
+    "have": 3,
+    "alarms": 0,
+    "outcome": "escape"
+  },
+  {
+    "level": 1,
+    "seed": 1996,
+    "seconds": 109.5,
+    "have": 3,
+    "alarms": 0,
+    "outcome": "escape"
+  },
+  {
+    "level": 2,
+    "seed": 1996,
+    "seconds": 33.2,
+    "have": 0,
+    "alarms": 0,
+    "outcome": "escape"
+  },
+  {
+    "level": 3,
+    "seed": 1996,
+    "seconds": 149.7,
+    "have": 3,
+    "alarms": 1,
+    "outcome": "escape"
+  }
+]

@@ -730,6 +730,23 @@ body {
   left: 9vw;
   transform: none;
 }
+#edition-switch {
+  position: absolute;
+  bottom: 11vh;
+  right: 4.5vw;
+  padding: 8px 0 8px 16px;
+  margin-bottom: -8px;
+  font: 500 clamp(12px, 1vw, 16px) var(--ko);
+  letter-spacing: 0.1em;
+  color: var(--fg);
+  text-decoration: none;
+}
+#edition-switch:hover, #edition-switch:focus-visible {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  #edition-switch { bottom: auto; top: 16vh; }
+}
 #screen-tapes .keyhint,
 #screen-settings .keyhint {
   bottom: 4.8vh;

@@ -1,0 +1,2 @@
+# Keep context lines and patch headers byte-stable on Windows checkouts.
+*.patch text eol=lf -whitespace
