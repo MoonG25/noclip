@@ -22,7 +22,7 @@ export class Goal {
 
   // 화면 왼쪽 아래에 늘 떠 있는 말
   get objective() {
-    if (!this.spec) return '탈출로를 찾아라';
+    if (!this.spec) return '음악을 따라 빛으로';
     return this.complete ? '비상구로 가라' : this.tally;
   }
 

@@ -13,6 +13,10 @@ function walk([index, mode, seed]) {
   const goals = [];
   let first;
   const tick = () => {
+    if (mode === 'save') {
+      if (n.entity.chasing || p.inWater) p.keys.add('ShiftLeft');
+      else p.keys.delete('ShiftLeft');
+    }
     g.time += 0.05;
     n.update(0.05);
     if (!first && d.current?.began) first = [d.current.spec.id, Math.round(g.levelT)];
@@ -54,7 +58,7 @@ try {
   await page.goto('http://127.0.0.1:8766/?test');
   await page.waitForFunction(() => window.__booted);
   for (let i = 0; i < 4; i++) {
-    for (const mode of (i === 3 ? ['walk', 'light', 'run', 'crouch'] : ['walk'])) {
+    for (const mode of (i === 3 ? ['walk', 'light', 'run', 'crouch'] : i === 2 ? ['walk', 'save'] : ['walk'])) {
       console.log(await page.evaluate(walk, [i, mode, Number(process.argv[2] || 1996)]));
     }
   }

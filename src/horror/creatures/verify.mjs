@@ -1,3 +1,4 @@
+import { Backflow } from '../../entities/backflow.js';
 import { MaterialLibrary } from '../../render/materials.js';
 // 실행: node src/horror/creatures/verify.mjs (로컬 three@0.160.0)
 // WebGL 없이 실제 Level과 엔티티를 구동한다. 픽셀·음향·카메라 연출은 브라우저에서 별도 검증한다.
@@ -276,3 +277,56 @@ for (const [index, Creature] of [
   patrol(e, LEVELS[index]);
   challenge(e, LEVELS[index]);
 }
+
+// 물 밖으로 먼저 나왔을 때의 추격 해제, 되돌아가기, 수조 경계와 포획.
+function poolRules() {
+  const materials = new MaterialLibrary({get: k => tex[k]});
+  const lv = new Level(LEVELS[2],1996,materials);
+  const e = new Backflow(materials);
+  const { grid, layout } = lv;
+  const place = i => player.pos.set(grid.centerX(i),0,grid.centerZ(i));
+  player.vel = new T.Vector2();
+  player.yaw = 0;
+  e.reset(lv);
+  place(layout.spawn);
+  step(e,lv,0);
+  assert(!e.active);
+  const early = layout.water.findIndex((v,i) => v && e.remaining[i] > e.initial*.6);
+  assert(early >= 0);
+  place(early);
+  assert(step(e,lv,1).includes('surface'));
+  assert(e.chasing && e.phase === 0);
+  for(let i=0; i<40; i++) {
+    assert(!step(e,lv,i+2).includes('caught'));
+    assert(lv.isWaterAt(e.pos.x,e.pos.z));
+  }
+  place(layout.spawn);
+  for(let i=0; i<42; i++) assert(!step(e,lv,i+42).includes('caught'));
+  assert(!e.active);
+  const late = layout.exitFace >> 2;
+  place(late);
+  step(e,lv,90);
+  assert(e.active && e.phase === 2);
+  place(layout.spawn);
+  step(e,lv,91);
+  assert(e.phase === 2);
+  e.reset(lv);
+  assert(!e.active && !e.disturbed && !e.progress);
+  // 경계 건너편이 바로 앞인 경우에도 벽의 반대편에서 잡지 않는다.
+  const edge = Array.from(layout.water.keys()).find(i => grid.col(i)===0 && grid.edge(i,1)===0);
+  const opposite = grid.neighbor(edge,1);
+  e.disturbed = e.active = true;
+  e.phase=2; e.progress=1; e.wakeT=2;
+  place(edge);
+  player.pos.x=.32;
+  e.pos.set(grid.width-.32,0,player.pos.z);
+  e.swim=!!layout.water[opposite];
+  grid.setEdge(edge,1,1);
+  assert(!step(e,lv,92).includes('caught'));
+  grid.setEdge(edge,1,0);
+  assert(step(e,lv,93).includes('caught'));
+  assert(e.mesh.position.distanceTo(player.pos)<.84);
+  lv.dispose();
+  console.log('backflow water, dry escape, progression, wrap seam, obstruction and reset passed');
+}
+poolRules();

@@ -8,8 +8,6 @@
   <a href="https://noclip1996.vercel.app/"><strong>▶ 브라우저에서 플레이</strong></a>　·　<a href="#이-버전-실행하기">이 버전 실행하기</a>
 </p>
 
-<p align="center"><sub>공개 링크는 기존 배포본입니다. 아래 화면은 이 저장소의 개선판에서 촬영했습니다.</sub></p>
-
 > **재생 전 주의**　심리적 공포, 추격, 갑작스러운 소리와 화면 깜빡임이 있습니다. 처음에는 음량을 낮추세요. 설정에서 섬광 감소와 멀미 완화를 켤 수 있습니다.
 
 ---
@@ -58,7 +56,10 @@
 
 ![채광창 아래 끝없이 이어지는 흰 타일 아치와 얕은 물](screenshots/horror/level-2.jpg)
 
-여기서는 쉬어도 된다. 아무것도 쫓아오지 않는다.
+발을 담그면 **역류(BACKFLOW)**가 눈을 뜬다. 처음에는 수조 밖으로 올라가면 가라앉는다.
+
+절반쯤 왔을 때 타일을 짚는 소리가 두 번 들리면, 뒤돌아보지 마라.<br>
+출구가 가까울수록 더 빠르게 기어온다. 마지막 복도를 달릴 힘을 남겨 둬라.
 
 물속에서 들리는 **음악**이 또렷해지는 쪽으로 걸어라.<br>
 카메라가 물 밖으로 나왔는데도 네 번째 마이크는 한참을 더 젖어 있었다.
@@ -127,6 +128,8 @@ node docs/horror/serve.mjs
 별도 빌드가 없습니다. JavaScript 모듈, Three.js r160, WebGL과 Web Audio를 사용합니다. 기본 실행에는 Three.js를 불러올 인터넷 연결이 필요합니다. [로컬 엔진 사용법과 테스트 기록](docs/horror/REPORT.md)에는 결말에 관한 내용이 있습니다.
 
 ### 제작 기록
+
+[네 엔티티의 실제 게임 화면과 추격 영상](docs/horror/CREATURES.md)에는 변신과 후반부의 행동이 공개됩니다.
 
 [MoonG25 / NOCLIP](https://github.com/MoonG25/noclip) · The Backrooms 세계관의 팬게임<br>
 [The Classrooms](https://store.steampowered.com/app/2099110/The_Classrooms/)에서 영감을 받았습니다. 공간의 표면과 게임 안의 소리는 코드로 생성합니다. 일부 얼굴 질감에는 이미지 생성 도구로 만든 가상 인물의 원화를 사용했습니다.

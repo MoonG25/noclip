@@ -134,6 +134,7 @@ try {
       n.entity.grace = 1000;
       p.keys.clear();
       tick(5);
+      if (l.wrap) check(!n.entity.active && n.entity.cfg.kind === 'backflow','dry spawn');
       read(l.items.find((o) => o.type === 'note'));
       check(g.mode === 'reading', 'note');
       const time = g.levelT;
@@ -164,9 +165,7 @@ try {
             'breaker',
           );
         }
-      } else {
-        n.caught(0);
-        check(g.mode === 'playing' && !n.spawn(1), 'safe pool');
+
       }
       p.pos.set(l.exit.x, 0, l.exit.z);
       p.pitch = 0;
@@ -231,6 +230,8 @@ try {
           }
           if (s.id === 'pass') n.spawn(0.88);
           for (let j = 0; j < 24; j++) {
+            // 추격 시작 시 가짜 물결을 취소하므로 여기서는 사건만 독립적으로 재생한다.
+            if (i === 2) n.entity.reset(n.level);
             if (!n.force(s.id)) {
               const c = n.level.lamps[(j * 57) % n.level.lamps.length];
               p.pos.set(c.x, 0, c.z);
@@ -250,13 +251,14 @@ try {
       }
       if (fired.size !== n.events.length)
         throw Error('missed ' + n.events.filter((x) => !fired.has(x.id)).map((s) => s.id));
-      for (const i of [0, 1, 3]) {
+      for (const i of [0, 1, 2, 3]) {
         for (let v = 0; v < 3; v++) {
           n.startGame(i);
           tick();
           if (!n.spawn(0.52)) throw Error('spawn');
           n.caught(v);
           tick(11);
+          if (i === 2) n.render();
           if (i === 3) {
             const face = n.entity.head.getObjectByName('smiler-face');
             if (!face || face.morphTargetInfluences[0] < 0.99) throw Error('smiler expression');
@@ -269,6 +271,26 @@ try {
           if (g.mode !== 'playing' || g.level.seed !== 1996 || n.entity.active) throw Error('retry');
         }
       }
+      n.startGame(2,1996);
+      const pool = n.level, b = n.entity;
+      const rim = pool.layout.water.findIndex((w,i) => w && b.remaining[i] <= b.initial*.45 &&
+        pool.grid.edge(i,3) === 0 && !b.wet(pool.grid.neighbor(i,3)));
+      if (rim < 0) throw Error('missing test rim');
+      p.pos.set(pool.grid.centerX(rim),0,pool.grid.centerZ(rim));
+      p.yaw = 0;
+      tick(12);
+      n.render();
+      if (!b.active || !b.chasing || b.phase < 1) throw Error('water trigger');
+      p.pos.z -= 4;
+      let climbing = false;
+      for(let j=0; j<360 && g.mode==='playing'; j++) {
+        tick();
+        if(b.climbT > 0 && !climbing) { n.render(); climbing=true; }
+      }
+      if (!climbing || b.swim || g.mode!=='caught') throw Error('bank chase '+g.mode);
+      tick(33);
+      n.retry();
+      if (b.active || b.disturbed || b.progress || b.ashore) throw Error('pool reset');
       n.startGame(3);
       n.view(0);
       p.pitch = .25;
@@ -325,7 +347,7 @@ try {
       if (!n.entity.chasing) throw Error('chase');
       tick(55);
       if (g.mode !== 'dead') throw Error('physical death ' + g.mode);
-      return ['director', ...fired, '9 death variants + hound chase + molt focus, peel, pause, chase and reset'];
+      return ['director', ...fired, '12 death variants + hound chase + molt focus, peel, pause, chase and reset'];
     }),
   );
   await page.keyboard.press('r');

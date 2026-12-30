@@ -17,12 +17,17 @@ export function createMonitor(n) {
   function spawn(distance = 5) {
     const e = n.entity,
       lv = g.level;
-    if (lv.wrap) return false;
     const x = p.pos.x - Math.sin(p.yaw) * distance,
       z = p.pos.z - Math.cos(p.yaw) * distance;
     if (lv.hitsCollider(x, z, 0.29) || !lv.lineOfSight(x, z, p.pos.x, p.pos.z)) return false;
     e.reset(lv, lv.theme);
     e.pos.set(x, 0, z);
+    if (lv.wrap) {
+      e.swim = lv.isWaterAt(x,z);
+      e.disturbed = true;
+      e.ashore = e.swim ? 0 : 1;
+      e.wakeT = 2;
+    }
     e.yaw = p.yaw;
     e.mesh.rotation.y = e.yaw;
     e.syncMesh();

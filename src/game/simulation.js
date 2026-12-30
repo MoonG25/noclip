@@ -20,6 +20,31 @@ const REACTIONS = {
     audio.voice.chase();
     fx.glitch = 0.9;
   },
+  surface({ audio, entity, hud }) {
+    audio.cue('gasp', entity.pos.x, entity.pos.z);
+    if (entity.surfaced) return;
+    entity.surfaced = true;
+    hud.message(entity.phase ? '역류가 깨어났다. 물 밖까지 따라온다!' : '물살이 다가온다. 타일 위로 올라가!', 3);
+  },
+  bank({ hud }) {
+    hud.message('수조 가장자리에 손가락이 걸렸다.', 3);
+  },
+  surge({ hud }) {
+    hud.message('손 짚는 소리가 빨라진다. 빛까지 뛰어!', 3);
+  },
+  climb({ audio, hud, entity }) {
+    audio.cue('gasp', entity.pos.x, entity.pos.z);
+    if (!entity.warned) {
+      hud.message('역류가 물 밖으로 올라온다!', 3);
+      entity.warned = true;
+    }
+  },
+  wakeTrail({ audio, entity }) {
+    audio.cue('step', entity.pos.x, entity.pos.z, .8);
+  },
+  palm({ audio, entity }) {
+    audio.cue('palm', entity.pos.x, entity.pos.z, .65);
+  },
   stall({ hud }) {
     hud.message('허물이 멈췄다. 지금 비상구로 뛰어!', 3);
   },

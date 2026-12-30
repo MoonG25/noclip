@@ -21,13 +21,28 @@ export function playCue(a, name, x, z, amount) {
     occluded,
     send: Math.min(1.35, 0.36 + Math.hypot(d.x, d.z) * 0.055),
   }));
-  out.gain.value = Math.min(amount, 1.35) * (a.compressed ? 0.72 : 1);
+  out.gain.value = Math.min(amount, 1.35) * a.effects * (a.compressed ? 0.72 : 1);
   const noise = (at, freq, gain, decay, q = 1.2) =>
     a.mixer.synth.hit(out, t + at, { type: 'bandpass', freq, gain, decay, q });
   const tone = (at, f0, f1, gain, decay, type = 'sine', attack = 0.005) =>
     a.mixer.synth.tone(out, t + at, { type, f0, f1, gain, attack, decay });
   const rand = (low, high) => low + (high - low) * Math.random();
   switch (name) {
+    case 'gasp':
+      noise(0, 384, .77, .51, .85);
+      noise(.1, 1530, .27, .32, 2.3);
+      for (let i=0; i<12; i++) {
+        const f = rand(86,155);
+        tone(.021*i, f, f*2.4, .095, .097);
+        noise(.24+.047*i, 540-i*23, .19, .21, 4);
+      }
+      break;
+    case 'palm':
+      noise(0, 1240, .47, .05);
+      tone(.001, 177, 59, .22, .12);
+      noise(.05, 671, .24, .11, 3.4);
+      noise(.093, 2650, .132, .086);
+      break;
     case 'step':
       a.sfx.footstep(lv.surfaceAt(px, pz), 0.59, out);
       break;
@@ -154,8 +169,7 @@ export function playCue(a, name, x, z, amount) {
   }
 }
 
-// Compress the bus before volume control. A bounded transfer curve catches
-// the initial transients inside the compressor's attack window.
+// 급정지 마찰음과 엔티티 머리 위치에 따른 차폐 효과.
 export function updateListening(a, dt, cam, player, entity) {
   const t = a.mixer.ctx.currentTime;
   const speed = player.vel.length();

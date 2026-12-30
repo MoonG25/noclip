@@ -4,6 +4,7 @@ import { pullFace } from './smilerGrip.js';
 // Only run once the physical catch has been confirmed. Durations are in seconds.
 // Contact is keyed on joints in the attacker's local frame, even for rear attacks.
 export function contactPose(e, camera, t, variant) {
+  if (e.cfg.kind === 'backflow') return e.seize(camera, t, variant);
   const reach = MathUtils.smootherstep(t, 0, 0.34);
   const grab = MathUtils.smoothstep(t, 0.29, 0.54);
   const pull = MathUtils.smootherstep(t, 0.51, 0.92);

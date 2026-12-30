@@ -55,7 +55,12 @@ export class Dead extends Stopped {
     audio.beds.setStatic(0.15, 0.2);
     audio.voice.setMood(false, false);
     const { entity } = this.game;
-    const hint = { hound: '발소리가 멎은 자리를 뒤진다. C로 조용히 비켜라.', doll: '빛을 비추고 시선을 고정한 채 물러나라.', molt: entity.shedReady ? '허물은 빛 속에서도 쫓아온다. 코너를 돌고 등 아래로 달려라.' : '허물이 손전등을 본다. 불을 끄고 켜진 등 아래로 가라.' };
+    const hint = {
+      hound: '발소리가 멎은 자리를 뒤진다. C로 조용히 비켜라.',
+      doll: '빛을 비추고 시선을 고정한 채 물러나라.',
+      backflow: entity.phase ? '물 밖에서도 쫓아온다. 음악이 선명해지면 빛으로 달려라.' : '물에 들어가면 역류가 깨어난다. 마른 길을 찾아라.',
+      molt: entity.shedReady ? '허물은 빛 속에서도 쫓아온다. 코너를 돌고 등 아래로 달려라.' : '허물이 손전등을 본다. 불을 끄고 켜진 등 아래로 가라.',
+    };
     audio.beds.setBreath(0);
     audio.setTension(0, 0);
     $('dead-text').textContent = `${level.theme.code} · 중단 ${tape.deaths}회\n${hint[entity.cfg.kind]}`;

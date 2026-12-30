@@ -19,6 +19,7 @@ export class AudioEngine {
     this.ambience = new Ambience(this.mixer, onBell);
     this.mic = new Mic(this.mixer.ctx);
     this.voices = new Map();
+    this.effects = 1;
     this.sampleT = 0;
     this.anchor = new Vector3();
     this.eye = new Vector3();
@@ -27,6 +28,7 @@ export class AudioEngine {
 
   configure({ volume, compress, sfx }) {
     this.setVolume(volume);
+    this.effects = sfx;
     this.compressed = !!compress;
     const { compressor, now } = this.mixer;
     for (const bus of [this.mixer.sfx, this.mixer.direct]) bus.gain.setTargetAtTime(sfx, now, .02);

@@ -168,7 +168,7 @@ export class Recording extends Director {
     this.forceAtContact = Math.min(1, 0.46 + 0.09 * e.speed + 0.17 * Math.max(0, 1 - e.dist));
     this.side =
       Math.sign(Math.cos(this.player.yaw) * (e.pos.x - q.x) - Math.sin(this.player.yaw) * (e.pos.z - q.z)) || 1;
-    this.audio.cue({ hound: 'scrape', doll: 'metal', molt: 'hiss' }[e.cfg.kind], e.pos.x, e.pos.z, 0.72);
+    this.audio.cue({ hound: 'scrape', doll: 'metal', molt: 'hiss', backflow: 'gasp' }[e.cfg.kind], e.pos.x, e.pos.z, 0.72);
     this.frameHit = false;
   }
   drop(t) {
@@ -179,7 +179,7 @@ export class Recording extends Director {
     const y = fall ** 2 * (s.comfort ? 0 : s.impact);
     const bounce = Math.max(0, t - [1.05, 1.16, 0.99][v]);
     cam.position.y +=
-      (0.14 - cam.position.y) * y + Math.abs(Math.sin(22 * bounce)) * 0.17 * Math.exp(-10 * bounce) * amount;
+      ((e.cfg.kind === 'backflow' && e.swim ? -.47 : .14) - cam.position.y) * y + Math.abs(Math.sin(22 * bounce)) * 0.17 * Math.exp(-10 * bounce) * amount;
     cam.rotation.y = this.player.yaw;
     cam.rotation.x = this.player.pitch * (1 - y) + y * [0.22, -0.04, 0.51][v];
     cam.rotation.z +=

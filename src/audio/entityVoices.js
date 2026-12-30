@@ -251,4 +251,15 @@ class DollVoice extends EntityVoice {
   }
 }
 
-export const VOICES = { hound: HoundVoice, doll: DollVoice, molt: MoltVoice, none: EntityVoice };
+// 수면 아래에서 목이 잠긴 듯 주기적으로 끊기는 숨소리.
+class BackflowVoice extends Breather {
+  constructor(mixer) {
+    const breath = (s, lfo) => {
+      const throat = s.mix([s.brown, 1, s.filter('bandpass', 192, 2.3)], [s.white,.45,s.filter('bandpass', 561, 6)]);
+      return s.swell(throat, .42, [lfo,.33], [s.osc('sine',11.2),.11]);
+    };
+    super(mixer, breath, { calm: {level:.16, rate:.47}, hunt: {level:.61, rate:1.6}, ease: {level:.22, rate:.36} });
+  }
+}
+
+export const VOICES = { hound: HoundVoice, doll: DollVoice, molt: MoltVoice, backflow: BackflowVoice };
