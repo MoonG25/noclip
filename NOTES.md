@@ -67,7 +67,7 @@ The Classrooms는 1996년 VHS 테이프라는 설정 아래, 매번 다르게 �
 - **목표**: 수집 대신 탐색. 탈출로(하얗게 타는 아치형 입구)에서 흘러나오는 음악을 따라간다. 걸어 들어가면 화면이 하얗게 번지며 끝난다.
 - **밝고 하얀 빛**: 깜빡이거나 고장 난 등이 없다. 안개도 옅게 했다.
 
-### 공간 사운드 (v0.6, `soundscape.js`)
+### 공간 사운드 (v0.6, `src/audio/`)
 
 | 소리 | 만드는 법 |
 |---|---|
@@ -138,25 +138,48 @@ python3 -m http.server 8765
 index.html        HUD, 타이틀, 일시정지, 사망, 엔딩 화면
 style.css
 src/
-  main.js         게임 루프, 상태 머신, 상호작용
-  menu.js         시작 화면·테이프 선택·설정·INSERT TAPE? 확인창 (키보드·마우스 탐색)
-  progress.js     테이프 해금과 기록 저장
-  themes.js       레벨 설정 (새 레벨은 여기에 객체 하나 추가)
-  level.js        맵 생성, 지오메트리, 충돌, 경로탐색(BFS), 시야 판정
+  main.js         부팅: URL 파라미터, 마이크 스위치, 첫 화면
+  core/           어디서나 쓰는 도구 (수학, 시드 난수, 저장소, DOM, 테이프 시각)
+  data/levels/    레벨 설정. 레벨 하나가 파일 하나이고 index.js 가 순서를 정한다
+  world/          맵과 그 안의 물건
+    grid.js         칸과 벽, 경로탐색(BFS), 시야 판정
+    layout.js       미로·방·순환 경로 생성, 아이템과 출구 배치
+    colliders.js    충돌
+    level.js        위의 것들을 묶은 레벨 하나
+    lightRig.js     형광등 깜빡임, 가까운 등에 PointLight 8개 배정
+    build/          맵을 지오메트리로 바꾸는 단계별 빌더 (벽, 장식, 물, 접촉 그림자 등)
+    props/          아이템, 비상구, 탈출로, 책상, 등
+  render/         화면
+    batch.js        머티리얼 하나당 메시 하나로 합치기
+    vhs.js          캠코더 후처리 셰이더
+    textures/       캔버스로 그리는 텍스처. 쓸 때 한 번만 그린다
+  player/         이동, 스태미나, 헤드밥, 손전등
   entities/
-    base.js       엔티티 공통 (경로 이동, 끼임 처리, 조사·수색·배회)
-    hound.js      LEVEL 0 하운드: 척추 곡선 몸통·근육 팔다리·머리카락 모델, 귀 기울일 때 일어서기, 청각 전용 AI
-    doll.js       LEVEL 1 인형: 모델, 보면 멈추는 AI, 스톱모션
-    smiler.js     LEVEL 3 스마일러: 검은 형체와 빛나는 웃음, 불빛을 피해 어둠으로만 다니는 AI
-    none.js       엔티티가 없는 레벨용 빈 껍데기 (풀룸)
-  player.js       이동, 스태미나, 손전등, 헤드밥
-  lights.js       형광등 깜빡임, 가까운 등에 PointLight 8개 배정
-  audio.js        WebAudio 합성 사운드 (발소리, 엔티티별 소리, 심장박동, 점프스케어 등)
-  soundscape.js   공간 사운드: 레벨별 잔향, 등마다 붙는 형광등 소리, 차폐, 풀룸 바탕음과 먼 소리, 탈출로 음악
-  vhs.js          캠코더 후처리 셰이더
-  textures.js     캔버스로 그리는 텍스처 (벽지, 장판, 칠판, 사물함, 인형 얼굴·드레스, 하운드 피부·얼굴 등)
-  props.js        아이템, 비상구, 책상
+    entity.js       공통 AI (경로 이동, 끼임 처리, 배회·조사·추격·수색)
+    hound.js        LEVEL 0 하운드: 귀 기울일 때 일어서기, 청각 전용 AI
+    doll.js         LEVEL 1 인형: 보면 멈추는 AI, 스톱모션
+    smiler.js       LEVEL 3 스마일러: 불빛을 피해 어둠으로만 다니는 AI
+    bodies/         엔티티 모델
+  audio/          WebAudio 합성 사운드
+    synth.js        소리의 재료 (음, 소음, 비명, 엔벨로프)
+    mixer.js        버스, 잔향, 차폐, 3D 배치
+    channel.js      이어지는 소리 하나. 들리지 않으면 그래프에서 떨어져 나온다
+    sfx.js          한 번 나는 소리
+    entityVoices.js 엔티티별 소리
+    soundscape.js   등마다 붙는 형광등 소리, 레벨의 먼 소리, 탈출로 음악
+    zones/          레벨 고유의 소리 (풀룸, 설비실)
+  ui/             HUD, 메뉴(시작·설정·INSERT TAPE? 확인창), 테이프 선반
+  game/
+    game.js         각 부분을 묶고 상태를 전환한다
+    simulation.js   한 프레임의 순서와 엔티티 사건에 대한 반응
+    interaction.js  [E] 로 할 수 있는 일
+    states/         상태 하나가 파일 하나 (타이틀, 녹화 중, 잡힘, 전환, 정지 등)
 ```
+
+- **의존 방향**: `core` ← `render` ← `world`·`entities`, `core` ← `player`·`audio`·`ui`, 이 모두를 `game` 이 묶는다. 왼쪽은 오른쪽을 import 하지 않는다. 엔티티는 소리를 직접 내지 않고 사건 이름만 돌려주며, 소리와 화면 반응은 `simulation.js` 가 맡는다.
+- **새 레벨**: `data/levels/` 에 파일을 하나 만들고 `index.js` 의 배열에 넣는다.
+- **새 엔티티**: `entities/` 에 `Entity` 를 상속한 클래스를 만들어 `entities/index.js` 에, 소리를 `audio/entityVoices.js` 의 `VOICES` 에 등록한다.
+- **성능 규칙**: 매 프레임 객체를 새로 만들지 않는다. 움직이지 않는 것은 머티리얼별로 합친다. 셰이더는 레벨을 불러올 때 모두 컴파일한다. 들리지 않는 소리는 연결을 끊는다.
 
 ## 결과
 

@@ -1,0 +1,27 @@
+// 테이프 해금과 기록. 브라우저(localStorage)에만 저장한다.
+import { readJSON, writeJSON } from '../core/storage.js';
+
+const KEY = 'noclip.progress';
+
+export class Progress {
+  constructor() {
+    // seen: 그 테이프의 엔티티를 직접 겪었는지 (잡히거나 끝까지 녹화하면 기록된다)
+    Object.assign(this, readJSON(KEY, { unlocked: 0, best: {}, clears: {}, seen: {} }));
+  }
+
+  // 레벨을 빠져나왔을 때: 클리어 횟수·최고 기록을 남기고 다음 테이프를 연다
+  recordClear(index, seconds, total) {
+    this.clears[index] = (this.clears[index] || 0) + 1;
+    if (!this.best[index] || seconds < this.best[index]) this.best[index] = Math.round(seconds);
+    this.unlocked = Math.max(this.unlocked, Math.min(index + 1, total - 1));
+    this.seen[index] = true;
+    writeJSON(KEY, this);
+  }
+
+  // 엔티티에게 잡혔을 때: 이제 그게 뭔지 안다
+  markSeen(index) {
+    if (this.seen[index]) return;
+    this.seen[index] = true;
+    writeJSON(KEY, this);
+  }
+}

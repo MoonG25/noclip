@@ -1,0 +1,155 @@
+// 녹화 중인 세계를 한 걸음씩 진행한다: 플레이어 → 등 → 엔티티 → 레벨 → 정신력 → 마이크.
+// 플레이·쪽지 읽기·잡힘·레벨 이동이 모두 이 걸음을 같이 쓴다.
+import { clamp01 } from '../core/math.js';
+
+const NOISE_FADE = 1.2; // 오디오 레벨 미터가 가라앉는 속도
+const DARK_DRAIN = 0.007; // 어둠 속에서 정신력이 깎이는 속도
+const DREAD_EVERY = 12; // 정신력이 바닥났을 때 위치를 들키는 간격 (초)
+const MIC_EVERY = 0.4;
+
+// 엔티티에게 일어난 일이 게임에 미치는 영향
+const REACTIONS = {
+  awake({ lights, audio, fx, hud, entity }) {
+    lights.flash(1.4);
+    audio.sfx.stinger();
+    fx.glitch = 0.7;
+    hud.message(entity.awakeMessage, 4);
+  },
+  chase({ audio, fx }) {
+    audio.sfx.stinger();
+    audio.voice.chase();
+    fx.glitch = 0.9;
+  },
+  listen({ audio }) {
+    audio.voice.listen();
+  },
+  step({ audio }) {
+    audio.voice.step();
+  },
+  flee({ audio, fx }) {
+    audio.voice.flee();
+    fx.kick(0.4);
+  },
+  lurk({ audio, sim }) {
+    audio.voice.lurk();
+    sim.hintLurking();
+  },
+  caught({ state }) {
+    state.caught();
+  },
+};
+
+export class Simulation {
+  constructor(game) {
+    this.game = game;
+    // 엔티티가 읽는 세계. 매 프레임 새로 만들지 않고 값만 바꾼다
+    this.world = { player: game.player, camera: game.camera, time: 0, glitch: 0 };
+    this.restoring = []; // 차단기를 올린 뒤 차례로 켜질 등 { cell, delay }
+    this.start();
+  }
+
+  start() {
+    this.noise = 0; // 지금 내가 내는 소리의 크기 0~1
+    this.dreadT = 0;
+    this.micT = 0;
+    this.lurkHinted = false;
+    this.restoring.length = 0;
+  }
+
+  // act: 이번 걸음에 엔티티가 하는 일 (잡혔을 때는 덮쳐 온다)
+  step(dt, act = this.hunt) {
+    const { player, level, lights, camera, entity, time } = this.game;
+    this.noise = Math.max(0, this.noise - dt * NOISE_FADE);
+    const loud = player.update(dt, time, level);
+    if (loud) this._footstep(loud);
+    lights.update(dt, time, camera.position, entity);
+    act.call(this, dt);
+    level.update(dt, time);
+    this._restoreLamps(dt);
+    this._drainSanity(dt);
+    this._listenToMic(dt);
+  }
+
+  // 한 걸음의 결과를 소리와 화면에 옮긴다. hiss: 더해지는 테이프 잡음 (null 이면 잡음은 그대로 둔다)
+  present(dt, hiss = 0) {
+    const { player, lights, entity, audio, fx, hud, camera, tape } = this.game;
+    const proximity = entity.proximity();
+    audio.update(dt, camera.position, lights, player, entity);
+    if (hiss !== null) audio.beds.setStatic(fx.glitch * 0.5 + proximity * 0.06 + hiss);
+    fx.stress = proximity * 0.85 + (1 - player.sanity) * 0.5;
+    fx.show();
+    hud.update(dt, player, tape.elapsed, this.noise);
+  }
+
+  hunt(dt) {
+    const { world, game } = this;
+    world.time = game.time;
+    world.glitch = game.fx.glitch;
+    for (const event of game.entity.update(dt, world)) REACTIONS[event](game);
+  }
+
+  // 플레이어가 있는 자리에서 난 소리를 엔티티에게 들려준다
+  _makeNoise(radius) {
+    const { player, entity } = this.game;
+    entity.hear(player.pos.x, player.pos.z, radius);
+  }
+
+  _footstep(loud) {
+    const { player, level, audio } = this.game;
+    const { x, z } = player.pos;
+    this.noise = Math.max(this.noise, loud);
+    audio.sfx.footstep(level.surfaceAt(x, z), loud);
+    level.ripple(x, z, 0.5 + loud, 0.2 + loud * 0.4);
+    this._makeNoise(loud * 17);
+  }
+
+  hintLurking() {
+    if (this.lurkHinted) return;
+    this.lurkHinted = true;
+    this.game.hud.message('그것이 불빛 가장자리에서 기다린다', 4);
+  }
+
+  // ---------- 전원 ----------
+  // 차단기를 올렸다: 가까운 등부터 하나씩 들어온다
+  restorePower(cell, radius) {
+    this.restoring.push(...this.game.level.fixtures.deadAround(cell, radius));
+  }
+
+  _restoreLamps(dt) {
+    const { restoring } = this;
+    for (let i = restoring.length - 1; i >= 0; i--) {
+      restoring[i].delay -= dt;
+      if (restoring[i].delay > 0) continue;
+      this.game.level.fixtures.restore(restoring[i].cell);
+      restoring.splice(i, 1);
+    }
+  }
+
+  // ---------- 정신력 ----------
+  // 그것이 가까이 있거나 어둠 속에 있으면 깎인다
+  _drainSanity(dt) {
+    const { player, level, lights, entity, fx, hud } = this.game;
+    const proximity = entity.proximity();
+    const dark = lights.localLight < 0.25 && !player.flashlight.on;
+    const drain = proximity * 0.045 + (dark ? level.theme.darkDrain ?? DARK_DRAIN : 0);
+    player.sanity = clamp01(player.sanity + dt * (drain ? -drain : 0.004));
+    if (player.sanity < 0.4 && Math.random() < dt * 0.15) fx.kick(0.35);
+    if (player.sanity >= 0.15 || player.frozen) return;
+    this.dreadT -= dt;
+    if (this.dreadT > 0) return;
+    this.dreadT = DREAD_EVERY;
+    this._makeNoise(999);
+    fx.glitch = 0.5;
+    hud.message('그것이 당신을 느낀다');
+  }
+
+  // 플레이어가 실제로 낸 소리도 들린다
+  _listenToMic(dt) {
+    const loud = this.game.audio.mic.level();
+    this.noise = Math.max(this.noise, loud);
+    this.micT -= dt;
+    if (loud <= 0.35 || this.micT > 0 || this.game.player.frozen) return;
+    this.micT = MIC_EVERY;
+    this._makeNoise(5 + loud * 20);
+  }
+}
