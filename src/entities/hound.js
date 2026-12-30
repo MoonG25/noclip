@@ -1,16 +1,14 @@
 // LEVEL 0 · 하운드
-// 깡마른 살색 인간형이 손바닥과 발바닥으로 엎드려 걷는다. 굽은 등, 길게 늘어진 목,
-// 얼굴을 덮은 긴 검은 머리카락 아래로 귀까지 찢어진 웃음. 눈이 있어야 할 자리는 비어 있다.
+// 핏기 없는 인간형이 손바닥과 발바닥으로 엎드려 걷는다. 굽은 등, 길게 늘어진 목,
+// 젖은 머리카락 아래 한쪽은 감겨 있고 반대쪽에는 흰 막이 끼었다.
 // 앞을 못 보고 소리로만 사냥한다. 가까이서 소리를 들으면 전력 질주보다 빠르게 그 자리로 달려든다.
-import * as THREE from 'three';
+import { MathUtils } from 'three';
 import { Entity, WANDER, CHASE, SEARCH } from './entity.js';
-import { buildHound } from './bodies/hound.js';
+import { buildHound, HIPS } from './bodies/hound.js';
 import { contactCheck } from '../horror/creatures/navigation.js';
 import { listenPose, release } from '../horror/creatures/houndAnatomy.js';
 
-import { ARM_FORE, ARM_UP, HEAD_X, HIPS, LEG_KNEE, LEG_UP } from './bodies/hound.js';
 import { wrapAngle as wrap } from '../core/math.js';
-const RISE = 1.25; // 일어설 때 몸통을 세우는 각도
 
 export class Hound extends Entity {
   get awakeMessage() {
@@ -30,12 +28,16 @@ export class Hound extends Entity {
     super.reset(level, theme);
     this.listenT = 0;
     this.listenYaw = 0;
+    this.ear = this.doubleTake = this.listenAge = this.hairLag = 0;
     this.scentT = 0;
     this.fold = 0;
     this.huntTarget = null;
     this.hips.rotation.set(0, 0, 0);
     this.rise = 0;
     this.fringe.visible = true;
+    this.loose.rotation.z = 0;
+    this.loose.scale.y = .76;
+    this.hips.position.copy(HIPS);
     this.faceMat.color.setScalar(1);
     this.openJaw(0);
     this.setScream(false);
@@ -44,6 +46,7 @@ export class Hound extends Entity {
   // 멈춰서 소리 난 쪽으로 고개를 돌리고 귀를 기울인다
   _listen(x, z, dur, ev) {
     this.listenT = dur;
+    this.listenAge = 0;
     this.listenYaw = Math.max(-1, Math.min(1, wrap(Math.atan2(x - this.pos.x, z - this.pos.z) - this.yaw)));
     ev.push('listen');
   }
@@ -120,7 +123,8 @@ export class Hound extends Entity {
   stare(dt, time) {
     this.state = WANDER;
     this.listenT = 9;
-    this.rise = 1;
+    this.listenAge = Math.max(.46, this.listenAge);
+    this.rise = this.ear = 1;
     this._animate(dt, time, false);
   }
 
@@ -131,10 +135,13 @@ export class Hound extends Entity {
     this.fringe.visible = false;
     this.faceMat.color.setScalar(0.23);
     this.openJaw(0.9);
+    this.loose.rotation.z=0;
+    this.loose.scale.y=1;
+    this.hair.scale.set(1,.96,1);
     this.hair.rotation.set(0.6, 0, 0); // 덮치는 기세에 머리카락이 뒤로 젖혀진다
     // 앞발을 들고 일어서며 두 팔을 뻗는다
     this.hips.rotation.set(-0.8, 0, 0);
-    this.hips.position.y = HIPS.y;
+    this.hips.position.set(0, HIPS.y, HIPS.z);
     for (const a of this.arms) {
       a.sh.rotation.x = -1.3;
       a.el.rotation.x = 0.2;
@@ -153,32 +160,25 @@ export class Hound extends Entity {
     const w = this.walk;
     // 실제 체중 이동과 양발·손의 접지는 listenPose에서 함께 푼다.
     const bob = -Math.abs(Math.sin(w)) * 0.035 * k;
-    this.rise += ((this.listenT > 0 && !hunt ? 1 : 0) - this.rise) * Math.min(1, dt * 2.6);
+    const listening = this.listenT > 0 && !hunt;
+    this.listenAge = listening ? this.listenAge + dt : 0;
+    const { damp, smootherstep } = MathUtils;
+    const age = this.listenAge;
+    this.ear = damp(this.ear, listening ? 1 : 0, listening ? 28 : 8, dt);
+    this.doubleTake = damp(this.doubleTake, listening ? smootherstep(age,.68,.81) : 0, 24, dt);
+    this.rise = damp(this.rise, listening ? smootherstep(age,.12,.46) : 0, hunt ? 10 : 6, dt);
     const u = this.rise;
-    this.hips.position.y = HIPS.y + bob * (1 - u) + 0.042 * u;
-
-    // 머리: 좌우로 천천히 흔들다가, 귀를 기울일 때는 소리 쪽으로 고개를 꺾는다
-    let hx = HEAD_X;
-    let hy = Math.sin(time * 1.1) * 0.35;
-    let hz = 0;
-    if (this.listenT > 0) {
-      hx = HEAD_X - 0.25;
-      hy = this.listenYaw;
-      hz = 0.55 + Math.sin(time * 3) * 0.1;
-    }
-    if (hunt) {
-      hx = HEAD_X - 0.3;
-      hy = (Math.random() - 0.5) * 0.15;
-    }
-    // 일어서면 고개를 거의 똑바로 세우고 정면을 본다 (살짝만 기울인다)
-    this.head.rotation.set(hx + (RISE + 0.12 - HEAD_X) * u, hy * (1 - u * 0.8), hz * (1 - u * 0.75));
-    this.head.rotation.z += Math.sin(time * 23) * (hunt ? 0.075 : 0.012);
-    this.hair.rotation.set(0.11 * k + 0.05 * Math.cos(w) * k, 0, Math.sin(time * 1.7) * 0.04 + Math.sin(w) * 0.05 * k);
+    this.hips.position.y = HIPS.y + bob * (1 - u) + .042*u;
+    const scan = hunt ? Math.sin(w)*.066 : Math.sin(time*1.1)*.31;
+    this.head.rotation.y = MathUtils.lerp(scan, this.listenYaw*.86, this.ear);
+    this.hairLag = damp(this.hairLag, this.head.rotation.y, 6, dt);
+    this.hair.rotation.set(.12*k+.048*Math.cos(w)*k, (this.hairLag-this.head.rotation.y)*.56,
+      .04*Math.sin(time*1.7)+.053*Math.sin(w-.73)*k);
     this.hair.scale.y = (1 - 0.17 * this.fold - (hunt ? 0.12 : 0)) * (1 - u) + u * 1.1;
     // 일어서거나 사냥할 때 앞머리가 양쪽으로 갈라지며 얼굴이 드러난다
-    const reveal = Math.max(u, hunt ? 0.55 : 0);
-    this.fringeL.rotation.set(0, -1.15 * reveal, 0);
-    this.fringeR.rotation.set(0, 1.15 * reveal, 0);
+    const reveal = Math.max(u, hunt ? .81 : .11);
+    this.fringeL.rotation.set(0, -.32 * reveal, 0);
+    this.fringeR.rotation.set(0, .66 * reveal, 0);
     listenPose(this, time, u, k, hunt);
   }
 }

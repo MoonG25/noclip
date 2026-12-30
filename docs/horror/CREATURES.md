@@ -2,7 +2,7 @@
 
 **전신과 얼굴이 공개되는 개발 기록입니다.** 영상에는 추격과 갑작스러운 효과음이 포함됩니다. [게임으로 돌아가기](../../README.md)
 
-같은 시드 1996에서 높은 화질로 촬영한 실제 게임 화면입니다. 전신 비교는 개발 도구로 같은 지점에서 2.2m 앞에 배치하고 손전등을 켠 상태로 촬영했습니다. 오른쪽은 정면이 보이도록 몸을 플레이어 쪽으로 돌렸습니다. 자세와 테이프 노이즈는 프레임마다 다릅니다. 역류의 근접 사진과 두 추격 영상은 1280×720으로 촬영했습니다. 촬영용으로 출발 위치와 시선을 설정했으며 실제 게임에서 동작과 효과음을 기록했습니다.
+시드 1996의 실제 게임 화면입니다. 개발 도구에서 출발 위치와 시선을 지정하고 게임의 동작과 소리를 1280×720으로 녹화했습니다. 정지 화면은 자세와 표정을 비교할 수 있도록 촬영 거리를 조정했습니다.
 
 ## 02 · 역류 (BACKFLOW)
 
@@ -46,28 +46,35 @@
 
 ## 00 · 하운드
 
-| 이전 | 현재 |
+[머리를 들고 소리 난 자리까지 달려드는 장면 · MP4](../../screenshots/horror/creatures/hound-listen.mp4)
+
+| 한 손으로 체중을 받칠 때 | 앞머리 사이로 보이는 얼굴 |
 | --- | --- |
-| ![두 팔이 똑같이 늘어져 있던 하운드](../../screenshots/horror/creatures/hound-before.jpg) | ![긴 팔 하나로 무게를 받치고 소리의 방향을 찾는 하운드](../../screenshots/horror/creatures/hound.jpg) |
+| ![한쪽 팔을 접어 손끝을 말아 쥔 하운드](../../screenshots/horror/creatures/hound-rise.jpg) | ![흰 막이 낀 눈과 기울어진 아래턱](../../screenshots/horror/creatures/hound-veil.jpg) |
 
-소리가 난 쪽을 향해 몸을 비틀고 바닥에 한 손을 짚습니다. 한쪽 눈은 젖은 머리카락 뒤에 묻히고, 다른 쪽 눈에는 희뿌연 막이 보입니다. 움직이는 턱과 아래쪽 치열은 덮치는 순간 맞물립니다. 청취 자세에서 돌진으로 넘어갈 때의 속도 차이는 [〈디센트〉 제작진 인터뷰](https://www.theguardian.com/culture/2026/sep/14/eye-how-we-made-cave-horror-classic-the-descent-child-crawler)를 참고했습니다.
+기어 다니다가 작은 소리가 들리면 머리가 먼저 돌아갑니다. 한쪽 손바닥으로 무게를 받치며 일어나고, 반대쪽 손가락이 오므라들 때 목이 한 번 더 꺾입니다. 추격할 때는 턱을 들어 올립니다. 아래턱이 옆으로 빠지며 볼 안쪽이 아랫니를 따라 늘어납니다.
 
-[근접 화면 · 한쪽 눈과 벌어진 턱](../../screenshots/horror/creatures/hound-face.jpg)
+청취 자세에서 돌진으로 넘어갈 때의 속도 차이는 [〈디센트〉 제작진 인터뷰](https://www.theguardian.com/culture/2026/sep/14/eye-how-we-made-cave-horror-classic-the-descent-child-crawler)를 참고했습니다.
+
+[초기 모델](../../screenshots/horror/creatures/hound-before.jpg) · [직전 전신](../../screenshots/horror/creatures/hound.jpg) · [직전 얼굴](../../screenshots/horror/creatures/hound-face.jpg)
 
 ## 01 · 도자기 인형
 
-| 이전 | 현재 |
-| --- | --- |
-| ![손전등에 얼굴과 옷이 하얗게 날아가던 인형](../../screenshots/horror/creatures/doll-before.jpg) | ![광택을 낮춰 유리눈과 리본이 보이는 인형](../../screenshots/horror/creatures/doll.jpg) |
+[불이 세 번 꺼지는 교실 · MP4](../../screenshots/horror/creatures/doll-ratchet.mp4)
 
-처음에는 두 손을 내리고 서 있습니다. 빛을 비추고 보는 동안에는 관절이 멈춥니다. 시선을 돌렸다가 다시 보면 네 가지 자세 중 하나로 고개와 손 위치가 바뀝니다. 잡힌 순간에도 작은 입술은 그대로고 유리눈에서 빛만 사라집니다. 움직이는 순간을 숨겨 관객이 변화를 발견하게 하는 방식은 [〈애나벨: 인형의 주인〉 데이비드 F. 샌드버그 감독 인터뷰](https://www.mandatory.com/culture/1311415-spoiler-interview-david-f-sandberg-annabelle-creation-nun?noamp=mobile)를 참고했습니다.
+| 깨진 유약과 유리눈 | 한쪽 눈을 가린 손 | 등을 보인 채 돌아가는 얼굴 |
+| --- | --- | --- |
+| ![유리눈 아래로 깨진 흰 도자기](../../screenshots/horror/creatures/doll-glass.jpg) | ![손가락으로 눈을 가린 모습](../../screenshots/horror/creatures/doll-cover.jpg) | ![등판에 박힌 황동 태엽 열쇠와 뒤를 보는 얼굴](../../screenshots/horror/creatures/doll-clockwork.jpg) |
 
-| 유약의 금과 눈동자 | 다시 돌아본 교실 |
-| --- | --- |
-| ![금이 간 도자기와 빛을 반사하는 유리눈](../../screenshots/horror/creatures/doll-face.jpg) | ![손을 든 채 반대 방향으로 고개를 기울인 인형](../../screenshots/horror/creatures/doll-turn.jpg) |
+처음에는 두 손을 내리고 서 있습니다. 교실 등의 일부를 끈 상태에서 손전등을 세 번 껐다 켰습니다. 깨진 쪽 눈을 가리고, 등이 보일 만큼 몸을 돌리고, 마지막에는 렌즈를 향해 손을 뻗습니다. 촬영 중 거리는 3.18m에서 1.42m로 줄었습니다.
+
+빛을 비추고 보는 동안에는 안구와 땋은 머리, 손목, 등판의 태엽까지 멈춥니다. 잡힌 순간에도 작은 입술은 그대로고 유리눈에서 빛만 사라집니다. 움직이는 순간을 숨겨 관객이 변화를 발견하게 하는 방식은 [〈애나벨: 인형의 주인〉 데이비드 F. 샌드버그 감독 인터뷰](https://www.mandatory.com/culture/1311415-spoiler-interview-david-f-sandberg-annabelle-creation-nun?noamp=mobile)를 참고했습니다.
+
+[초기 모델](../../screenshots/horror/creatures/doll-before.jpg) · [직전 전신](../../screenshots/horror/creatures/doll.jpg) · [직전 얼굴](../../screenshots/horror/creatures/doll-face.jpg) · [직전 자세](../../screenshots/horror/creatures/doll-turn.jpg)
 
 ## 검증
 
+- 하운드의 머리와 어깨가 움직이는 순서, 두 번째 목 꺾임과 턱의 연동, 소리를 듣는 동안의 위치를 확인했습니다. 인형의 네 자세에서 모든 주요 관절의 정지를 검사했습니다. 눈을 가리는 손목이 목표 위치에서 1mm 이내인지, 몸을 돌렸을 때 얼굴이 등 쪽을 향하는지도 확인했습니다.
 - 구조 통합 이후 풀룸에서 입수 전 대기, 입수와 이탈, 단계 유지, 경계 너머의 벽과 포획, 상륙, 재시작을 검사했습니다. Chrome에서 네 엔티티의 포획 동작 12종을 검사했습니다. 아래 성능 수치는 이전 버전에서 측정한 기록입니다.
 - 시드 1996과 1~12의 풀룸에서 최단 경로로 걸으며 물에 들어가거나 추격이 시작되면 달리도록 했습니다. 11회 탈출했고 2회 잡혔습니다. 지도 전체를 아는 자동 조향기의 결과입니다.
 

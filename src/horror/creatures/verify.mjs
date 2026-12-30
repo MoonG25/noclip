@@ -175,14 +175,31 @@ function challenge(e, theme) {
   lv.colliders.buckets = lv.colliders.buckets.map(() => []);
   if (e instanceof Hound) {
     assert(!e.hear(5, 7.5, 0.5, lv));
+    assert(e.hear(5, 7.5, 3, lv));
+    assert(!e.chasing && e.listenT > 0);
+    const before = e.pos.clone();
+    for (let k=0; k<37; k++) {
+      const signals=step(e,lv,k);
+      assert(!signals.includes('caught') && e.pos.equals(before));
+      if (k===2) assert(e.ear>.8 && e.rise<.01, 'head must turn before the shoulders');
+      if (k===15) assert(e.rise>.65 && e.doubleTake===0);
+      if (k===31) assert(e.doubleTake>.9 && e.jaw.rotation.x>.13);
+      checkRig(e);
+    }
+    assert(e.arms[0].digits.rotation.x>.18 && e.arms[1].digits.rotation.x===0);
+    e.reset(lv,theme);
+    assert(e.ear===0 && e.rise===0 && e.doubleTake===0 && e.listenT===0);
+    e.pos.copy(before);
+    e.active=true;
     assert(e.hear(5, 7.5, 20, lv));
     assert(e.chasing);
   } else if (e instanceof Doll) {
     const posture = () => {
       e.mesh.updateMatrixWorld(true);
-      return [e.body, e.head, ...e.arms, ...e.forearms, ...e.legs, ...e.shins].flatMap(joint => joint.matrixWorld.toArray());
+      return [e.body, e.head, ...e.arms, ...e.forearms, ...e.legs, ...e.shins, ...e.plaits, ...e.eyes, ...e.wrists, e.latch].flatMap(joint => joint.matrixWorld.toArray());
     };
     assert(!step(e, lv, 0).includes('caught'));
+    for (const eye of [...e.glints,...e.eyes]) assert(e.head.getObjectById(eye.id) === eye);
     const held = posture();
     assert.equal(e.detent, 0);
     for (let i = 1; i < 60; i++) {
@@ -200,6 +217,29 @@ function challenge(e, theme) {
     step(e, lv, 61);
     assert(e.observed && e.detent !== 0);
     assert.notDeepEqual(posture(), held);
+    assert(Math.abs(e.eyes[1].rotation.x) > .2, 'exposed eye should change angle');
+    const hand=e.head.worldToLocal(e.wrists[0].getWorldPosition(new T.Vector3()));
+    assert(hand.distanceTo(new T.Vector3(-.084,-.075,.273)) < .001,'hand misses the damaged eye');
+    for(let pose=1; pose<=3; pose++) {
+      if(pose>1) {
+        camera.rotation.y=Math.PI;
+        step(e,lv,pose*50);
+        camera.rotation.y=0;
+        step(e,lv,pose*50+1);
+      }
+      assert.equal(e.detent,pose);
+      const still=posture();
+      if(pose===2){
+        const face=e.head.getWorldDirection(new T.Vector3());
+        const spine=e.body.getWorldDirection(new T.Vector3());
+        assert(face.dot(spine)<-.72, 'back of dress must face player');
+      }
+      for(let j=0;j<15;j++) {
+        step(e,lv,pose*50+j+2);
+        assert.deepEqual(posture(),still);
+      }
+      checkRig(e);
+    }
     camera.rotation.y = Math.PI;
     lv.colliders.add(4.4, 5.7, 5.6, 6.1, true);
   } else {

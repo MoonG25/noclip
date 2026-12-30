@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { Entity, CHASE } from './entity.js';
 import { buildDoll } from './bodies/doll.js';
 import { contactCheck } from '../horror/creatures/navigation.js';
-import { catchRatchet } from '../horror/creatures/dollFinish.js';
+import { gaze } from '../horror/creatures/porcelain.js';
+import { catchRatchet, windDoll } from '../horror/creatures/dollFinish.js';
 
-const HEAD_R = 0.23;
 const _v = new THREE.Vector3();
 const _f = new THREE.Vector3();
 const _d = new THREE.Vector3();
@@ -23,7 +23,7 @@ export class Doll extends Entity {
   }
 
   setScream(on) {
-    this.faceMat.map = on ? this.tex.dollScream : this.tex.dollFace;
+    this.eyeMat.map = this.faceMat.map = on ? this.tex.dollScream : this.tex.dollFace;
     for (const gl of this.glints) gl.visible = !on;
   }
 
@@ -34,11 +34,13 @@ export class Doll extends Entity {
     this.detent = -1;
     this.observed = false;
     this.seenT = 0;
+    this.latch.rotation.z = 0;
     this.body.rotation.set(0, 0, 0);
     this.body.position.set(0, 0, 0);
     this.head.rotation.set(0.04, 0, this.tilt);
-    for (const limb of [...this.arms, ...this.forearms, ...this.legs, ...this.shins]) limb.rotation.set(0, 0, 0);
+    for (const limb of [...this.arms, ...this.forearms, ...this.wrists, ...this.plaits, ...this.legs, ...this.shins]) limb.rotation.set(0, 0, 0);
     this.setScream(false);
+    gaze(this,0);
   }
 
   // 플레이어가 지금 이 인형을 "보고" 있는가: 화면 안 + 벽에 안 가림 + 빛이 닿음
@@ -121,6 +123,7 @@ export class Doll extends Entity {
 
   jumpscarePose() {
     this.setScream(true);
+    gaze(this,0);
     this.syncMesh();
     this.body.rotation.x = 0.22;
     for (let i = 0; i < 2; i++) {
@@ -160,45 +163,48 @@ export class Doll extends Entity {
     // 스톱모션: 자세와 위치를 초당 8~14번만 갱신한다
     this.poseT -= dt;
     if (this.poseT > 0) return;
-    this.poseT = chase ? 0.07 : 0.12;
+    this.poseT += chase ? .075 : .127;
 
-    // 고정 자세에만 쓰던 어깨 비틀림과 팔꿈치 회전을 해제한다.
-    for (let i = 0; i < 2; i++) {
-      this.arms[i].rotation.y = 0;
-      this.forearms[i].rotation.y = this.forearms[i].rotation.z = 0;
-    }
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = this.yaw;
     const k = moving ? Math.min(1, this.speed / 1.5) : 0;
     const w = this.walk;
     // 태엽 인형처럼 뻣뻣한 걸음과 좌우 흔들림
-    this.legs[0].rotation.x = Math.sin(w) * 0.45 * k;
-    this.legs[1].rotation.x = -Math.sin(w) * 0.45 * k;
-    this.shins[0].rotation.x = Math.max(0, -Math.sin(w)) * 0.5 * k;
-    this.shins[1].rotation.x = Math.max(0, Math.sin(w)) * 0.5 * k;
-    this.body.rotation.z = Math.sin(w * 0.5) * 0.12 * k;
-    this.body.rotation.x = chase ? 0.12 : 0.03;
+    const strike = Math.cos(w);
+    for (let i=0; i<2; i++) {
+      const s=i?1:-1;
+      const lift=Math.max(0,s*strike);
+      this.legs[i].rotation.x=(-s*Math.sin(w)*.426-.27*lift)*k;
+      this.shins[i].rotation.x=.61*lift*k;
+    }
+    this.body.rotation.z = (.052*strike+.036*Math.sin(w*2))*k;
+    this.body.rotation.x = chase ? .12+.035*Math.sin(w*2) : .03;
     this.plantFeet();
     if (chase) {
-      // 두 팔을 앞으로 뻗고 덜덜 떨며 다가온다
-      for (let i = 0; i < 2; i++) {
-        this.arms[i].rotation.x = -1.35 + (Math.random() - 0.5) * 0.3;
-        this.arms[i].rotation.z = (i ? 1 : -1) * 0.12;
-        this.forearms[i].rotation.x = -0.25 + (Math.random() - 0.5) * 0.4;
+      // 손은 반 박자 뒤에 채이고, 반대쪽 손목은 힘없이 접힌다.
+      for (let i=0; i<2; i++) {
+        const s=i?1:-1;
+        const pull=s*Math.sin(w-.62);
+        this.arms[i].rotation.set(-1.07-.49*pull, -.14*s, (.27-.18*pull)*s);
+        this.forearms[i].rotation.set(-.64+.47*pull,.15*s,-.17*s);
+        this.wrists[i].rotation.set(.17-.72*s*Math.sin(w-1.43),.2*s,.36*s);
       }
-      this.body.position.x = (Math.random() - 0.5) * 0.06;
+      this.body.position.x=.034*Math.sin(w-.5)*k;
     } else {
       for (let i = 0; i < 2; i++) {
-        this.arms[i].rotation.x = (i ? -1 : 1) * Math.sin(w) * 0.18 * k;
-        this.arms[i].rotation.z = (i ? 1 : -1) * 0.06;
-        this.forearms[i].rotation.x = -0.15;
+        const s = i ? 1 : -1;
+        this.arms[i].rotation.set(-s*Math.sin(w)*.18*k, 0, s*.06);
+        this.forearms[i].rotation.set(-.15, 0, 0);
+        this.wrists[i].rotation.set(.12*Math.cos(w), 0, s*.12);
       }
       if (!moving && Math.random() < 0.04) this.forearms[Math.random() < 0.5 ? 0 : 1].rotation.x = -1.4;
       this.body.position.x = 0;
     }
     // 몸이 어느 쪽을 보든 머리는 항상 플레이어를 본다
     this.head.lookAt(camera.getWorldPosition(_v));
-    const twitch = Math.random() < (chase ? 0.3 : 0.05) ? (Math.random() - 0.5) * 1.2 : 0;
-    this.head.rotateZ(this.tilt + twitch);
+    const slip = chase && Math.sin(w*.5) > .84 ? -.51*Math.sign(this.tilt) : 0;
+    const roll = this.tilt + slip;
+    this.head.rotateZ(roll);
+    windDoll(this,roll,k*Math.sin(w-.74),slip?2:0);
   }
 }

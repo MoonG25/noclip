@@ -1,20 +1,13 @@
 import * as THREE from 'three';
 import { blobShadow } from './shadow.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rigidParts, tendons } from '../../horror/creatures/sculpt.js';
-import { dressHound, skull } from '../../horror/creatures/houndAnatomy.js';
+import { dressHound, houndLocks, skull } from '../../horror/creatures/houndAnatomy.js';
 export const ARM_UP = -0.25; // 위팔: 살짝 앞으로
 export const ARM_FORE = 0.35; // 아래팔: 뒤로 꺾여 바닥을 짚는다
 export const LEG_UP = -0.35; // 허벅지: 앞·아래로
 export const LEG_KNEE = 0.75; // 정강이: 뒤·아래로
 export const HEAD_X = 0.3; // 고개를 떨군 기본 각도
 export const HIPS = new THREE.Vector3(0, 0.98, -0.45);
-
-function wrap(a) {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
 
 // 척추 곡선(y-z 평면)을 따라 단면 크기가 변하는 몸통. 등뼈 장식을 위해 곡선과 반지름 함수도 돌려준다
 function bodyTube(points, radii, segs = 56, radial = 16, vRepeat = 3) {
@@ -56,7 +49,7 @@ function bodyTube(points, radii, segs = 56, radial = 16, vRepeat = 3) {
     for (let j = 0; j < radial; j++) {
       const a = i * (radial + 1) + j;
       const b = a + radial + 1;
-      idx.push(a, b, a + 1, b, b + 1, a + 1);
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -92,7 +85,7 @@ class HoundBody {
     root.add(g);
     const skin = new THREE.MeshPhongMaterial({ map: tex.houndSkin, color: 0xb6aaa0, side: THREE.DoubleSide, specular: 0x432f28, shininess: 27 });
     const nail = new THREE.MeshLambertMaterial({ color: 0x1a1212 });
-    const hairMat = new THREE.MeshLambertMaterial({ color: 0x0b0908 });
+    const hairMat = new THREE.MeshPhongMaterial({ color: 0x100d0e, specular: 0x14100e, shininess: 32 });
     // 인형처럼 얼굴은 약하게 스스로 빛나게 해서 어두운 곳에서도 읽히게 한다
     this.faceMat = new THREE.MeshPhongMaterial({ map: tex.houndFace, vertexColors:true, emissive: 0x0e0b0b, specular:0x191213 });
     const add = (parent, geo, mat, x = 0, y = 0, z = 0) => {
@@ -157,7 +150,7 @@ class HoundBody {
       add(el, new THREE.SphereGeometry(0.038, 8, 6), skin);
       add(el, limb([[0.024, -0.38], [0.03, -0.3], [0.04, -0.12], [0.037, 0]]), skin);
       const wr = pivot(el, 0, -0.38, 0);
-      this._hand(wr, skin, nail, add, s);
+      this._hand(wr, skin, add, s);
       rigidParts(wr);
       rigidParts(sh);
       rigidParts(el);
@@ -188,31 +181,22 @@ class HoundBody {
     // 얼굴이 화면에서 읽히도록 머리를 키운다
     const face = pivot(head, 0, 0, 0);
     face.scale.setScalar(1.7);
-    const SC = new THREE.Vector3(0.86, 1.06, 0.95);
+    const SC = new THREE.Vector3(0.87, 1.1, 0.95);
     add(face, skull(), this.faceMat).scale.copy(SC);
     const front = Math.PI / 2;
     const win = 1.2;
     add(face, new THREE.SphereGeometry(0.106, 20, 12, front + win / 2, Math.PI * 2 - win, 0, Math.PI * 0.62), hairMat).scale.copy(SC);
     add(face, new THREE.SphereGeometry(0.109, 28, 10, 0, Math.PI * 2, 0, Math.PI * 0.29), hairMat).scale.copy(SC);
-    this.hair = this._hair(face, hairMat, SC);
-    dressHound(this,root,face,skin,hairMat,blobShadow,tex);
+    this.hair = houndLocks(this, face, hairMat);
+    dressHound(this,root,face,skin,blobShadow,tex);
     root.add(blobShadow(tex, 2.25, 2.95, -0.68));
     root.scale.setScalar(1.15);
     return root;
   }
 
-  _hand(parent, skin, nail, add, s) {
+  _hand(parent, skin, add, s) {
     add(parent, new THREE.SphereGeometry(0.03, 6, 5), skin);
     add(parent, new THREE.SphereGeometry(0.045, 8, 6), skin, 0, -0.012, 0.035).scale.set(1, 0.32, 1.15);
-    for (let f = 0; f < 4; f++) {
-      const x = -0.027 + f * 0.018;
-      const p = add(parent, new THREE.CylinderGeometry(0.0085, 0.0075, 0.065, 5), skin, x, -0.02, 0.1);
-      p.rotation.x = Math.PI / 2;
-      const d = add(parent, new THREE.CylinderGeometry(0.0072, 0.006, 0.045, 5), skin, x, -0.033, 0.145);
-      d.rotation.x = Math.PI / 2 + 0.55;
-      const c = add(parent, new THREE.ConeGeometry(0.0065, 0.026, 4), nail, x, -0.048, 0.168);
-      c.rotation.x = Math.PI / 2 + 0.75;
-    }
     const th = add(parent, new THREE.CylinderGeometry(0.009, 0.007, 0.06, 5), skin, -s * 0.045, -0.02, 0.06);
     th.rotation.set(Math.PI / 2, 0, s * 0.6);
   }
@@ -228,59 +212,4 @@ class HoundBody {
     }
   }
 
-  // 머리 아래로 늘어진 가닥들. 머리가 숙여져 있으니 머리 기준 "아래"는 얼굴 쪽으로 기운다
-  _hair(head, mat, SC) {
-    const geos = [];
-    const fringeGeos = [];
-    const down = new THREE.Vector3(0, -1, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), -HEAD_X);
-    const up = new THREE.Vector3(0, -1, 0);
-    const q = new THREE.Quaternion();
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    for (let i = 0; i < 150; i++) {
-      const phi = Math.random() * Math.PI * 2;
-      const frontDist = Math.abs(wrap(phi - Math.PI / 2));
-      const fringe = frontDist < 0.62;
-      const theta = fringe ? rnd(0.14, 0.3) * Math.PI : rnd(0.08, 0.6) * Math.PI;
-      const root = new THREE.Vector3(
-        -Math.cos(phi) * Math.sin(theta) * 0.104 * SC.x,
-        Math.cos(theta) * 0.104 * SC.y,
-        Math.sin(phi) * Math.sin(theta) * 0.104 * SC.z,
-      );
-      const out = root.clone().normalize();
-      const dir = down
-        .clone()
-        .addScaledVector(out, fringe ? 0.35 : 0.22)
-        .add(new THREE.Vector3(rnd(-0.12, 0.12), 0, rnd(-0.12, 0.12)))
-        .normalize();
-      // 앞머리는 눈을 가리고 입은 드러날 만큼만, 옆·뒤는 길게
-      const len = fringe ? rnd(0.12, 0.2) : rnd(0.28, 0.55);
-      const geo = new THREE.CylinderGeometry(0.0045, 0.0015, len, 3, 1);
-      geo.translate(0, -len / 2, 0);
-      geo.applyQuaternion(q.setFromUnitVectors(up, dir));
-      geo.translate(root.x, root.y, root.z);
-      // 뒤쪽 가닥은 바닥에 닿은 길이만큼 뒤로 끌린다.
-      const p = geo.attributes.position;
-      for (let j = 0; j < p.count; j++) {
-        const drop = -p.getY(j) * Math.cos(HEAD_X) + p.getZ(j) * Math.sin(HEAD_X);
-        if (drop > 0.332) {
-          const extra = drop - 0.332;
-          p.setY(j, p.getY(j) + extra * 0.77);
-          p.setZ(j, p.getZ(j) - extra);
-        }
-      }
-      if (fringe) fringeGeos.push({ geo, left: root.x < 0 });
-      else geos.push(geo);
-    }
-    // 앞머리는 따로 둔다. 덮칠 때는 머리카락이 걷히며 얼굴이 드러난다
-    const group = new THREE.Group();
-    const back = new THREE.Mesh(mergeGeometries(geos), mat);
-    this.fringe = new THREE.Group();
-    this.fringeL = new THREE.Mesh(mergeGeometries(fringeGeos.filter((f) => f.left).map((f) => f.geo)), mat);
-    this.fringeR = new THREE.Mesh(mergeGeometries(fringeGeos.filter((f) => !f.left).map((f) => f.geo)), mat);
-    this.fringe.add(this.fringeL, this.fringeR);
-    group.add(back, this.fringe);
-    [...geos, ...fringeGeos.map((f) => f.geo)].forEach((x) => x.dispose());
-    head.add(group);
-    return group;
-  }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { blobShadow } from './shadow.js';
 import { dollDetails, pleats, segment } from '../../horror/creatures/sculpt.js';
+import { porcelainMask } from '../../horror/creatures/porcelain.js';
 import { finishDoll } from '../../horror/creatures/dollFinish.js';
 const HEAD_R = .23;
 
@@ -77,6 +78,7 @@ class DollBody {
     // 팔: 부푼 소매, 어깨·팔꿈치·손목 구체 관절
     this.arms = [];
     this.forearms = [];
+    this.wrists = [];
     for (const s of [-1, 1]) {
       const sleeve = mesh(new THREE.SphereGeometry(0.085, 10, 8), dressMat, s * 0.19, 1.33, 0);
       sleeve.scale.set(1, 0.9, 1);
@@ -86,8 +88,10 @@ class DollBody {
       const el = pivot(0, -0.31, 0, sh);
       mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.26, 8), porcelain, 0, -0.14, 0, el);
       mesh(new THREE.SphereGeometry(0.03, 6, 5), porcelain, 0, -0.28, 0, el);
-      const hand = mesh(new THREE.SphereGeometry(0.045, 8, 6), porcelain, 0, -0.33, 0.01, el);
-      hand.scale.set(0.75, 1.3, 0.45);
+      const wrist = pivot(0, -.28, 0, el);
+      this.wrists.push(wrist);
+      const hand = mesh(new THREE.SphereGeometry(0.045, 8, 6), porcelain, 0, -.044, .01, wrist);
+      hand.scale.set(.75, 1.1, .45);
       this.arms.push(sh);
       this.forearms.push(el);
     }
@@ -98,31 +102,12 @@ class DollBody {
     mesh(new THREE.SphereGeometry(0.045, 8, 6), porcelain, 0, 1.5, 0);
     const head = pivot(0, 1.69, 0);
     this.faceMat = new THREE.MeshPhongMaterial({ map: tex.dollFace, emissive: 0x211d18, specular: 0x464246, shininess: 32 });
-    const mask = new THREE.SphereGeometry(HEAD_R, 90, 52);
-    const p = mask.attributes.position;
-    for (let j = 0; j < p.count; j++) {
-      const x = p.getX(j), y = p.getY(j), z = p.getZ(j);
-      if (z < 0) continue;
-      const socket = (Math.abs(x) - 0.087) ** 2 + y * y;
-      const nose = x * x * 1.7 + (y + 0.046) ** 2;
-      p.setZ(j, z + 0.025 * Math.exp(-nose / 0.0008) + 0.033 * Math.exp(-socket / 0.0013) - 0.017 * Math.exp(-socket / 0.003));
-    }
-    mask.computeVertexNormals();
-    mesh(mask, this.faceMat, 0, 0, 0, head);
+    mesh(porcelainMask(HEAD_R), this.faceMat, 0, 0, 0, head);
     // 머리카락: 얼굴 쪽만 비운 반구 + 정수리
     const front = Math.PI / 2;
     const win = 1.45;
     mesh(new THREE.SphereGeometry(HEAD_R + 0.012, 20, 12, front + win / 2, Math.PI * 2 - win, 0, Math.PI * 0.78), hairMat, 0, 0, 0, head);
     mesh(new THREE.SphereGeometry(HEAD_R + 0.014, 20, 6, 0, Math.PI * 2, 0, Math.PI * 0.27), hairMat, 0, 0, 0, head);
-    // 양 갈래 땋은 머리
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
-        const rr = 0.05 - i * 0.004;
-        mesh(new THREE.SphereGeometry(rr, 8, 6), hairMat, s * (HEAD_R + i * 0.008), -0.06 - i * 0.065, -0.03, head);
-      }
-      const tie = mesh(new THREE.TorusGeometry(0.03, 0.012, 5, 10), ribbonMat, s * (HEAD_R + 0.06), -0.52, -0.03, head);
-      tie.rotation.x = Math.PI / 2;
-    }
     // 어둠 속에서 유리눈만 반짝인다
     this.glints = [];
     for (const s of [-1, 1]) {

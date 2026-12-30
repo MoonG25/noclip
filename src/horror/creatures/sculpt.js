@@ -1,6 +1,22 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// 손전등을 코앞에서 비춰도 유약 아래의 안료가 남도록 입사광에만 완만한 상한을 둔다.
+export function softLight(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    #ifndef GLAZE_LIMIT
+      #define GLAZE_LIMIT 9.0
+    #endif
+    vec3 pigment = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+    vec3 radiance = pigment / max(diffuseColor.rgb, vec3(.0004));
+    float peak = max(max(radiance.r, radiance.g), radiance.b);
+    vec3 shine = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+    outgoingLight = totalEmissiveRadiance + pigment / (1.0 + .83 * peak)
+                    + shine / (1.0 + GLAZE_LIMIT * max(max(shine.r, shine.g), shine.b));
+    #include <opaque_fragment>
+  `);
+}
+
 // Organic profiles run from the bottom up, with an off-centre ridge on the back.
 export function segment(radii, length, bow = 0) {
   const g = new THREE.LatheGeometry(
@@ -85,15 +101,15 @@ export function dollDetails(doll, porcelain, blue) {
       fingers.push(
         strand(
           [
-            [x, -0.35, 0.009],
-            [x * 1.22, -0.391, 0.006],
-            [x * 1.51, -0.423 + x * x * 36, 0.027],
+            [x, -.071, .009],
+            [x * 1.28, -.109, .006],
+            [x * 1.66, -.152 + x * x * 36, .016 + j*.006],
           ],
           0.006,
         ),
       );
     }
-    batch(doll.forearms[i], fingers, porcelain);
+    batch(doll.wrists[i], fingers, porcelain);
   }
   const ribbon = [];
   for (const s of [-1, 1]) {

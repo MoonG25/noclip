@@ -4,9 +4,6 @@ import { RNG } from '../../core/rng.js';
 
 const CX = 256;
 const EYE_Y = 236;
-const MOUTH_Y = 352;
-const MOUTH_W = 178; // 입의 절반 폭
-
 const houndFace = (scream) => (s) => {
   const rng = new RNG(201);
   s.radial([[0, 'rgba(0,0,0,0)'], [1, 'rgba(50,35,35,0.55)']], CX, 270, 60, 280);
@@ -20,8 +17,25 @@ const houndFace = (scream) => (s) => {
   // 코
   s.ellipse('rgba(90,60,55,0.35)', CX, 292, 14, 24);
   for (const side of [-1, 1]) s.ellipse('rgba(25,10,10,0.9)', CX + side * 10, 306, 4, 7, side * 0.4);
-  drawMouth(s, rng, scream);
-  s.grain(12);
+  // 입 안과 치열은 움직이는 모델에만 있다. 피부에는 입꼬리의 착색만 남긴다.
+  s.radial([[0,'#1e0e0f'],[.56,'#381820'],[1,'#30101100']], CX, 371, 18, 123, 59);
+  for (const side of [-1, 1]) {
+    for(let i=0;i<5;i++) {
+      const a=CX+side*rng.range(42,70);
+      s.stroke('rgba(55,28,31,.32)',rng.range(.8,4), c=>{
+        c.moveTo(a,255); c.bezierCurveTo(a-3,264,a+4,294,a+side*rng.range(2,10),rng.range(292,330));
+      });
+    }
+  }
+  for (const side of [-1,1]) {
+    for(let k=0;k<14;k++) {
+      const x=CX+side*rng.range(45,90), y=rng.range(290,351);
+      s.radial([[0,'#38101c94'],[1,'#340f1c00']],x,y,0,rng.range(3,13),rng.range(8,26));
+    }
+    s.veins(38, [CX+(side===1?12:-112),140,100,210], 'rgba(44,23,24,.38)', 12, rng);
+  }
+  s.stains(95, '75,34,37', 26, 0.22);
+  s.grain(26);
 };
 
 function drawEye(s, rng, x, side, scream) {
@@ -42,64 +56,20 @@ function drawEye(s, rng, x, side, scream) {
   s.stroke('rgba(160,50,50,0.8)', 2.5, (c) => c.ellipse(x, y + 1, 30, 20, 0, 0.1, Math.PI - 0.1));
 }
 
-// 귀까지 찢어진 입
-function drawMouth(s, rng, scream) {
-  const corner = MOUTH_Y - 46;
-  const top = MOUTH_Y - (scream ? 58 : 14);
-  const bottom = MOUTH_Y + (scream ? 120 : 30);
-  // 양 끝을 dx 만큼 안쪽으로, 위아래를 안으로 좁힌 입 모양
-  const shape = (dx, dy, up, down) => (c) => {
-    const w = MOUTH_W;
-    c.moveTo(CX - w + dx, corner + dy);
-    c.bezierCurveTo(CX - w * 0.6, top + up, CX + w * 0.6, top + up, CX + w - dx, corner + dy);
-    c.bezierCurveTo(CX + w * 0.6, bottom - down, CX - w * 0.6, bottom - down, CX - w + dx, corner + dy);
-  };
-  const lips = shape(0, 0, 0, 0);
-  s.fill('#7a2626', lips);
-  s.clip(lips, () => {
-    s.fill('#140405', shape(18, 6, 14, 16));
-    const gum = corner + 2;
-    const reach = scream ? 22 : 12;
-    drawTeeth(s, rng, gum, top + 16, 1, reach);
-    drawTeeth(s, rng, gum, bottom - 18, -1, reach);
-  });
-  // 찢어진 입꼬리와 핏자국
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      const end = [CX + side * (MOUTH_W + 16 + k * 6), MOUTH_Y - 62 - k * 10 + (rng.next() - 0.5) * 8];
-      s.line('rgba(110,20,20,0.85)', 3, [[CX + side * MOUTH_W, corner], end]);
-    }
-    s.rect('rgba(100,15,15,0.7)', CX + side * (MOUTH_W - 30) - 3, MOUTH_Y - 20, 5, 40 + rng.next() * 40);
-  }
-}
-
-// 이빨: 잇몸 곡선을 따라 촘촘하게, 크기가 제각각
-function drawTeeth(s, rng, edge, middle, dir, reach) {
-  for (let i = 0; i < 30; i++) {
-    const t = (i + 0.5) / 30;
-    const x = CX - MOUTH_W + 20 + t * (MOUTH_W * 2 - 40);
-    const y = edge + (middle - edge) * (1 - Math.pow(2 * t - 1, 2));
-    const len = 10 + rng.next() * reach;
-    const color = rng.next() > 0.2 ? '#d8cca4' : '#8f7d52';
-    s.polygon(color, [[x - 4, y], [x + 4, y], [x + (rng.next() - 0.5) * 3, y + dir * len]]);
-  }
-}
-
 export const hound = {
   // 핏기 없는 살색, 멍, 비치는 핏줄과 갈비뼈
   houndSkin: {
     size: [256, 256],
-    fill: '#c99a8a',
+    fill: '#bbaea0',
     seed: 0x43b4016f,
     draw(s) {
       s.stains(8, '150,85,90', 50, 0.18);
       s.stains(5, '110,70,60', 30, 0.2);
-      for (let y = 20; y < 254; y += 26) {
-        const edge = 'rgba(60,40,40,0)';
-        s.linear([[0, edge], [0.5, 'rgba(60,40,40,0.25)'], [1, edge]], [0, y - 6, 0, y + 6], 0, y - 6, 256, 12);
-      }
+      s.stains(42, '61,46,50', 17, 0.22);
+      s.stains(26, '120,106,137', 34, 0.17);
+      s.veins(67,[0,0,256,256],'rgba(77,52,66,0.26)',14);
       s.veins(26, [0, 0, 256, 256], (r) => `rgba(${r.next() > 0.5 ? '90,60,110' : '110,40,50'},0.45)`, 30);
-      s.grain(22);
+      s.grain(30);
     },
   },
   houndFace: { size: [1024, 512], fill: '#c9baa9', seed: 0x7941daf2, clamp: true, draw: houndFace(false) },

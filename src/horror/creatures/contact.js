@@ -1,4 +1,5 @@
 import { MathUtils } from 'three';
+import { windDoll } from './dollFinish.js';
 import { pullFace } from './smilerGrip.js';
 
 // Only run once the physical catch has been confirmed. Durations are in seconds.
@@ -25,7 +26,7 @@ export function contactPose(e, camera, t, variant) {
       const { sh, el, wr } = e.arms[i];
       const s = i ? 1 : -1;
       const drive = second && i ? pull : reach;
-      sh.rotation.set(-0.25 - drive * 0.85, 0, s * (0.42 - 0.56 * drive));
+      sh.rotation.set(-0.25 - drive * 0.85, 0, s * (0.44 - 0.29 * drive));
       el.rotation.set(0.76 - 0.58 * drive - grab * 0.51, 0, 0);
       wr.rotation.set(0.34 + 1.3 * grab, 0, -s * grab * 0.45);
     }
@@ -44,10 +45,12 @@ export function contactPose(e, camera, t, variant) {
       const up = first ? 0 : second ? i * 0.65 : (1 - i) * 1.27 * (1 - snap);
       e.arms[i].rotation.set(-0.76 - 1.09 * reach - up, 0, s * (0.55 - 0.78 * snap));
       e.forearms[i].rotation.set(-0.18 - 0.88 * tick, -s * 0.4, 0);
+      e.wrists[i].rotation.set(.56-.85*snap,.32*s,.38*s*(1-pull));
     }
     e.plantFeet();
     e.setScream(t > (second ? 0.48 : 0.21));
     roll = first ? 0.28 * snap : second ? -1.35 * tick : 0.61 - snap;
+    windDoll(e,roll,reach-pull,0);
   } else {
     // 옆에서 팔을 감기 / 눈만 수평에 남기고 허리 꺾기 / 뒤로 젖혔다가 긴 손을 포개기
     const forward = first ? grab : second ? reach : MathUtils.smootherstep(t, 0.24, 0.46);
