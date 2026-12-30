@@ -29,11 +29,20 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"
         }
       }
     </script>
+    <!-- 갈래마다 하나씩 미리 불러온다. import 를 한 단계씩 따라 내려가며 기다리지 않게 -->
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" />
+    <link rel="modulepreload" href="src/game/game.js" />
+    <link rel="modulepreload" href="src/game/states/index.js" />
+    <link rel="modulepreload" href="src/audio/index.js" />
+    <link rel="modulepreload" href="src/audio/soundscape.js" />
+    <link rel="modulepreload" href="src/entities/index.js" />
+    <link rel="modulepreload" href="src/render/textures/index.js" />
+    <link rel="modulepreload" href="src/world/level.js" />
   </head>
   <body>
     <canvas id="game"></canvas>

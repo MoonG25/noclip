@@ -129,7 +129,7 @@ export class Director {
     if (spec.gaze === 'unseen') return lv.seat?.position;
     if (spec.gaze === 'entity') return e.pos.clone();
     if (spec.gaze === 'lamps') {
-      const lamps = lv.fixtures
+      const lamps = lv.lamps
         .filter((f) => {
           const d = Math.hypot(f.x - p.pos.x, f.z - p.pos.z);
           return f.state === 1 && d >= lo && d <= hi && lv.lineOfSight(p.pos.x, p.pos.z, f.x, f.z);
@@ -218,7 +218,7 @@ export class Director {
   act(dt) {
     const { current: c, player: p, lv, stage, entity: e } = this;
     const { spec: s, at } = c;
-    if ((e.chasing || (e.active && e.dist < 4) || this.game.powerQ.length) && s.id !== 'pass') return this.cancel();
+    if ((e.chasing || (e.active && e.dist < 4) || this.game.sim.restoring.length) && s.id !== 'pass') return this.cancel();
     if (s.id === 'splice' && c.t >= -0.05 && this.travel < c.travel + 2.3) {
       if (this.time - this.last > 10) return this.cancel();
       return;
@@ -335,7 +335,7 @@ export class Director {
       this.tension < 60 &&
       this.time - this.chased > 10 &&
       (!this.entity.active || this.entity.dist > 6) &&
-      !this.game.powerQ.length &&
+      !this.game.sim.restoring.length &&
       !this.game.target
     ) {
       // 확률 검사를 시간에 대해 정규화. 멈춘 직후에는 한 걸음의 잔향을 우선한다.

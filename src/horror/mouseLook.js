@@ -27,7 +27,7 @@ export function createMouseLook(canvas, game, player, settings, test, pause) {
     if (wasLocked && !locked) pause();
   });
   canvas.addEventListener('click', () => {
-    if (game.state === 'playing') lock();
+    if (game.state.playable) lock();
   });
   win.addEventListener('blur', reset);
   win.addEventListener('resize', reset);
@@ -45,7 +45,7 @@ export function createMouseLook(canvas, game, player, settings, test, pause) {
     const dy = y === undefined ? 0 : e.clientY - y;
     x = e.clientX;
     y = e.clientY;
-    if (game.state !== 'playing' || player.focused) return reset();
+    if (!game.state.playable || player.focused) return reset();
     const relative = doc.pointerLockElement === canvas || test;
     const sensitivity = 0.0022 * settings.sens;
     if (relative && (e.movementX || e.movementY)) {
@@ -62,7 +62,7 @@ export function createMouseLook(canvas, game, player, settings, test, pause) {
 
   function update(dt) {
     if (player.focused) return reset();
-    if (game.state === 'playing' && (turn || tilt)) {
+    if (game.state.playable && (turn || tilt)) {
       player.look(turn * 2.65, tilt * 1.65, dt * settings.sens);
     }
   }

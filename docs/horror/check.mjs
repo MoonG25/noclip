@@ -51,7 +51,7 @@ try {
   // 일반 모드에서 상대 이동과 잠금 거절 후의 창 좌표를 모두 실제 Player로 검증한다.
   const checkLook = async (locked) => {
     const delta = await page.evaluate(async (locked) => {
-      const { Player } = await import('/src/player.js');
+      const { Player } = await import('/src/player/player.js');
       const original = Player.prototype.look;
       let yaw = 0, pitch = 0;
       Player.prototype.look = function (...args) {
@@ -99,16 +99,16 @@ try {
   await page.keyboard.press('f');
   await page.keyboard.press('v');
   await page.keyboard.press('Escape');
-  assert.equal(await run(() => __noclip.game.state), 'paused');
+  assert.equal(await run(() => __noclip.game.mode), 'paused');
   await page.click('#btn-resume');
-  assert.equal(await run(() => __noclip.game.state), 'playing');
+  assert.equal(await run(() => __noclip.game.mode), 'playing');
   console.log('input, scan, pause/resume pass');
   const results = await run(() => {
     const n = __noclip,
       g = n.game,
       p = n.player;
     const check = (s, msg) => {
-      if (!s) throw Error(msg + ' lvl ' + g.levelIndex + ' ' + g.seed);
+      if (!s) throw Error(msg + ' lvl ' + g.levelIndex + ' ' + g.level.seed);
     };
     const tick = (k = 1) => {
       for (let i = 0; i < k; i++) {
@@ -123,19 +123,19 @@ try {
       p.yaw = Math.atan2(p.pos.x - it.x, p.pos.z - it.z);
       p.pitch = Math.atan2(it.y - 1.62, Math.hypot(p.pos.x - it.x, p.pos.z - it.z));
       tick();
-      check(g.target?.it === it, 'target ' + it.type);
+      check(g.target === it, 'target ' + it.type);
       n.interact();
     };
-    check(n.settings.captions === 1 && !n.audio.mic, 'settings');
+    check(n.settings.captions === 1 && !n.audio.mic.on, 'settings');
     const clears = [];
     for (let i = 0; i < 4; i++) {
       const l = n.level;
       check(g.levelIndex === i, 'transition');
       n.entity.grace = 1000;
-      p.keys = {};
+      p.keys.clear();
       tick(5);
       read(l.items.find((o) => o.type === 'note'));
-      check(g.state === 'reading', 'note');
+      check(g.mode === 'reading', 'note');
       const time = g.levelT;
       tick(3);
       check(g.levelT === time, 'reading freeze');
@@ -143,7 +143,7 @@ try {
       n.resume();
       n.interact();
       read(l.items.find((o) => o.type === 'tape'));
-      check(g.state === 'reading' && n.recording.archive.includes(i), 'tape');
+      check(g.mode === 'reading' && n.recording.archive.includes(i), 'tape');
       n.interact();
       read(l.items.find((o) => o.type === 'water'));
       if (!l.wrap) {
@@ -160,23 +160,23 @@ try {
         if (i === 3) {
           tick(65);
           check(
-            l.items.filter((it) => it.fixed).every((o) => l.isLit(...o.cell)),
+            l.items.filter(it => it.type === 'breaker').every(o => l.fixtures.isLit(o.cell)),
             'breaker',
           );
         }
       } else {
         n.caught(0);
-        check(g.state === 'playing' && !n.spawn(1), 'safe pool');
+        check(g.mode === 'playing' && !n.spawn(1), 'safe pool');
       }
       p.pos.set(l.exit.x, 0, l.exit.z);
       p.pitch = 0;
       tick();
       if (!l.wrap) n.interact();
-      check(g.state === 'transition', 'exit');
+      check(g.mode === 'transition', 'exit');
       clears.push([i, l.seed, g.have, g.notes.size]);
       tick(l.wrap ? 65 : 37);
     }
-    check(g.state === 'ending' && n.progress.unlocked === 3, 'ending');
+    check(g.mode === 'ending' && n.progress.unlocked === 3, 'ending');
     return clears;
   });
   console.log('assisted clears', results);
@@ -232,7 +232,7 @@ try {
           if (s.id === 'pass') n.spawn(0.88);
           for (let j = 0; j < 24; j++) {
             if (!n.force(s.id)) {
-              const c = n.level.fixtures[(j * 57) % n.level.fixtures.length];
+              const c = n.level.lamps[(j * 57) % n.level.lamps.length];
               p.pos.set(c.x, 0, c.z);
               p.yaw += 1.3;
               tick();
@@ -263,10 +263,10 @@ try {
             n.render();
           }
           tick(19);
-          if (g.state !== 'dead') throw Error('capture');
+          if (g.mode !== 'dead') throw Error('capture');
           n.retry();
           tick(2);
-          if (g.state !== 'playing' || g.seed !== 1996 || n.entity.active) throw Error('retry');
+          if (g.mode !== 'playing' || g.level.seed !== 1996 || n.entity.active) throw Error('retry');
         }
       }
       n.startGame(3);
@@ -286,11 +286,11 @@ try {
       const lockedYaw = p.yaw, anchor = p.pos.clone();
       document.dispatchEvent(new MouseEvent('mousemove', {movementX: 440, movementY: 80}));
       if (p.yaw !== lockedYaw) throw Error('turned during reveal');
-      p.keys.KeyW = true;
+      p.keys.add('KeyW');
       if (!smiler.grips.every(grip=>grip.hand.morphTargetInfluences[1]>.999)) throw Error('lost pinch');
       tick(6);
       n.render();
-      p.keys.KeyW = false;
+      p.keys.delete('KeyW');
       if (anchor.distanceTo(p.pos) > .001) throw Error('walked through reveal');
       if (!skull.visible || !skin.visible || !smiler.grips[0].fringe.visible || smiler.grips[1].fringe.visible) {
         throw Error('first cheek');
@@ -314,7 +314,7 @@ try {
         throw Error('stuck hand');
       }
       tick(78);
-      if (g.state !== 'dead' || skin.visible) throw Error('post-peel chase ' + g.state + ' ' + smiler.dist);
+      if (g.mode !== 'dead' || skin.visible) throw Error('post-peel chase ' + g.mode + ' ' + smiler.dist);
       n.retry();
       if (g.have || smiler.peel || skull.visible || !skin.visible) throw Error('peel reset');
       n.startGame(0);
@@ -324,12 +324,12 @@ try {
       tick();
       if (!n.entity.chasing) throw Error('chase');
       tick(55);
-      if (g.state !== 'dead') throw Error('physical death ' + g.state);
+      if (g.mode !== 'dead') throw Error('physical death ' + g.mode);
       return ['director', ...fired, '9 death variants + hound chase + molt focus, peel, pause, chase and reset'];
     }),
   );
   await page.keyboard.press('r');
-  assert.equal(await run(() => __noclip.game.state), 'playing');
+  assert.equal(await run(() => __noclip.game.mode), 'playing');
   assert.deepEqual(errors, []);
   console.log('PASS');
 } finally {

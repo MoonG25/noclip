@@ -138,13 +138,7 @@ Windows, NVIDIA GeForce RTX 3060 Ti, ANGLE D3D11, Chrome 헤드리스, 1280×720
 | `assets/horror/{wordmark,evidence}.svg`, `screenshots/horror/`, `README.md` | 전용 로고, 실제 화면, 게임 소개 |
 | `docs/horror/{serve,check,seeds,walk,benchmark}.mjs`, `REPORT.md` | 로컬 실행, 회귀·맵·입력·성능 검사, 본 보고서 |
 
-현재 게임은 `main`에서 통합하고 실행했다. 시작 당시 이 작업 트리에는 미커밋 변경이 없었다. 별도 작업 트리 `noclip-refactor`의 `refactor/modern-architecture`는 같은 기준 커밋에서 Claude Code가 수정 중이었다. 그 파일들은 읽기만 했다. 진행 중인 구조 변경과의 병합, 해당 브랜치에서의 실행은 검증 범위 밖이다. 커밋·푸시·배포는 하지 않았다.
-
-**합칠 때 확인할 경계**
-
-1. 양쪽이 수정한 `src/entities/hound.js`, `doll.js`, `smiler.js`는 파일 단위로 교체하면 한쪽 구현을 잃는다. 새 구조의 `entities/bodies/`로 조형을, `Entity._think`와 `_animate`로 반응 지연·접지·청취·경계 대기를, `pounce`로 접촉 변형을 옮긴다. 새 구조의 먼 적 재배치와 현재 순찰 규칙도 대조해야 한다.
-2. 현행 `Level`의 셀은 [x, y] 배열이고 다른 쪽 `Grid`는 정수 인덱스다. `shapeRoutes`는 출구·거리 계산 전, `freeEntitySpawn`은 가구 충돌 생성 후, `dressLevel`은 정적 배치 확정 전에 연결한다. 새 경로의 방문 순서, 재사용하는 BFS 버퍼, 순환 좌표를 확인한다.
-3. `render`의 재질 저장소와 조명·VHS, `player`의 카메라, `audio`의 믹서·공간음에 각 생명주기를 연결한다. 엔티티의 몸체 참조, 음량과 잔향의 이중 연결, 레벨 해제 시 공유 텍스처 소유권을 점검한 뒤 아래 검사를 다시 실행한다.
+**구조 통합**  `refactor/modern-architecture`의 6ac14f0과 로컬 공포 연출을 합쳤다. 앞의 파일 경로와 성능 수치는 해당 작업 단계의 기록이다. 현재 진입점은 `src/main.js`, 상태 전환은 `src/game/states/`, 캐릭터 조형은 `src/entities/bodies/`, 맵은 `src/world/`에 있다. 격자와 충돌은 Grid와 ColliderGrid를 공유하며, 사건음은 AudioEngine의 믹서로 보낸다.
 
 ## 9. 실행과 재검증
 

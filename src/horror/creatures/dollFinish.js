@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RNG } from '../../rng.js';
+import { RNG } from '../../core/rng.js';
 import { rigidParts } from './sculpt.js';
 
 // 기존 채색 위에 유약과 유리 구슬을 마감한다. 두 표정은 같은 소성 자국을 공유한다.

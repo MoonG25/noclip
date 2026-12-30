@@ -1,6 +1,7 @@
+import { MaterialLibrary } from '../../src/render/materials.js';
 import { Texture } from 'three';
-import { Level } from '../../src/level.js';
-import { LEVELS } from '../../src/themes.js';
+import { Level } from '../../src/world/level.js';
+import { LEVELS } from '../../src/data/levels/index.js';
 import { placeTape } from '../../src/horror/recording.js';
 
 // 실제 충돌 박스까지 포함한 25cm 간격의 보수적인 탐색. 각 경로 사이의 중점도 확인한다.
@@ -70,7 +71,7 @@ for (const t of LEVELS) {
   for (let seed = 1; seed <= count; seed++) {
     let lv;
     try {
-      lv = new Level(t, seed, tex);
+      lv = new Level(t, seed, new MaterialLibrary({get: k => tex[k]}));
       const errors = check(lv);
       if (errors.length) throw Error(errors.join(', '));
       ranges.push(lv.maxDist);

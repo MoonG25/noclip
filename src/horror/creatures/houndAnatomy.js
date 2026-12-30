@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RNG } from '../../rng.js';
+import { RNG } from '../../core/rng.js';
 
 // 곡선별로 굵기를 바꾸고 마지막에 같은 재질을 합친다.
 function cord(path, width, taper = 0.72, segments = 8) {

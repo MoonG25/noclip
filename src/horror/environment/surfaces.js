@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RNG } from '../../rng.js';
+import { RNG } from '../../core/rng.js';
 
 // 모든 시드에서 같은 표면 표본을 공유한다. 재시작 때 캔버스와 GPU 텍스처가 늘지 않는다.
 let samples;
@@ -171,7 +171,7 @@ export function gradeSurfaces(lv, mats) {
   // 전구의 색온도와 안정기 상태가 광원과 패널 양쪽에 반영된다.
   const warm = new THREE.Color(t.id === 'station' ? 0xff7433 : 0xffda8d);
   const cool = new THREE.Color(t.water ? 0xabedff : 0xc9f8f5);
-  lv.fixtures.forEach((f, i) => {
+  lv.lamps.forEach((f, i) => {
     const variation = Math.cos(f.phase);
     f.watts = (t.water ? 1.64 : 1.19) + variation * 0.21;
     f.tint = new THREE.Color(t.lights.color).lerp(
@@ -180,6 +180,6 @@ export function gradeSurfaces(lv, mats) {
     );
     f.panel = f.tint.clone().multiplyScalar(t.water ? 2.3 : 1.7);
     f.b = f.state === 0 ? 0 : 1;
-    lv.setFixture(i, f.b);
+
   });
 }

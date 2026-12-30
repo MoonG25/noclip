@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RNG } from '../../rng.js';
+import { RNG } from '../../core/rng.js';
 
 // 벽 쪽이 -Z인 로컬 좌표. 재질당 한 번만 그리도록 정점 색과 함께 병합한다.
 export class Dressing {

@@ -6,7 +6,7 @@ import { classrooms, lobby, pool, station } from './architecture.js';
 function ageBuilding(b) {
   const { lv, r } = b;
   const { wallH, theme } = lv;
-  for (const f of lv.fixtures) {
+  for (const f of lv.lamps) {
     if (!theme.water && r.chance(0.086)) {
       b.flat('wet', 0xb9bcb7, f.x, 0.009, f.z, r.range(1.2, 4), r.range(2.2, 4), -Math.PI / 2, r.next() * Math.PI);
     }
@@ -29,7 +29,7 @@ function ageBuilding(b) {
   if (theme.water) return;
   // 하나의 점 구름을 천천히 이동시킨다. 멀리 있는 먼지는 안개에 가려진다.
   const pos = [];
-  for (const f of lv.fixtures) {
+  for (const f of lv.lamps) {
     if (!f.state) continue;
     for (let i = 0; i < 15; i++)
       pos.push(f.x + r.range(-1.8, 1.8), r.range(0.23, wallH - 0.25), f.z + r.range(-1.8, 1.8));

@@ -59,7 +59,8 @@ export function placeTape(lv, tex) {
   mesh.rotation.x = -0.46;
   mesh.position.set(x, y, z);
   lv.dyn.add(mesh);
-  lv.items.push({ x, y, z, mesh, type: 'tape', phase: 3.14, taken: false });
+  lv.homes.push({object: mesh, x, z});
+  lv.items.push({ x, y, z, object: mesh, type: 'tape', taken: false, update(dt, time) { mesh.position.y = y + .05*Math.sin(time*2); } });
 }
 
 export function loadArchive() {
@@ -121,14 +122,14 @@ export class Recording extends Director {
         (path.length > 9 ? '멀다' : path.length > 3 ? '가까워진다' : '바로 근처다'),
       2.4,
     );
-    g.noise = Math.max(g.noise, 0.61);
+    g.sim.noise = Math.max(g.sim.noise, 0.61);
     this.entity.hear(p.pos.x, p.pos.z, 11, lv);
     this.pickup();
   }
   update(dt) {
     super.update(dt);
     const { game: g, player: p, lv } = this;
-    if (!this.hinted && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.msgT <= 0) {
+    if (!this.hinted && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.messageT <= 0) {
       this.hinted = true;
       this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 신호 탐색  ·  되감는 소리가 난다', 4.5);
     }
@@ -149,15 +150,14 @@ export class Recording extends Director {
         this.audio.cue('metal', it.x, it.z, 0.62);
         this.entity.hear(it.x, it.z, 9, lv);
         this.caption('열쇠가 울린다', it);
-        if (it.mesh.userData.glow) it.mesh.userData.glow.material.opacity = 1;
+        if (it.glow) it.glow.material.opacity = 1;
         break;
       }
     }
     if (g.levelIndex === 3 && g.have === 2 && !this.reserve) {
       this.reserve = true;
       // 두 번째 회로부터 출구 쪽의 고장 난 등이 하나씩 복구된다.
-      const [cx, cy] = lv.exitFace;
-      for (const { i, delay } of lv.powerUp(cx, cy, 1)) g.powerQ.push({ i, at: g.time + delay + 1 });
+      g.sim.restorePower(lv.layout.exitFace >> 2, 1, 1);
     }
   }
   caught(variant) {

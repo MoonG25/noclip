@@ -98,15 +98,15 @@ try {
     n.entity.hear(p.pos.x, p.pos.z, 17, n.level);
     let prev = performance.now();
     const start = prev, ms = [];
-    while (g.state === 'playing' && performance.now() - start < 7500) {
+    while (g.mode === 'playing' && performance.now() - start < 7500) {
       await frame();
       const now = performance.now();
       ms.push(now - prev);
       prev = now;
     }
-    const caught = prev, state = g.state, stats = n.stats();
-    while (g.state === 'caught') await frame();
-    if (g.state !== 'dead') throw Error('missed contact');
+    const caught = prev, state = g.mode, stats = n.stats();
+    while (g.mode === 'caught') await frame();
+    if (g.mode !== 'dead') throw Error('missed contact');
     const dead = performance.now();
     n.retry();
     await frame();
@@ -116,7 +116,7 @@ try {
       fps: ms.length * 1000 / (caught - start),
       p95: ms.sort((a, b) => a - b)[Math.floor(ms.length * 0.95)],
       slowest: ms.at(-1), death: dead - caught, restart: performance.now() - dead,
-      resumed: g.state,
+      resumed: g.mode,
     };
   }));
 } finally {

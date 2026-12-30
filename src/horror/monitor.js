@@ -32,7 +32,7 @@ export function createMonitor(n) {
   }
   function collisions() {
     if (!boxes || boxes.parent !== g.level.root) {
-      const cs = g.level.colliders;
+      const cs = Array.from(new Set(g.level.colliders.buckets.flat()));
       boxes = new T.InstancedMesh(
         new T.BoxGeometry(),
         new T.MeshBasicMaterial({ color: 0x15ff88, wireframe: true }),
@@ -59,7 +59,7 @@ export function createMonitor(n) {
     stats: () => ({ fps, draws: info.render.calls, triangles: info.render.triangles, ...info.memory }),
     light: (state = 1) => {
       const [x, y] = g.level.cellAt(p.pos.x, p.pos.z);
-      g.level.fixtures[y * g.level.W + x].state = state;
+      g.level.lamps[y * g.level.W + x].state = state;
     },
     view: (i = 0) => {
       const m = g.level.landmarks[i];
@@ -98,7 +98,7 @@ export function createMonitor(n) {
         const e = n.entity,
           d = n.recording;
         el.textContent = [
-          g.seed + '  /  ' + JSON.stringify(n.stats()),
+          g.level.seed + '  /  ' + JSON.stringify(n.stats()),
           e.cfg.kind + '  ' + (e.active ? e.state : 'off') + '  ' + e.dist.toFixed(1) + 'm  LOS ' + e.los,
           'sight ' + (e.cfg.lightSight || e.cfg.sight || 0) + 'm   hearing ×' + (e.cfg.hearing || 0),
           d.band + '  ' + Math.round(d.tension) + '  ' + (d.current?.spec.id || '-'),

@@ -8,8 +8,8 @@ function walk([index, mode, seed]) {
   const { game: g, player: p, level: lv, recording: d } = n;
   n.audio.setVolume(0);
   p.flashOn = mode === 'light';
-  p.keys.KeyC = mode === 'crouch';
-  p.keys.ShiftLeft = mode === 'run';
+  if (mode === 'crouch') p.keys.add('KeyC');
+  if (mode === 'run') p.keys.add('ShiftLeft');
   const goals = [];
   let first;
   const tick = () => {
@@ -18,15 +18,16 @@ function walk([index, mode, seed]) {
     if (!first && d.current?.began) first = [d.current.spec.id, Math.round(g.levelT)];
   };
   function approach(o, threshold, lookDown) {
-    for (let j = 0; j < 160 && g.state === 'playing'; j++) {
+    for (let j = 0; j < 160 && g.mode === 'playing'; j++) {
+      if (p.focused) { tick(); continue; }
       const { x, z } = lv.wrapDelta(o.x - p.pos.x, o.z - p.pos.z);
       const distance = Math.hypot(x, z);
-      if (distance <= threshold || (lookDown && g.target?.it === o)) return true;
+      if (distance <= threshold || (lookDown && g.target === o)) return true;
       p.yaw = Math.atan2(-x, -z);
       p.pitch = lookDown ? Math.atan2(o.y - p.groundY - 1.62, distance) : -0.04;
-      p.keys.KeyW = true;
+      p.keys.add('KeyW');
       tick();
-      p.keys.KeyW = false;
+      p.keys.delete('KeyW');
     }
     return false;
   }
@@ -37,13 +38,13 @@ function walk([index, mode, seed]) {
     })).sort((a, b) => a.path.length - b.path.length);
     if (!target.path.every((cell) => approach(lv.center(...cell), 0.18, false))) break;
     approach(target.o, lv.wrap ? 0.5 : 0.75, target.o !== lv.exit);
-    if (g.state === 'playing') tick();
-    if (g.state === 'playing') n.interact();
-    if (g.state !== 'playing' || !target.o.taken) break;
+    if (g.mode === 'playing') tick();
+    if (g.mode === 'playing') n.interact();
+    if (g.mode !== 'playing' || !target.o.taken) break;
     goals.push(Math.round(g.levelT));
     p.pitch = 0;
   }
-  return { index, mode, first, goals, time: Math.round(g.levelT), state: g.state, detections: d.detections };
+  return { index, mode, first, goals, time: Math.round(g.levelT), state: g.mode, detections: d.detections };
 }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-logging'] });

@@ -2,7 +2,7 @@
 // obstruction filter and stereo mix as local environmental sounds.
 export function playCue(a, name, x, z, amount) {
   const lv = a.scape.level;
-  const cam = a.listener.parent?.position;
+  const cam = a.eye;
   if (!lv || !cam || !Number.isFinite(x + z) || !(amount > 0)) return;
   const d = lv.wrapDelta(x - cam.x, z - cam.z);
   const px = cam.x + d.x,
@@ -15,21 +15,21 @@ export function playCue(a, name, x, z, amount) {
       : ['step', 'drip', 'scrape', 'metal'].includes(name)
         ? floor + 0.16
         : cam.y;
-  const t = a.ctx.currentTime + 0.008;
-  const out = a.scape._spot(px, y, pz, {
+  const t = a.mixer.ctx.currentTime + 0.008;
+  const out = a.mixer.synth.gain(1);
+  out.connect(a.mixer.spot(px, y, pz, {
     occluded,
     send: Math.min(1.35, 0.36 + Math.hypot(d.x, d.z) * 0.055),
-    life: 2.8,
-  });
+  }));
   out.gain.value = Math.min(amount, 1.35) * (a.compressed ? 0.72 : 1);
   const noise = (at, freq, gain, decay, q = 1.2) =>
-    a._noiseHit(out, t + at, { type: 'bandpass', freq, gain, decay, q });
+    a.mixer.synth.hit(out, t + at, { type: 'bandpass', freq, gain, decay, q });
   const tone = (at, f0, f1, gain, decay, type = 'sine', attack = 0.005) =>
-    a._tone(out, t + at, { type, f0, f1, gain, attack, decay });
+    a.mixer.synth.tone(out, t + at, { type, f0, f1, gain, attack, decay });
   const rand = (low, high) => low + (high - low) * Math.random();
   switch (name) {
     case 'step':
-      a.footstep(lv.surfaceAt(px, pz), 0.59, out);
+      a.sfx.footstep(lv.surfaceAt(px, pz), 0.59, out);
       break;
     case 'metal':
       for (let i = 0; i < 3; ++i) {
@@ -42,14 +42,14 @@ export function playCue(a, name, x, z, amount) {
     case 'hiss': {
       const inhale = name === 'breath';
       const len = inhale ? rand(0.25, 0.43) : rand(0.7, 1.3);
-      const air = a.ctx.createBufferSource();
-      air.buffer = a.white;
-      const filter = a.ctx.createBiquadFilter();
+      const air = a.mixer.ctx.createBufferSource();
+      air.buffer = a.mixer.synth.noiseBuffer;
+      const filter = a.mixer.ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.Q.value = inhale ? 2.1 : 0.75;
       filter.frequency.setValueAtTime(inhale ? 440 : 4300, t);
       filter.frequency.exponentialRampToValueAtTime(inhale ? 1370 : 1180, t + len);
-      const gain = a.ctx.createGain();
+      const gain = a.mixer.ctx.createGain();
       gain.gain.setValueAtTime(0, t);
       gain.gain.linearRampToValueAtTime(inhale ? 0.23 : 0.18, t + len * (inhale ? 0.74 : 0.1));
       gain.gain.linearRampToValueAtTime(0, t + len);
@@ -127,19 +127,19 @@ export function playCue(a, name, x, z, amount) {
       break;
     case 'scream': {
       // Unstable vocal folds. Resonances cut off before the room tail.
-      const mouth = a.ctx.createGain();
+      const mouth = a.mixer.ctx.createGain();
       mouth.gain.setValueAtTime(0, t);
       mouth.gain.linearRampToValueAtTime(0.062, t + 0.19);
       mouth.gain.setValueAtTime(0.048, t + 0.49);
       mouth.gain.linearRampToValueAtTime(0, t + 0.502);
       mouth.connect(out);
       for (const f of [690, 1490, 2790]) {
-        const vowel = a.ctx.createBiquadFilter();
+        const vowel = a.mixer.ctx.createBiquadFilter();
         vowel.type = 'bandpass';
         vowel.frequency.value = f;
         vowel.Q.value = 4;
         vowel.connect(mouth);
-        const cord = a.ctx.createOscillator();
+        const cord = a.mixer.ctx.createOscillator();
         cord.type = 'sawtooth';
         cord.frequency.setValueAtTime(rand(295, 307), t);
         cord.frequency.exponentialRampToValueAtTime(rand(530, 558), t + 0.3);
@@ -156,47 +156,26 @@ export function playCue(a, name, x, z, amount) {
 
 // Compress the bus before volume control. A bounded transfer curve catches
 // the initial transients inside the compressor's attack window.
-export function connectOutput(a) {
-  const ctx = a.ctx;
-  const guard = ctx.createWaveShaper();
-  const curve = new Float32Array(4097);
-  for (let i = 0; i < curve.length; i++) {
-    const x = i / 2048 - 1;
-    curve[i] = 0.8 * Math.tanh(x / 0.8);
-  }
-  guard.curve = curve;
-  a.comp.connect(guard).connect(a.master).connect(a.listener.getInput());
-  a.comp.attack.value = 0.004;
-  a.comp.release.value = 0.22;
-  a.comp.knee.value = 12;
-  a.dry = ctx.createGain();
-  a.dry.connect(a.comp);
-  a.bed = ctx.createGain();
-  a.bed.connect(a.comp);
-  a.shotSend = ctx.createGain();
-  a.shotSend.connect(a.reverbSend);
-}
-
-export function updateListening(a, dt, { cam, player }) {
-  const t = a.ctx.currentTime;
+export function updateListening(a, dt, cam, player, entity) {
+  const t = a.mixer.ctx.currentTime;
   const speed = player.vel.length();
   if (speed > 2.2) a.skid = true;
   if (speed < 0.54 && a.skid) {
     a.skid = false;
     if (!player.frozen) {
-      a._noiseHit(a.sfx, t, { freq: player.inWater ? 630 : 1700, type: 'bandpass', gain: 0.079, decay: 0.17 });
-      a._noiseHit(a.sfx, t + 0.06, { freq: 3340, type: 'bandpass', gain: 0.041, decay: 0.11 });
+      a.mixer.synth.hit(a.mixer.sfx, t, { freq: player.inWater ? 630 : 1700, type: 'bandpass', gain: 0.079, decay: 0.17 });
+      a.mixer.synth.hit(a.mixer.sfx, t + 0.06, { freq: 3340, type: 'bandpass', gain: 0.041, decay: 0.11 });
     }
   }
-  if (!a.entityActive || !a.entityAudio || !a.scape.level) return;
+  if (!entity.active || !a.scape.level) return;
   a.sampleT -= dt;
   if (a.sampleT > 0) return;
   a.sampleT = 0.112;
-  const source = a.entityAudio.getWorldPosition(a.anchor);
+  const source = entity.head.getWorldPosition(a.anchor);
   const distance = cam.distanceTo(source);
   const clear = a.scape.level.lineOfSight(cam.x, cam.z, source.x, source.z);
   // Leave enough high end for ceramic clicks and teeth behind a door.
   const cutoff = clear ? 2600 + 12000 / (1 + distance * 0.18) : 1300 + 1100 / (1 + distance * 0.22);
-  a.occlusion.frequency.setTargetAtTime(cutoff, t, 0.065);
-  a.entityAudio.gain.gain.setTargetAtTime(clear ? 0.88 : 0.71, t, 0.08);
+  a.voice.filter.frequency.setTargetAtTime(cutoff, t, 0.065);
+  a.voice.out.gain.setTargetAtTime(clear ? 0.88 : 0.71, t, 0.08);
 }

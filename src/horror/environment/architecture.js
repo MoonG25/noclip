@@ -32,7 +32,7 @@ export function lobby(b) {
   b.shot('홀', X + w * s - 1.6, Z + h * s - 1.2, X + 2, Z + 2);
   if (chair) {
     const { x, z } = chair;
-    lv._addCollider(x - 0.36, z - 0.36, x + 0.36, z + 0.36);
+    lv.colliders.add(x - 0.36, z - 0.36, x + 0.36, z + 0.36);
     b.frame(x, z, -0.15);
     b.shade(0, 0, 1.8, 1.7);
     b.flat('wet', 0xffffdd, 0.42, 0.012, 0.15, 3.9, 3.1, down);
@@ -58,7 +58,7 @@ export function lobby(b) {
   }
   let doors = 0;
   const options = [];
-  for (const f of lv.fixtures) {
+  for (const f of lv.lamps) {
     for (let d = 0; d < 4; d++) {
       if (lv.getEdge(f.cx, f.cy, d) !== 1 || lv.reserved.has([f.cx, f.cy, d].join(','))) continue;
       options.push([f.cx, f.cy, d]);
@@ -177,7 +177,7 @@ export function pool(b) {
     b.flat('lit', new THREE.Color(3.8, 4.3, 4.4), lane, 3.303, z, 2.52, 3.79, Math.PI / 2);
     for (let a = -1; a <= 1; a++) b.box('solid', 0x96a8a7, lane, 3.28, z + a * 0.96, 2.69, 0.066, 0.046);
     b.box('solid', 0x96a8a7, lane, 3.28, z, 0.05, 0.066, 3.89);
-    lv.fixtures[(y0 + j) * lv.W + x0 + Math.floor(w / 2)].watts = 3.05;
+    lv.lamps[(y0 + j) * lv.W + x0 + Math.floor(w / 2)].watts = 3.05;
     b.flat('bloom', 0x89eaf8, lane, -0.308, z, 4, 4, down);
   }
   b.shot('채광 수조', lane, Z + h * s - 0.89, lane - 0.28, Z + 0.3, 0.1);

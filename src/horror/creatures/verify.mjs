@@ -1,3 +1,4 @@
+import { MaterialLibrary } from '../../render/materials.js';
 // 실행: node src/horror/creatures/verify.mjs (로컬 three@0.160.0)
 // WebGL 없이 실제 Level과 엔티티를 구동한다. 픽셀·음향·카메라 연출은 브라우저에서 별도 검증한다.
 import assert from 'node:assert/strict';
@@ -6,9 +7,9 @@ import { Hound } from '../../entities/hound.js';
 import { Doll } from '../../entities/doll.js';
 import { Molt } from '../../entities/smiler.js';
 import { PEEL_SECONDS } from './smilerGrip.js';
-import { Level } from '../../level.js';
-import { LEVELS } from '../../themes.js';
-import { RNG } from '../../rng.js';
+import { Level } from '../../world/level.js';
+import { LEVELS } from '../../data/levels/index.js';
+import { RNG } from '../../core/rng.js';
 import { contactPose } from './contact.js';
 
 const rng = new RNG(314);
@@ -37,7 +38,7 @@ function patrol(e, theme) {
     frames = 0,
     minY = Infinity;
   for (let seed = 1; seed <= 6; seed++) {
-    const lv = new Level(theme, seed, tex);
+    const lv = new Level(theme, seed, new MaterialLibrary({get: k => tex[k]}));
     e.reset(lv, theme);
     e.grace = 0;
     const c = lv.center(...lv.spawnCell);
@@ -99,10 +100,10 @@ function checkPeel(e, lv, theme) {
   lv.goalTotal = total;
   step(e, lv, 1, 1);
   assert(!e.shedReady && !inner.visible);
-  lv._addCollider(4.61, 5.7, 5.39, 6.05);
+  lv.colliders.add(4.61, 5.7, 5.39, 6.05);
   step(e, lv, 2, 2);
   assert(!e.los && e.shedReady && !e.peel);
-  lv.cgrid = lv.cgrid.map(() => []);
+  lv.colliders.buckets = lv.colliders.buckets.map(() => []);
   camera.rotation.y = Math.PI;
   step(e, lv, 3, 2);
   assert(e.los && !e.peel && player.focused);
@@ -152,11 +153,10 @@ function checkPeel(e, lv, theme) {
 
 function challenge(e, theme) {
   // 실제 레벨과 같은 격자에 작은 실험실을 마련한다.
-  const lv = new Level(theme, 13, tex);
-  lv.cgrid = lv.cgrid.map(() => []);
-  lv.v.fill(0);
-  lv.h.fill(0);
-  lv.fixtures.forEach((f) => {
+  const lv = new Level(theme, 13, new MaterialLibrary({get: k => tex[k]}));
+  lv.colliders.buckets = lv.colliders.buckets.map(() => []);
+  lv.grid.edges.fill(0, 0, -1);
+  lv.lamps.forEach((f) => {
     f.state = 0;
     f.b = 0;
   });
@@ -168,10 +168,10 @@ function challenge(e, theme) {
   assert(!e.active);
   e.active = true;
   camera.rotation.set(0, 0, 0);
-  lv._addCollider(4.65, 5.6, 5.35, 5.95);
+  lv.colliders.add(4.65, 5.6, 5.35, 5.95);
   e._sense(player, lv);
   assert.equal(e.los, false);
-  lv.cgrid = lv.cgrid.map(() => []);
+  lv.colliders.buckets = lv.colliders.buckets.map(() => []);
   if (e instanceof Hound) {
     assert(!e.hear(5, 7.5, 0.5, lv));
     assert(e.hear(5, 7.5, 20, lv));
@@ -200,14 +200,14 @@ function challenge(e, theme) {
     assert(e.observed && e.detent !== 0);
     assert.notDeepEqual(posture(), held);
     camera.rotation.y = Math.PI;
-    lv._addCollider(4.4, 5.7, 5.6, 6.1, true);
+    lv.colliders.add(4.4, 5.7, 5.6, 6.1, true);
   } else {
     checkPeel(e, lv, theme);
     e.pos.set(5, 0, 6.75);
     player.pos.z = 7.95;
     assert(step(e, lv, 0).includes('chase'));
     player.pos.z = 8.4;
-    const light = lv.fixtures[2 * lv.W + 1];
+    const light = lv.lamps[2 * lv.W + 1];
     light.state = 1;
     light.b = 1;
     assert(step(e, lv, 1).includes('near'));
@@ -259,7 +259,7 @@ function challenge(e, theme) {
     assert(cornerRise > 10 && jawDrop > 10);
     assert(jawDrop * face.parent.scale.y < 0.015);
     const [x, y] = lv.cellAt(e.pos.x, e.pos.z);
-    Object.assign(lv.fixtures[y * lv.W + x], { state: 1, b: 1 });
+    Object.assign(lv.lamps[y * lv.W + x], { state: 1, b: 1 });
     const ev = step(e, lv, 0);
     assert(ev.includes('flee') && !ev.includes('caught'));
   }
@@ -272,7 +272,7 @@ for (const [index, Creature] of [
   [1, Doll],
   [3, Molt],
 ]) {
-  const e = new Creature(tex);
+  const e = new Creature(new MaterialLibrary({get: k => tex[k]}));
   patrol(e, LEVELS[index]);
   challenge(e, LEVELS[index]);
 }

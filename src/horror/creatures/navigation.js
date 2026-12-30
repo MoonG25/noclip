@@ -24,7 +24,7 @@ export function visible(level, a, b, distance) {
     const x = a.x + ((b.x - a.x) * i) / n;
     const z = a.z + ((b.z - a.z) * i) / n;
     const cell = Math.floor(z / level.S) * level.W + Math.floor(x / level.S);
-    for (const box of level.cgrid[cell] || []) {
+    for (const box of level.colliders.buckets[cell] || []) {
       if (!box.soft && x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) return false;
     }
   }

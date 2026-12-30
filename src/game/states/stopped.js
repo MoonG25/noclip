@@ -1,0 +1,124 @@
+import { postscript } from '../../horror/postscript.js';
+// 녹화가 멈춘 화면들: 일시정지, 테이프 끊김, 엔딩. 뒤에는 마지막 장면이 멈춘 채 남는다.
+import { $ } from '../../core/dom.js';
+import { LEVELS } from '../../data/levels/index.js';
+import { State } from './state.js';
+
+class Stopped extends State {
+  live = false;
+
+  // buttons: 버튼 id 와 눌렀을 때 할 일
+  constructor(game, buttons) {
+    super(game);
+    for (const [id, run] of Object.entries(buttons)) $(id).addEventListener('click', run);
+  }
+}
+
+export class Paused extends Stopped {
+  screen = 'screen-pause';
+  recording = true;
+
+  constructor(game) {
+    super(game, { 'btn-resume': () => this.resume(), 'btn-quit': () => game.go('title') });
+    // 버튼이 아닌 빈 곳을 눌러도 이어진다
+    $(this.screen).addEventListener('click', (e) => e.target === e.currentTarget && this.resume());
+  }
+
+  // back: 이어 갈 상태와 그 인자
+  enter(...back) {
+    this.back = back;
+    this.game.input.unlock();
+    this.game.player.keys.clear();
+    this.game.audio.suspend();
+  }
+
+  leave() {
+    this.game.audio.resume();
+  }
+
+  resume() {
+    this.game.go(...this.back);
+    this.game.input.lock();
+  }
+}
+
+export class Dead extends Stopped {
+  screen = 'screen-dead';
+
+  constructor(game) {
+    super(game, { 'btn-retry': () => this._retry(), 'btn-dead-quit': () => game.go('title') });
+  }
+
+  enter() {
+    const { input, audio, level, tape } = this.game;
+    input.unlock();
+    audio.beds.setStatic(0.15, 0.2);
+    audio.voice.setMood(false, false);
+    const { entity } = this.game;
+    const hint = { hound: '발소리가 멎은 자리를 뒤진다. C로 조용히 비켜라.', doll: '빛을 비추고 시선을 고정한 채 물러나라.', molt: entity.shedReady ? '허물은 빛 속에서도 쫓아온다. 코너를 돌고 등 아래로 달려라.' : '허물이 손전등을 본다. 불을 끄고 켜진 등 아래로 가라.' };
+    audio.beds.setBreath(0);
+    audio.setTension(0, 0);
+    $('dead-text').textContent = `${level.theme.code} · 중단 ${tape.deaths}회\n${hint[entity.cfg.kind]}`;
+  }
+
+  // 되감기: 같은 레벨을 다른 맵으로 다시 시작한다
+  controllable = true;
+  key(code) {
+    if (code === 'KeyR') this._retry();
+  }
+  _retry() {
+    const { game } = this;
+    const { flashlight } = game.player;
+    game.wakeAudio();
+    game.audio.beds.setStatic(0, 0.1);
+    flashlight.battery = Math.max(flashlight.battery, 60);
+    game.begin(game.levelIndex, game.level.seed);
+    game.entity.grace += Math.min(12, game.deaths * 3);
+    game.input.lock();
+  }
+}
+
+export class Ending extends Stopped {
+  screen = 'screen-end';
+
+  constructor(game) {
+    super(game, { 'btn-again': () => game.go('title') });
+  }
+
+  enter(replay = false) {
+    this.live = false;
+    if (replay) {
+      this.game.wakeAudio();
+      return this._recovered(true);
+    }
+    const { input, audio, tape } = this.game;
+    input.unlock();
+    audio.beds.setStatic(0.08, 0.5);
+    audio.beds.setHum(0);
+    audio.voice.setMood(false, false);
+    $('screen-end').querySelector('h2').textContent = '■ STOP';
+    $('screen-end').querySelector('.sub').textContent = '96–1015  /  테이프 회수 완료';
+    const sec = Math.floor(tape.elapsed);
+    const total = LEVELS.reduce((n, level) => n + level.notes.length, 0);
+    $('end-text').textContent =
+      `녹화 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초\n` +
+      `발견한 쪽지 ${tape.notes.size}/${total}장\n` +
+      `테이프가 끊긴 횟수 ${tape.deaths}회\n\n` +
+      this.game.recording.ending(this.game.progress);
+    if (this.game.archive.length === 4) this._recovered(false);
+  }
+
+  _recovered(replay) {
+    const g = this.game;
+    g.load(0, 1996);
+    const { level, camera, lights, audio, entity, settings } = g;
+    g.input.unlock();
+    this.live = true;
+    g.postscript = postscript({ level, camera, audio, lights, entity, settings, stage: g.recording.stage, vhs: g.stage.vhs }, replay);
+    g.postscript(0);
+  }
+
+  update(dt) {
+    this.game.postscript?.(dt);
+  }
+}

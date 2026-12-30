@@ -1,0 +1,57 @@
+// LEVEL 0 · 로비: 끝없이 이어지는 노란 방
+export const lobby = {
+  id: 'lobby',
+  code: 'LEVEL 0',
+  name: '로비',
+  subtitle: 'THE LOBBY',
+  W: 20,
+  H: 20,
+  cell: 4,
+  wallH: 3.0,
+  doorW: 1.4,
+  doorH: 2.25,
+  maze: { doorChance: 0.4, openChance: 0.3 },
+  rooms: { count: 8, min: 2, max: 4, enclosed: false },
+  pillarChance: 0.5,
+  lights: { broken: 0.07, flicker: 0.07, color: 0xfff0c2, panel: 0xfff6d8, intensity: 7, distance: 10 },
+  fog: { color: 0x4a3f1c, near: 3, far: 34 },
+  ambient: { sky: 0xfff0b0, ground: 0x9a8a58, intensity: 1.15 },
+  exposure: 1.0,
+  textures: { wall: 'wallpaper', floor: 'vinyl', ceil: 'ceiling' },
+  floorShine: 18, // 장판은 형광등 빛을 은은하게 반사한다
+  uv: { wall: 0.5, floor: 0.5, ceil: 1 / 1.2 },
+  surface: 'vinyl',
+  decor: [
+    { kind: 'outlets', density: 0.18 },
+    { kind: 'vents', chance: 0.16 },
+  ],
+  goal: { item: 'fuse', name: '퓨즈', count: 3 },
+  pickups: { battery: 2, water: 2 },
+  // 하운드: 눈이 없어 소리로만 사냥한다. 가까운 소리에는 전력 질주보다 빠르게 달려든다
+  entity: {
+    kind: 'hound',
+    wander: 1.2,
+    investigate: 2.8,
+    chase: 5.2,
+    sight: 0,
+    hearing: 1.3,
+    grace: 25,
+    flicker: { radius: 7, chance: 0.85 },
+  },
+  audio: { space: 'lobby', hum: 1.0, drone: 0.8, reverb: 0.12 },
+  intro: '벽 너머로 빠졌다. 여기서 나가야 한다.',
+  hint: '퓨즈 3개를 찾아 비상구 전원을 켜라 · 그것은 소리로 사냥한다',
+  // 테이프 선택 화면에 쓰는 정보
+  tape: {
+    label: '로비 — 96.10.15',
+    cover: 'assets/tape-0.jpg',
+    desc: '누런 장판과 끝없이 이어지는 노란 방. 비상구 전원을 켤 퓨즈 3개.',
+    threat: '하운드 — 눈이 없다. 소리로 사냥한다',
+  },
+  notes: [
+    '1996. 10. 14\n\n보일러실 벽에 손을 짚었는데 그대로 빠져버렸다.\n여기 장판은 늘 눅눅하다. 발바닥이 쩍쩍 달라붙는다.\n형광등 소리가 머리를 울린다.',
+    '형광등이 깜빡이기 시작하면 그 자리에서 멀어져라.\n그게 근처에 있다는 뜻이다.\n\n불빛은 그걸 싫어하는 게 아니다.\n그게 지나가면 불이 버티질 못하는 거다.',
+    '비상구 옆 배전함에 퓨즈 세 개.\n전원이 들어오면 문이 열린다.\n\n나는 두 개밖에 못 찾았다.\n세 번째를 찾으러 가는 길이다.\n이 쪽지를 보면 나보다 빨리 움직여.',
+    '뛰지 마. 되도록 걷지도 마.\n그건 눈이 없다. 대신 귀가 아주 좋다.\n\n가까이서 숨소리가 들리면\n웅크리고, 움직이지 말고, 숨을 참아라.',
+  ],
+};
