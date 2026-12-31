@@ -15,7 +15,32 @@ const REACTIONS = {
     fx.glitch = 0.7;
     hud.message(entity.awakeMessage, 4);
   },
-  chase({ audio, fx }) {
+  relay({ audio, entity, recording }) {
+    const at = entity.relaySource;
+    audio.cue('relay', at.x, at.z);
+    recording.caption(at === entity.level.exit ? '비상구 잠금쇠가 튀는 소리' : '멀리서 울리는 계전기', at, 2);
+  },
+  claw({ audio, entity, hud, sim }) {
+    if (!sim.clawHint && hud.messageT <= 0 && !entity.level.exit.unlocked) {
+      sim.clawHint = true;
+      hud.message('긁는 소리가 난다. 멈췄다가 [C]로 낮춰 옆길로 빠져라.', 3.2);
+    }
+    audio.cue('claw', entity.pos.x, entity.pos.z);
+  },
+  brace({ audio, entity }) {
+    audio.cue('snort', entity.pos.x, entity.pos.z);
+  },
+  reacquire({ audio, entity }) {
+    audio.cue('snort', entity.pos.x, entity.pos.z, .75);
+  },
+  spring({ audio }) {
+    audio.voice.chase();
+  },
+  chase({ audio, fx, entity }) {
+    if (entity.cfg.kind === 'hound' && entity.launch > 0) {
+      fx.glitch = 0.45;
+      return;
+    }
     audio.sfx.stinger();
     audio.voice.chase();
     fx.glitch = 0.9;
@@ -88,6 +113,7 @@ export class Simulation {
     this.dreadT = 0;
     this.micT = 0;
     this.lurkHinted = false;
+    this.clawHint = false;
     this.restoring.length = 0;
   }
 

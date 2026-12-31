@@ -3,7 +3,7 @@
 // 젖은 머리카락 아래 한쪽은 감겨 있고 반대쪽에는 흰 막이 끼었다.
 // 앞을 못 보고 소리로만 사냥한다. 가까이서 소리를 들으면 전력 질주보다 빠르게 그 자리로 달려든다.
 import { MathUtils } from 'three';
-import { Entity, WANDER, CHASE, SEARCH } from './entity.js';
+import { Entity, WANDER, INVESTIGATE, CHASE, SEARCH } from './entity.js';
 import { buildHound, HIPS } from './bodies/hound.js';
 import { contactCheck, clear } from '../horror/creatures/navigation.js';
 import { listenPose, release } from '../horror/creatures/houndAnatomy.js';
@@ -11,6 +11,7 @@ import { listenPose, release } from '../horror/creatures/houndAnatomy.js';
 import { wrapAngle as wrap } from '../core/math.js';
 
 import { HoundTrail, runningStep } from './houndTrail.js';
+import { HoundHearing, intercept, relayPassage } from './houndHearing.js';
 import { nextPassage } from './pursuit.js';
 
 export class Hound extends Entity {
@@ -36,6 +37,11 @@ export class Hound extends Entity {
     this.fold = 0;
     this.huntTarget = this.lead = null;
     this.trail = new HoundTrail();
+    this.hearing = new HoundHearing();
+    this.cutoff = this.relaySource = null;
+    this.coil = this.rake = this.launch = 0;
+    this.blindT = this.warnT = this.roarT = this.blockedT = this.settleT = 0;
+    this.softBeat = null;
     this.foot = this.heading = null;
     this.trailUsed = false;
     this.hips.rotation.set(0, 0, 0);
@@ -58,8 +64,14 @@ export class Hound extends Entity {
   }
 
   _goSearch(cell, time, pause) {
-    super._goSearch(cell, time, pause);
+    const phase = this.hearing.count;
+    const follow = phase >= 2 && (this.foot || this.heading || this.hearing.probe > 0);
+    super._goSearch(cell, time + (follow ? 2 * phase : 0), pause);
     this.trail.begin(this.level, cell, this.heading, this.lead);
+    if (follow) this.trail.sweep(this.level, this.pos, this.heading, phase - 1);
+    this.hearing.forget();
+    this.cutoff = null;
+    this.launch = 0;
   }
 
   _firstSearch(pick) {
@@ -79,23 +91,92 @@ export class Hound extends Entity {
     return [nx,ny];
   }
 
+  // 작은 소리는 방 하나만 확인한다. 도중에 확실한 소리가 나면 즉시 양보한다.
+  _probe(point, seconds, ev) {
+    this._goInvestigate(point.x, point.z, this.level);
+    this.bypass = null;
+    this.foot = this.heading = this.lead = this.cutoff = this.trail.watch = null;
+    this.hearing.probe = seconds;
+    this.hearing.echo = null;
+    this._listen(point.x, point.z, 1.25, ev);
+  }
+
+  _scratch(ev) {
+    if (this.hearing.scrape > 0 || this.dist > 16) return;
+    this.hearing.scrape = 8;
+    this.rake = .84;
+    ev.push('claw');
+  }
+
   hear(x, z, radius, level = this.level, source) {
     if (!this.active) return false;
     const d = Math.hypot(x - this.pos.x, z - this.pos.z);
     const los = level.lineOfSight(this.pos.x, this.pos.z, x, z);
     const keen = this.state === SEARCH || this.listenT > 0 ? 1.3 : 1;
     const eff = radius * this.cfg.hearing * (los ? 1 : 0.6) * keen;
-    if (d > eff) return false;
+    const quiet = source === 'step' && radius < 3;
+    // 방금 지나친 소리에 고개를 꺾는 동안 다음 한 발을 흘려듣는다.
+    // 달리기, 되감기, 퓨즈 같은 뚜렷한 소리는 이 틈에도 알아챈다.
+    if (source === 'step' && radius < 10 && this.settleT > 0) return false;
+    if (quiet && this.blindT > 0) {
+      // 긁는 동안 한 발은 허용한다. 가까운 발소리가 두 번 더 같은 박자로
+      // 들릴 때만 확신한다. 한 박자 쉬면 이 청취가 끝날 때까지 안전하다.
+      const beat = this.softBeat;
+      if (d > eff || !beat) return false;
+      const interval = this.trail.time - beat.time;
+      if (interval < .38 || interval > .82 || Math.hypot(x-beat.x,z-beat.z) > 1.15 ||
+          !level.lineOfSight(beat.x,beat.z,x,z)) {
+        this.softBeat = null;
+        return false;
+      }
+      if (!beat.repeat) {
+        this.softBeat = { x, z, time: this.trail.time, repeat: true };
+        return false;
+      }
+    }
+    if (d > eff) {
+      if (source !== 'step' || this.chasing || this.trail.time < 8 || this.hearing.count < 2) return false;
+      if (this.state !== WANDER && !this.hearing.probe && this.state !== SEARCH) return false;
+      const room = this.hearing.faint(level, this.pos, x, z, radius, d, los);
+      if (!room) return false;
+      this._probe(room, 6, this.pending);
+      this._scratch(this.pending);
+      return true;
+    }
+    // 손톱을 세워 한 번 더 듣는 동안 낮은 자세로 지나갈 수 있다.
+    if (quiet && !this.chasing && this.hearing.count >= 2 && this.warnT <= 0 && d > .9) {
+      this.hearing.echo = null;
+      this.warnT = 11;
+      this.blindT = 2.65;
+      this.softBeat = { x, z, time: this.trail.time, repeat: false };
+      this._listen(x, z, this.blindT, this.pending);
+      this._scratch(this.pending);
+      return true;
+    }
+    // 회로음만 좇다가 처음 들은 먼 보행음은 위치를 확인하는 데만 쓴다.
+    const tentative = this.hearing.probe > 0 && !quiet && source === 'step' && radius < 10;
+    this.softBeat = null;
+    this.blindT = this.settleT = 0;
+    this.hearing.forget();
     const foot = source === 'step' ? {x, z, age: 0} : null;
     this.heading = foot && this.foot && this.foot.age <= .85
       ? nextPassage(level, this.foot, foot) : null;
     this.lead = this.heading ? runningStep(level, this.foot, foot) : null;
+    this.cutoff = this.hearing.count >= 2 && this.lead
+      ? intercept(level, this.pos, foot, this.heading, this.lead) : null;
     this.foot = foot;
     this.trail.watch = null;
     // 가까운 소리거나 이미 뭔가 들은 상태면 곧장 달려든다
-    if (d < eff * 0.55 || this.state !== WANDER) {
+    if (d < eff * 0.55 || (this.state !== WANDER && !tentative)) {
       if (this.state !== CHASE) {
-        this.pending.push('chase');
+        this.rake = 0;
+        const repeat = this.roarT > 0;
+        this.pending.push(repeat ? 'reacquire' : 'chase');
+        if (!repeat && this.hearing.count >= 2 && d < 14) {
+          this.roarT = 6;
+          this.launch = .95;
+          this.pending.push('brace');
+        }
         this.reaction = Math.max(this.reaction, 0.48);
       }
       this.state = CHASE;
@@ -111,13 +192,39 @@ export class Hound extends Entity {
     return true;
   }
 
-  _think(dt, { level, player, time, camera }, ev) {
+  _think(dt, { level, player, time, have = 0 }, ev) {
+    this.settleT -= dt;
+    this.warnT -= dt;
+    this.blindT -= dt;
+    if (this.blindT <= 0) this.softBeat = null;
+    this.roarT -= dt;
+    const ear = this.hearing;
+    const source = ear.update(dt, level, have);
+    this.rake = Math.max(0, this.rake - dt);
+    if (this.launch > .47 && this.launch - dt <= .47 && this.chasing) ev.push('spring');
+    this.launch = Math.max(0, this.launch - dt);
+    if (source) {
+      this.relaySource = source;
+      ev.push('relay');
+      if (this.state === WANDER && this.trail.time > 8 && this.listenT <= 0) {
+        const point = relayPassage(level, this.pos, source);
+        if (point) this._probe(point, 15, ev);
+      }
+    }
+    if (ear.probe > 0 && (ear.probe -= dt) <= 0) {
+      ear.probe = 0;
+      this.state = WANDER;
+      this.path = [];
+      this.investigate = null;
+    }
     const trail = this.trail;
     trail.time += dt;
     trail.protect = Math.max(0, trail.protect - dt);
     if (this.foot) {
       this.foot.age += dt;
-      if (this.foot.age > 2.8 && this.chasing) this.foot = this.heading = this.lead = null;
+      if (this.foot.age > 2.8 && (this.chasing || ear.count >= 2)) {
+        this.foot = this.heading = this.lead = this.cutoff = null;
+      }
     }
     this.listenT -= dt;
     const [ex, ey] = level.cellAt(this.pos.x, this.pos.z);
@@ -136,8 +243,16 @@ export class Hound extends Entity {
       speed = this.cfg.chase;
       const h = this.huntTarget;
       const d = Math.hypot(h.x - this.pos.x, h.z - this.pos.z);
-      if (d < 0.7) {
+      // 보행 한 박자 동안에는 마지막 발자국까지 마저 짚는다. 매 보폭마다
+      // 추격을 해제해 반응 유예가 무한히 갱신되는 것을 막는다.
+      const fresh = ear.count >= 2 && this.foot && this.foot.age <= .51 &&
+        (this.launch > .4 || this.foot.stride);
+      if (d < .7 && fresh) {
+        this.path = [];
+        target = h;
+      } else if (d < .7) {
         // 소리 난 자리에 도착. 멈춰서 귀를 기울인 뒤 주변을 더듬는다
+        if (ear.count >= 2) this.settleT = .67;
         this._goSearch(level.cellAt(h.x, h.z), 9, 1.4);
         this._listen(h.x + Math.sin(this.yaw), h.z + Math.cos(this.yaw), 2.4, ev);
         ev.push('lost');
@@ -145,7 +260,15 @@ export class Hound extends Entity {
         const cut = this.lead && this.foot.age < .38 && d > 3.5 && d < 10 &&
           clear(level, this.pos, this.lead);
         const direct = d < 6 && level.lineOfSight(this.pos.x, this.pos.z, h.x, h.z);
-        target = this._chaseTarget(dt, level, ex, ey, cut ? this.lead : h, cut || direct);
+        const ahead = this.cutoff && this.foot.age < .54 && d > 3.5 &&
+          Math.hypot(this.cutoff.x - this.pos.x, this.cutoff.z - this.pos.z) > .85;
+        if (ahead) {
+          target = this._chaseTarget(dt, level, ex, ey, this.cutoff, clear(level, this.pos, this.cutoff));
+        } else {
+          if (this.cutoff) this.repath = 0;
+          this.cutoff = null;
+          target = this._chaseTarget(dt, level, ex, ey, cut ? this.lead : h, cut || direct);
+        }
       }
     } else {
       // 배회하다 가끔 멈춰 귀를 기울인다
@@ -161,11 +284,21 @@ export class Hound extends Entity {
           trail.watch = null;
           const origin = level.center(...this.searchCenter);
           this._listen(origin.x, origin.z, 1.1, ev);
+          this._scratch(ev);
           trail.protect = 1.65;
           this.pauseT = 1.1;
         }
       }
+      const searching = this.state === SEARCH;
       ({ target, speed } = this._routine(dt, level, player, ex, ey));
+      if (!searching && this.state === SEARCH && ear.count >= 2) {
+        this._listen(this.pos.x + Math.sin(this.yaw), this.pos.z + Math.cos(this.yaw), 1.5, ev);
+        this._scratch(ev);
+      }
+      if (ear.probe > 0 && !this.los && this.dist < 11 && this.listenT <= 0 && ear.scrape <= 0) {
+        this._listen(this.investigate.x, this.investigate.z, 1.3, ev);
+        this._scratch(ev);
+      }
     }
 
     if (this.state === WANDER) {
@@ -174,6 +307,19 @@ export class Hound extends Entity {
     }
     if (this.state !== SEARCH) trail.watch = null;
     const moving = this._move(dt, level, target, speed, null, this.listenT <= 0);
+    // 도달할 수 없는 음원에 코를 박고 멈추지 않는다. 억지로 밀거나
+    // 순간이동하지 않고 마지막으로 밟은 방부터 다시 훑는다.
+    const trying = this.chasing || this.state === INVESTIGATE;
+    if (!moving && trying && this.listenT <= 0 && this.reaction <= 0 && this.pauseT <= 0) {
+      this.blockedT += dt;
+      if (this.blockedT > 1.25) {
+        if (this.chasing) ev.push('lost');
+        this.bypass = null;
+        this.blockedT = 0;
+        this._goSearch([ex, ey], 6, 1);
+        this._listen(this.pos.x + Math.sin(this.yaw), this.pos.z + Math.cos(this.yaw), 1, ev);
+      }
+    } else this.blockedT = 0;
     if (moving) this._footstep(dt, this.state === CHASE ? 1.3 : 0.8, ev);
     // 벽 너머로는 잡지 못한다
     const takingCover = trail.watch && Math.hypot(this.pos.x - trail.watch.x, this.pos.z - trail.watch.z) < 1.2;
@@ -230,6 +376,7 @@ export class Hound extends Entity {
     this.doubleTake = damp(this.doubleTake, listening ? smootherstep(age,.68,.81) : 0, 24, dt);
     this.rise = damp(this.rise, listening ? smootherstep(age,.12,.46) : 0, hunt ? 10 : 6, dt);
     const u = this.rise;
+    this.coil = damp(this.coil, hunt && this.launch > 0 ? smootherstep(this.launch, 0, .48) : 0, 16, dt);
     this.hips.position.y = HIPS.y + bob * (1 - u) + .042*u;
     const scan = hunt ? Math.sin(w)*.066 : Math.sin(time*1.1)*.31;
     this.head.rotation.y = MathUtils.lerp(scan, this.listenYaw*.86, this.ear);

@@ -92,6 +92,7 @@ export class Director {
       if (this.time - (this.recent.pass ?? -99) > 30) this.force('pass');
       return;
     }
+    if (key === 'reacquire') key = 'chase';
     if (key === 'pursuit' || key === 'surface') key = 'chase';
     if (key === 'chase' || key === 'awake' || key === 'flee' || key === 'lost') {
       if (key === 'chase') this.detections++;
@@ -100,6 +101,9 @@ export class Director {
       if (key === 'chase' || key === 'awake') this.impact(0.34);
     }
     if (key === 'listen') this.hush = 2.2;
+    if (key === 'claw') this.hush = 1.7;
+    if (key === 'brace') this.hush = .94;
+    if (key === 'spring') this.hush = 0;
     if (key === 'peel') {
       this.cancel();
       this.ready = Math.max(this.ready, this.time + 8);
@@ -110,6 +114,9 @@ export class Director {
     const label = {
       chase: '갑자기 가까워지는 소리',
       listen: '딸깍거림',
+      claw: '손톱이 두 번 긁힌다',
+      brace: '숨을 들이켜는 소리',
+      spring: '낮게 덮쳐 오는 비명',
       wakeTrail: '다가오는 물살',
       palm: '젖은 손바닥이 타일을 짚는 소리',
       climb: '수조 밖으로 물이 쏟아지는 소리',

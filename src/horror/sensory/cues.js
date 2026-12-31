@@ -12,7 +12,7 @@ export function playCue(a, name, x, z, amount) {
   const y =
     name === 'tick' || name === 'crawl' || name === 'hiss'
       ? lv.wallH - 0.12
-      : ['step', 'drip', 'scrape', 'metal'].includes(name)
+      : ['step', 'drip', 'scrape', 'metal', 'claw', 'snort'].includes(name)
         ? floor + 0.16
         : cam.y;
   const t = a.mixer.ctx.currentTime + 0.008;
@@ -28,6 +28,30 @@ export function playCue(a, name, x, z, amount) {
     a.mixer.synth.tone(out, t + at, { type, f0, f1, gain, attack, decay });
   const rand = (low, high) => low + (high - low) * Math.random();
   switch (name) {
+    case 'relay':
+      noise(0, 1240, .65, .06);
+      tone(.012, 228, 69, .27, .23);
+      noise(.13, 640, .9, .29);
+      tone(.132, 711, 703, .08, .82);
+      break;
+    case 'claw':
+      // 두 번 걸리는 손톱. 두 번째는 느리게 힘이 풀리며 낮아진다.
+      for (const [at, len] of [[0, .18], [.31, .42]]) {
+        noise(at, 368, .49, .085);
+        a.mixer.synth.noise(out, t + at, {
+          filter: { type: 'bandpass', freq: [[0, 3110], [len, 640, 'exp']], q: 3.8 },
+          gain: [[0, 0], [.014, .62], [len * .45, .28], [len * .64, .46], [len, 0]],
+        });
+        tone(at, 456, 162, .042, len, 'triangle');
+      }
+      break;
+    case 'snort':
+      a.mixer.synth.noise(out, t, {
+        filter: { type: 'bandpass', freq: [[0, 280], [.23, 1350, 'exp']], q: 1.55 },
+        gain: [[0, 0], [.11, .64], [.22, .31], [.24, 0]],
+      });
+      tone(.04, 72, 119, .1, .22, 'triangle', .09);
+      break;
     case 'gasp':
       noise(0, 384, .77, .51, .85);
       noise(.1, 1530, .27, .32, 2.3);

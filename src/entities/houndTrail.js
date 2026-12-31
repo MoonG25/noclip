@@ -21,6 +21,7 @@ export class HoundTrail {
     this.previous = null;
     this.time = 0;
     this.recent = [];
+    this.sites = [];
     this.watch = null;
     this.protect = 0;
   }
@@ -32,10 +33,35 @@ export class HoundTrail {
     if (!again) this.recent.length = 0;
     this.previous = { cell, time: this.time };
     this.repeat = again;
+    this.sites = [];
     this.watch = null;
     this.forward = ran && heading ? grid.index(...heading) : -1;
     this.first = true;
     this.remember(cell);
+  }
+
+  // 끊긴 발자국 → 진행 방향의 모퉁이 → 다른 쪽 샛길. 막다른 곳에서는
+  // 한 번만 돌아보고 물러난다. 퓨즈나 출구를 수색 지점으로 고르지 않는다.
+  sweep(level, pos, heading, depth) {
+    const { grid, layout } = level;
+    const origin = this.previous.cell;
+    const forward = heading ? grid.index(...heading) : this.forward;
+    const goals = new Set([layout.spawn, layout.exitFace >> 2]);
+    for (const it of level.items) if (it.type === 'fuse') goals.add(grid.cellAt(it.x,it.z));
+    const candidates = [];
+    for (let d=0;d<4;d++) {
+      if (grid.edge(origin,d) === WALL) continue;
+      const cell = grid.neighbor(origin,d);
+      if (goals.has(cell)) continue;
+      const point = openCenter(level,level.xy(cell));
+      if (!point) continue;
+      const fresh = !this.recent.includes(cell);
+      const around = !clear(level,pos,point);
+      const score = 4 * (cell === forward) + 2 * fresh + Number(around);
+      candidates.push({cell,point,score});
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+    this.sites = candidates.slice(0,depth);
   }
 
   remember(cell) {
@@ -47,6 +73,13 @@ export class HoundTrail {
   choose(level, pos, pick) {
     const { grid } = level;
     const from = grid.cellAt(pos.x, pos.z);
+    if (this.sites.length) {
+      const {cell,point} = this.sites.shift();
+      this.watch = point;
+      this.first = false;
+      this.forward = -1;
+      return level.xy(cell);
+    }
     const first = this.first;
     this.first = false;
     // 첫 소리에는 원래 수색을 유지한다. 질주가 이어졌거나 같은 자리에서

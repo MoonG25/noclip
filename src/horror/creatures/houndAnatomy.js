@@ -324,8 +324,13 @@ export function listenPose(e,t,u,k,hunt) {
   // 먼저 소리 쪽으로 귀를 대고, 한 박자 늦게 목을 한 번 더 꺾는다.
   const doubleTake = e.doubleTake;
   const twist = u*(.27+e.listenYaw*.19) + Math.sin(step)*.074*k;
-  const pitch = mix((hunt?.059:0)+e.fold*.068, -1.05+.045*wave,u);
-  const drop=.153*u+.016*k;
+  // 돌진 전 엉덩이와 어깨부터 가라앉힌 뒤 손발의 접지를 다시 푼다.
+  const coil = e.coil * crawl;
+  const rake = e.rake;
+  const drag = rake > .53 ? Math.sin(Math.PI*Math.min(1,(.84-rake)/.18))
+    : Math.sin(Math.PI*Math.min(1,(.53-rake)/.42));
+  const pitch = mix((hunt?.059:0)+e.fold*.068, -1.05+.045*wave,u) + .085*coil;
+  const drop=.153*u+.016*k+.175*coil;
   e.hips.position.y-=drop;
   e.hips.rotation.set(pitch,twist, -.17*u+.061*Math.sin(step)*k,'ZXY');
   e.hips.position.x=.044*u;
@@ -340,7 +345,7 @@ export function listenPose(e,t,u,k,hunt) {
   e.hair.scale.x=.97;
   e.fringe.rotation.y= -.04-.22*u;
   const gasp = .35 * turn * (1 - doubleTake) + .49*doubleTake;
-  e.openJaw(hunt ? .82+.14*Math.sin(step*2) : .052 + gasp + .045*(1+wave));
+  e.openJaw(hunt ? .82+.14*Math.sin(step*2)-.61*coil : .052 + gasp + .045*(1+wave));
   for(let i=0;i<2;i++){
     const s=i?1:-1;
     const {hip,kn,an}=e.legs[i];
@@ -366,7 +371,8 @@ export function listenPose(e,t,u,k,hunt) {
     const armRise=(i?0:.65+.035*wave)*u;
     const fly=Math.max(0,s*Math.cos(step))*.16*k*crawl;
     const palmY=p.y-.063-armRise-fly;
-    const swing=-s*stride*(hunt?.38:.31)*k + (i?-.16:-.24)*u - .092;
+    const swing=-s*stride*(hunt?.38:.31)*k + (i?-.16:-.24)*u - .092
+      - (i ? .23*drag : 0) - .12*coil;
     const bank=s*(.25+(i?.17:.52)*u)*(1-.6*e.fold);
     const reach=Math.hypot(palmY/Math.cos(bank),swing);
     const length=Math.max(.93+(i?.63:.23)*u,reach+.04);

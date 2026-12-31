@@ -58,7 +58,9 @@ export class Dead extends Stopped {
     const hint = {
       pinner: level.reason,
       cue: level.link?.last ? '큐맨이 송출된 자리로 왔다. 화면에 찍혔다면 그 자리를 떠나라.' : '큐맨의 흰 장갑에 닿았다. 손을 들면 즉시 물러서라.',
-      hound: '하운드가 발소리를 따라왔다. [C]로 몸을 낮추고 옆길로 빠져라.',
+      hound: entity.hearing?.count >= 2
+        ? '긁는 소리가 나면 발을 멈춰라. 고개를 돌릴 때 [C]로 낮춰 옆길로 빠져라.'
+        : '하운드가 발소리를 따라왔다. [C]로 몸을 낮추고 옆길로 빠져라.',
       doll: '인형에 빛을 비춰라. 눈을 떼지 말고 뒷걸음쳐라.',
       backflow: entity.phase ? '물 밖에서도 쫓아온다. 음악이 선명해지면 빛으로 달려라.' : '물에 들어가면 역류가 깨어난다. 마른 길을 찾아라.',
       molt: entity.shedReady ? '허물은 빛 속에서도 쫓아온다. 코너를 돌고 등 아래로 달려라.' : '손전등을 꺼라. 깜박이지 않는 등 아래로 피해라.',
