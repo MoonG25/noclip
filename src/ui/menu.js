@@ -33,7 +33,7 @@ const CANCEL = ['Escape', 'Backspace'];
 const INSERT_MS = 1150; // 테이프가 들어가는 연출의 길이
 
 export class Menu {
-  // levels, progress, defaultTape, quick(확인창 없이 바로 시작),
+  // levels, progress, linkedTape(주소로 지정한 레벨), quick(자동 테스트용),
   // onStart(순번), onInput(메뉴를 건드릴 때마다), sound(이름), glitch(순간, 지속)
   constructor(options) {
     Object.assign(this, options);
@@ -48,6 +48,14 @@ export class Menu {
     this.focus = { title: 0, tapes: 0, tabs: 0, yn: 0 };
     this.pending = 0;
     this.bootedAt = this.openedAt = performance.now();
+
+    this.direct = this.linkedTape != null && !this.quick;
+    if (this.direct) {
+      const level = this.levels[this.linkedTape];
+      const button = $('btn-start');
+      button.querySelector('.ko').textContent = level.name;
+      button.querySelector('em').textContent = level.code;
+    }
 
     this._bindPointer('title', $$('[data-list="title"] > .mi'));
     this._bindPointer('tabs', LISTS.tabs());
@@ -79,7 +87,8 @@ export class Menu {
       this.shelf.render(this.progress, this.archive);
       this._bindPointer('tapes', LISTS.tapes());
     }
-    this._select(SCREENS[name].list, name === 'tapes' ? unlocked : 0);
+    const start = name === 'title' && this.direct ? LISTS.title().indexOf($('btn-start')) : 0;
+    this._select(SCREENS[name].list, name === 'tapes' ? unlocked : start);
   }
 
   hide() {
@@ -128,7 +137,10 @@ export class Menu {
 
   _run(action) {
     if (action === 'continue') return this._ask(Math.min(this.progress.unlocked, this.lastStory));
-    if (action === 'new') return this._ask(this.defaultTape);
+    if (action === 'new') {
+      if (this.direct) return this.onStart(this.linkedTape);
+      return this._ask(this.linkedTape ?? 0);
+    }
     this.sound('uiSelect');
     this.show(action);
   }

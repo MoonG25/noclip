@@ -32,9 +32,10 @@ const LOOK_SPEED = 0.0022;
 export class Game {
   // test: 자동 테스트용. 포인터 락과 확인창 없이 동작한다
   // seed: 새 녹화의 맵을 고정한다, tape: '새 녹화'가 시작하는 레벨
-  constructor(canvas, { test = false, seed = null, tape = 0 } = {}) {
+  constructor(canvas, { test = false, seed = null, tape = null } = {}) {
     this.seed = seed;
     this.test = test;
+    this.linkedTape = Number.isInteger(tape) && TAPES[tape] ? tape : null;
     this.archive = loadArchive();
     this.time = 0;
     this.levelIndex = 0;
@@ -60,7 +61,7 @@ export class Game {
       onInsert: () => this.input.lock(),
       onArchive: () => this.go('ending', true),
       progress: this.progress,
-      defaultTape: TAPES[tape] && (test || tape < LEVELS.length) ? tape : 0,
+      linkedTape: this.linkedTape,
       quick: test,
       onStart: (index) => this.record(index),
       onInput: () => this.wakeAudio(),
@@ -104,12 +105,15 @@ export class Game {
   // ---------- 녹화 ----------
   // 새 테이프를 넣는다
   record(index, seed = this.seed ?? randomSeed()) {
-    if (!this.test && !available(this.progress, TAPES[index])) return;
+    if (!TAPES[index]) return;
+    const linked = index === this.linkedTape;
+    if (!this.test && !linked && !available(this.progress, TAPES[index])) return;
     this.wakeAudio();
     this.tape = { elapsed: 0, deaths: 0, notes: new Set() };
     this.player.flashlight.battery = 100;
     this.begin(index, seed);
-    this.input.lock();
+    // 바로가기에서는 플레이어가 캔버스를 직접 클릭할 때만 포인터를 잠근다.
+    if (!linked) this.input.lock();
   }
 
   // 레벨을 처음부터 시작한다

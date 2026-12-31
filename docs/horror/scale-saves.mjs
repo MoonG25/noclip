@@ -19,8 +19,8 @@ export default async function ({ press, run, boot, page, shot }) {
     }, profile);
     await page.goto('http://127.0.0.1:8871/?level=5');
     await page.waitForFunction(() => window.__booted, null, { polling: 100 });
+    assert.equal(await run(() => document.querySelector('#btn-start.focus em')?.textContent), 'LEVEL 5');
     await press('ArrowDown');
-    if (progress.unlocked) await press('ArrowDown');
     await press('Enter');
     const s = await run(() =>
       [...document.querySelectorAll('.tape')].map((o) => o.classList.contains('locked')),

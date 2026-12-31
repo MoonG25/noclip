@@ -4,11 +4,12 @@ import { Game } from './game/game.js';
 
 const params = new URLSearchParams(location.search);
 const test = params.has('test');
+const level = params.get('level');
 
 const game = new Game($('game'), {
   test,
   seed: params.has('seed') ? Number(params.get('seed')) : null,
-  tape: Number(params.get('level')) || 0,
+  tape: /^\d+$/.test(level ?? '') ? Number(level) : null,
 });
 
 
