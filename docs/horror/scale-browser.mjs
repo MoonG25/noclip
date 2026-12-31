@@ -35,7 +35,7 @@ await page.addInitScript(() => {
       return Promise.reject(Error('blocked'));
     },
   });
-  for (const e of ['mousemove', 'pointerdown', 'mousedown', 'pointerlockchange'])
+  for (const e of ['mousemove','pointermove','pointerdown','mousedown','click','pointerlockchange'])
     window.addEventListener(e, () => guard.mouse++, true);
   window.requestAnimationFrame = () => 1;
 });

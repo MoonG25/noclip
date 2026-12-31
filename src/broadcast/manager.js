@@ -1,7 +1,57 @@
 import { Vector3 } from 'three';
-import { timing, ticks } from './link.js';
+import { timing, ticks, delay } from './link.js';
 import { distance } from './plan.js';
 import { makeActor } from './model.js';
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const at = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+
+// 공개된 세트의 주 동선 위에서 과거 움직임을 투영한다. 가지의 선택을 틀릴 수 있다.
+export function forecast(plan, p, velocity) {
+  const row = plan.spine;
+  let best = Infinity,
+    segment = 0,
+    origin;
+  for (let i = 1; i < row.length; i++) {
+    const a = row[i - 1],
+      b = row[i],
+      dx = b.x - a.x,
+      dz = b.z - a.z;
+    const q = at(a, b, clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1));
+    const d = distance(p, q);
+    if (d < best) {
+      best = d;
+      origin = q;
+      segment = i;
+    }
+  }
+  const a = row[segment - 1],
+    b = row[segment];
+  const speed = ((b.x - a.x) * velocity.x + (b.z - a.z) * velocity.z) / distance(a, b);
+  if (Math.abs(speed) < 0.9) return p;
+  const sign = Math.sign(speed);
+  let i = sign > 0 ? segment : segment - 1;
+  let remaining = Math.min(32, Math.hypot(velocity.x, velocity.z) * timing.delay + 0.8);
+  while (row[i]) {
+    const d = distance(row[i], origin);
+    if (remaining < d) {
+      origin = at(origin, row[i], remaining / d);
+      break;
+    }
+    remaining -= d;
+    origin = row[i];
+    i += sign;
+  }
+  // 같은 열의 반대편 통로에서 달린 흔적이라면 그쪽으로 먼저 간다.
+  const q = { ...origin };
+  if (p.z > 7 && p.z < 22 && q.z >= 8 && q.z <= 22 && plan.X(p.x) < 7 && q.x < 22) q.x = plan.X(4.8);
+  if (p.z > 7 && p.z < 12 && p.x > 25 && q.z < 6 && q.x < 55) q.z = 9.3;
+  if (p.z > 13 && p.z < 29 && p.x > 37 && q.x >= 37 && q.z > 16 && q.z < 24) q.z = p.z < 20 ? 16 : 25;
+  if (p.z > 29 && p.x > 32 && q.z > 34) q.z = p.z < 34 ? 30.9 : p.z > 41 ? 44 : 38;
+  if (!plan.colliders.hits(q.x, q.z, 0.38)) return q;
+  if (!plan.colliders.hits(origin.x, origin.z, 0.38)) return origin;
+  return row[clamp(i, 0, row.length - 1)];
+}
 
 export class Tracker {
   constructor() {
@@ -11,13 +61,21 @@ export class Tracker {
     this.plan = plan;
     this.pos.set(plan.home.x, 0, plan.home.z);
     this.state = '대기';
-    this.pull = this.timer = this.contact = this.phase = this.raised = this.clench = 0;
     this.yaw = Math.atan2(12 - this.pos.x, 42 - this.pos.z);
     this.route = [];
-    this.next = null;
-    this.target = null;
+    this.samples = [];
     this.lastAt = -Infinity;
-    this.active = false;
+    this.pending = this.target = this.next = this.strike = null;
+    this.timer =
+      this.contact =
+      this.phase =
+      this.raised =
+      this.clench =
+      this.speed =
+      this.cool =
+      this.searches =
+        0;
+    this.active = this.los = false;
     this.dist = Infinity;
   }
   pose() {
@@ -30,100 +88,181 @@ export class Tracker {
       raised: this.raised,
       clench: this.clench,
       state: this.state,
-      attack: Math.max(this.pull, Math.min(1, this.contact / ticks(timing.warning))),
+      pace: this.speed,
+      attack: this.strike ? clamp((this.contact - ticks(timing.warning) + 6) / 9, 0, 1) : 0,
     };
   }
   go(state, t = 0) {
     this.state = state;
     this.timer = ticks(t);
   }
-  walk(to) {
-    this.route = this.plan.managerPath(this.pos, to);
-    this.next = to;
+  walk(goal) {
+    const route = this.plan.path(this.pos, goal, 0.255);
+    this.next = goal;
+    this.route = route;
   }
-  // 플레이어 좌표는 이 함수에 전달하지 않는다. 새 단서가 없을 때는 확인 지점만 순회한다.
-  update(now, frame, sound) {
-    if (frame) {
-      this.target = { x: frame.p.x, z: frame.p.z };
-      this.lastAt = now;
-      if (['대기', '복귀'].includes(this.state)) {
-        this.go('수신호', timing.cue);
-        this.active = true;
-        sound('click', this.pos);
-      } else if (['확인', '수색'].includes(this.state) && distance(this.target, this.pos) > 0.16) {
-        this.go('이동');
-        this.walk(this.target);
-      }
+  observe(now, frame, sound) {
+    if (!frame?.seen || frame.tick !== now - delay) return;
+    const p = { x: frame.p.x, z: frame.p.z, t: now };
+    if (now - this.lastAt > ticks(0.38)) this.samples = [];
+    this.lastAt = now;
+    const list = this.samples;
+    list.push(p);
+    while (now - list[0].t > ticks(0.64)) list.shift();
+    const elapsed = (now - list[0].t) / timing.hz;
+    // 한 프레임의 방향 전환으로 이미 지나온 카메라까지 되돌아가지 않는다.
+    const sample =
+      elapsed < 0.16
+        ? p
+        : forecast(this.plan, p, { x: (p.x - list[0].x) / elapsed, z: (p.z - list[0].z) / elapsed });
+    if (!this.target || distance(this.target, sample) < 8 || !this.active) {
+      this.target = sample;
+      this.pending = null;
+    } else if (!this.pending || distance(this.pending, sample) > 7) {
+      this.pending = { ...sample, t: now };
+    } else if (now - this.pending.t >= ticks(0.33)) {
+      this.target = sample;
+      this.pending = null;
     }
-    this.pull = Math.max(0, this.pull - 1 / ticks(0.58));
+    this.searches = 0;
+    if (!this.active) {
+      this.active = true;
+      this.route = [];
+      this.pending = null;
+      this.go('수신호', timing.cue);
+      sound('click', this.pos);
+    }
+  }
+  move(q, v, sound) {
+    const d = distance(this.pos, q),
+      step = Math.min(d, v / timing.hz);
+    if (d > 0) {
+      this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z);
+      this.pos.x += ((q.x - this.pos.x) * step) / d;
+      this.pos.z += ((q.z - this.pos.z) * step) / d;
+      const prev = this.phase;
+      this.phase += step * (v > 4 ? 2.74 : 3.64);
+      if (Math.floor(prev / Math.PI) !== Math.floor(this.phase / Math.PI)) sound('shoe', this.pos);
+    }
+    return d <= step;
+  }
+  update(now, frame, sound) {
+    this.observe(now, frame, sound);
+    if (!this.active || this.strike) return;
+    if (this.cool > 0) this.cool--;
     this.timer--;
-    if (this.state === '대기') return;
     if (this.state === '수신호') {
       const f = 1 - this.timer / ticks(timing.cue);
-      this.raised = Math.min(1, f * 2.8);
-      this.clench = Math.max(0, Math.min(1, (f - 0.45) * 2.3));
+      this.raised = Math.min(1, f * 2.7);
+      this.clench = clamp((f - 0.4) * 2, 0, 1);
       this.yaw = Math.atan2(this.target.x - this.pos.x, this.target.z - this.pos.z);
-      if (this.timer === ticks(timing.cue * 0.55)) sound('glove', this.pos);
-      if (this.timer <= 0) {
-        this.go('이동');
+      if (this.timer === 18) sound('glove', this.pos);
+      if (this.timer > 0) return;
+      this.go('추격');
+      this.walk(this.target);
+    }
+    this.raised = Math.max(0, this.raised - 0.05);
+    this.clench = Math.max(0, this.clench - 0.055);
+    if (this.state === '헛손질' && this.timer > 0) return;
+    const age = now - this.lastAt;
+    if (age < ticks(1.8)) {
+      if (this.state !== '추격' || (now % 9 === 0 && distance(this.target, this.next) > 0.55)) {
+        this.go('추격');
         this.walk(this.target);
       }
-      return;
+    } else if (this.state === '헛손질') this.go('확인', 0.25);
+    if (age > ticks(9) && this.state !== '복귀') {
+      this.go('복귀');
+      this.walk(this.plan.home);
     }
-    this.raised = Math.max(0, this.raised - 0.045);
-    if (this.state !== '복귀' && now - this.lastAt > ticks(timing.expiry)) this.returnHome();
-    if (this.state === '확인') {
-      this.yaw += Math.sin(this.timer * 0.07) * 0.022;
-      if (this.timer <= 0 && now - this.lastAt > ticks(0.6)) {
-        const options = [
-          [1.7, 0.6],
-          [-1.7, 0.6],
-          [0, -1.6],
-        ];
-        const spot = options
-          .map(([x, z]) => ({ x: this.pos.x + x, z: this.pos.z + z }))
-          .find((p) => p.z > 5.5 && p.z < 41 && this.plan.clear(this.pos, p, 0.28));
-        if (!spot) return this.returnHome();
-        this.go('수색', 2.4);
-        this.walk(spot);
+    if (this.route.length) {
+      const max =
+        this.state === '추격'
+          ? distance(this.pos, this.target) > 7
+            ? 6.3
+            : 5.1
+          : this.state === '수색'
+            ? 2.8
+            : 2.35;
+      this.speed = clamp(max, this.speed - 0.38, this.speed + 0.26);
+      if (this.move(this.route[0], this.speed, sound)) this.route.shift();
+    } else {
+      this.speed = 0;
+      if (this.state === '복귀') {
+        this.active = false;
+        this.go('대기');
+        return;
       }
-      return;
+      if (this.state !== '확인') {
+        this.go('확인', 0.42);
+        return;
+      }
+      this.yaw += Math.sin(0.1 * this.timer) * 0.043;
+      if (this.timer <= 0 && age > ticks(0.5)) {
+        const n = this.searches++;
+        const options =
+          n % 2
+            ? [
+                [-4, 0],
+                [0, -3],
+                [4, 0],
+              ]
+            : [
+                [4, 0],
+                [0, 3],
+                [-4, 0],
+              ];
+        const q = options
+          .map(([x, z]) => ({ x: this.pos.x + x * this.plan.side, z: this.pos.z + z }))
+          .find((b) => this.plan.clear(this.pos, b, 0.27));
+        if (q) {
+          this.go('수색');
+          this.walk(q);
+        } else this.timer = 30;
+      }
     }
-    if (this.state === '수색' && this.timer <= 0) this.returnHome();
-    if (this.state === '이동' && distance(this.target, this.next) > 0.08) this.walk(this.target);
-    const q = this.route[0];
-    if (q) {
-      const d = distance(q, this.pos),
-        step = Math.min(d, (this.state === '이동' ? 3.42 : this.state === '수색' ? 1.1 : 2.25) / timing.hz);
-      if (d > 0) {
-        this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z);
-        this.pos.x += ((q.x - this.pos.x) * step) / d;
-        this.pos.z += ((q.z - this.pos.z) * step) / d;
-        const old = this.phase;
-        this.phase += step * 3.6;
-        if (Math.floor(old / Math.PI) !== Math.floor(this.phase / Math.PI)) sound('shoe', this.pos);
-      }
-      if (d <= step) this.route.shift();
-    } else if (this.state === '이동') this.go('확인', 1.35);
-    else if (this.state === '복귀') {
-      this.active = false;
-      this.go('대기');
-    } else this.yaw += 0.018;
   }
-  returnHome() {
-    this.go('복귀');
-    this.walk(this.plan.home);
-    this.target = null;
-  }
+  // 근접 시에만 실제 상대를 감지한다. 처음 겨눈 방향은 절대 다시 조준하지 않는다.
   touch(p, safe, sound) {
-    this.dist = distance(this.pos, p);
-    this.los = this.dist < 1.05 && this.plan.clear(this.pos, p);
-    if (safe || !this.los || this.state === '수신호') {
+    const a = this.pos;
+    this.dist = distance(a, p);
+    this.los = this.dist < 2.5 && this.plan.clear(a, p);
+    if (safe || !this.active || this.state === '수신호' || this.cool) return false;
+    if (!this.strike) {
+      if (!this.los) return false;
+      const angle = Math.atan2(p.x - a.x, p.z - a.z);
+      this.strike = { x: Math.sin(angle), z: Math.cos(angle) };
+      this.yaw = angle;
       this.contact = 0;
-      return false;
+      this.speed = 0;
+      this.route = [];
+      this.go('장갑');
+      sound('warning', a);
     }
-    if (!this.contact) sound('warning', this.pos);
-    return ++this.contact >= ticks(timing.warning);
+    const u = this.strike;
+    const age = this.contact++ - ticks(timing.warning);
+    this.raised = Math.min(1, this.contact / 12);
+    this.clench = clamp(age / 10, 0, 1);
+    if (age < 0) return false;
+    const q = { x: a.x + u.x * 0.165, z: a.z + u.z * 0.165 };
+    const blocked = !this.plan.clear(a, q, 0.255);
+    if (!blocked) {
+      a.x = q.x;
+      a.z = q.z;
+      this.phase += 0.36;
+      this.speed = 6;
+    }
+    this.dist = distance(a, p);
+    if (this.dist <= 1.03 && (p.x - a.x) * u.x + (p.z - a.z) * u.z >= -0.24 && this.plan.clear(a, p))
+      return true;
+    if (blocked || age >= 20) {
+      this.strike = null;
+      this.speed = this.contact = 0;
+      this.cool = ticks(1.73);
+      this.go('헛손질', 0.77);
+      sound('miss', a);
+    }
+    return false;
   }
 }
 

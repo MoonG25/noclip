@@ -8,7 +8,7 @@ const names = {
   glove: '장갑 마찰',
   receive: '수신음',
   press: '스위치',
-  miss: '신호 단절',
+  miss: '장갑이 허공을 가른다',
   warning: '장갑을 당긴다',
   seat: '빈 의자가 끌린다',
   line: '열린 회선 · 숨소리',
@@ -41,6 +41,10 @@ export class StudioAudio {
       [16, 43, 118, 0.038],
       [12, 36, 56, 0.054],
       [10, 7, 235, 0.025],
+      [42, 6, 87, 0.054],
+      [48, 20, 161, 0.04],
+      [29, 28, 84, 0.057],
+      [54, 38, 44, 0.065],
     ]) {
       const dest = this.at({ x, z }, this.bed);
       const s = m.synth,
@@ -105,6 +109,10 @@ export class StudioAudio {
       tone(id === 'click' ? 1860 : 760, 540, 0.06, 0.04, 0.04);
     }
     if (id === 'glove' || id === 'warning') {
+      if (id === 'warning') {
+        hit(134, 0.41, 0.31);
+        hit(3870, 0.36, 0.08);
+      }
       hit(1930, 0.19, 0.26);
       hit(2790, 0.21, 0.17, 0.18);
       tone(340, 514, 0.055, 0.18);
@@ -113,7 +121,10 @@ export class StudioAudio {
       tone(968, 968, 0.09, 0.15);
       tone(968, 968, 0.07, 0.19, 0.22);
     }
-    if (id === 'miss') tone(740, 128, 0.085, 0.55);
+    if (id === 'miss') {
+      hit(790, 0.29, 0.31);
+      hit(410, 0.31, 0.16, 0.17);
+    }
     if (id === 'seat') {
       tone(137, 69, 0.081, 0.98);
       hit(690, 0.15, 0.55);
@@ -142,9 +153,26 @@ export class StudioAudio {
       hit(3830, 0.35, 0.24);
       hit(961, 0.24, 0.078, 0.25);
     }
-    if (names[id] && this.game.settings.captions && distance(p, this.game.player.pos) < 12)
+    if (
+      (!this.game.entity?.contact || id === 'warning') &&
+      names[id] &&
+      this.game.settings.captions &&
+      distance(p, this.game.player.pos) < 12
+    )
       this.game.level.caption((replay ? '송출 · ' : '') + names[id], p);
   };
+  pulse(strength, tick) {
+    if (strength < 0.14 || tick < (this.nextPulse || 0)) return;
+    this.nextPulse = tick + Math.round(49 - strength * 24);
+    const { synth: s, now: t } = this.m;
+    for (const d of [0, 0.133])
+      s.tone(this.bed, t + d, {
+        f0: d ? 80 : 100,
+        f1: 38,
+        gain: strength * (d ? 0.086 : 0.138),
+        decay: 0.17,
+      });
+  }
   mute() {
     this.bed.gain.setTargetAtTime(0, this.m.now, 0.025);
   }

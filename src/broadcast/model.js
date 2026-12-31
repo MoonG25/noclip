@@ -46,7 +46,11 @@ export function makeActor(manager) {
     if (!paints.has(color))
       paints.set(
         color,
-        new T.MeshStandardMaterial({ color, roughness: 0.78, emissive: color === white ? 0x69655b : 0x020202 }),
+        new T.MeshStandardMaterial({
+          color,
+          roughness: 0.78,
+          emissive: color === white ? 0x69655b : 0x020202,
+        }),
       );
     const geo =
       shape === 'box'
@@ -146,21 +150,32 @@ export function makeActor(manager) {
     root.rotation.y = p.yaw + (manager ? 0 : Math.PI);
     const c = p.crouch || 0,
       lift = Math.max(p.raised || 0, p.attack || 0);
-    const walk = manager ? +['이동', '복귀', '수색'].includes(p.state) : p.walk;
+    const pace = manager ? Math.min(1, (p.pace || 0) / 5.5) : 0;
+    const walk = manager ? Math.min(1, pace * 2.3) : p.walk;
     const stride = Math.sin(p.phase) * walk;
     root.scale.set(1, manager ? 1.065 : 0.806, 1);
-    torso.position.y = 1 - 0.52 * c + 0.026 * Math.abs(stride);
-    torso.rotation.x = 0.13 * c + (p.attack || 0) * 0.42;
-    head.rotation.x = manager ? 0.18 - lift * 0.33 : p.pitch;
+    torso.position.y = 1 - 0.52 * c + (0.026 + pace * 0.035) * Math.abs(stride);
+    torso.rotation.x = 0.13 * c + pace * 0.31 + (p.attack || 0) * 0.42;
+    torso.rotation.y = pace * stride * 0.23;
+    head.rotation.y = -torso.rotation.y + (p.state === '확인' ? Math.sin(p.phase) * 0.47 : 0);
+    head.rotation.x = manager ? 0.18 - pace * 0.24 - lift * 0.33 : p.pitch;
     head.rotation.z = manager ? (p.state === '확인' ? 0.41 : 0.065) : 0;
     legs.forEach((leg, i) => {
       leg.position.y = 0.98 - 0.38 * c;
       leg.scale.y = 1 - 0.38 * c;
-      leg.rotation.x = (i ? 1 : -1) * 0.38 * stride;
+      leg.rotation.x = (i ? 1 : -1) * (0.38 + pace * 0.43) * stride;
       const { arm, elbow } = arms[i];
-      arm.rotation.x = manager ? (i ? -0.24 * stride : 0.3 * stride - 1.12 * lift) : -1.17;
+      arm.rotation.x = manager
+        ? i
+          ? -(0.24 + pace * 0.46) * stride
+          : (0.3 + pace * 0.4) * stride - 1.12 * lift
+        : -1.17;
       arm.rotation.z = manager && !i ? -0.15 - 0.3 * lift : 0;
-      elbow.rotation.x = manager ? (i ? -0.24 : -0.12 - 1.75 * lift + 1.45 * (p.attack || 0)) : -1.36;
+      elbow.rotation.x = manager
+        ? i
+          ? -0.24 - pace * 0.9
+          : -0.12 - pace * 0.75 * (1 - lift) - 1.75 * lift + 1.45 * (p.attack || 0)
+        : -1.36;
     });
     fingers.forEach((f, i) => (f.rotation.x = -2 * Math.min(1, Math.max(0, (p.clench || 0) * 5 - i)) * lift));
   }

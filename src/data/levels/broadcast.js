@@ -8,7 +8,7 @@ export const broadcast = {
   tape: {
     label: '04 심야 방송국',
     cover: 'assets/tape-4.jpg',
-    desc: '방송이 끝난 뒤에도 화면은 꺼지지 않았다. 시험 신호를 보내라.',
+    desc: '큐맨은 7초 전의 너를 본다. 흰 장갑이 뻗기 전에 꺾어라.',
     threat: '큐맨 · THE FLOOR MANAGER',
   },
   entity: { kind: 'cue' },

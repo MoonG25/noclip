@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { workshop } from './shop.js';
-import { timing } from './link.js';
+import { extension } from './extension.js';
 
 export function build(level) {
   const { root, plan, feeds, game } = level;
@@ -15,7 +15,6 @@ export function build(level) {
     pale = basic(0x9cbac5),
     green = basic(0x81ffbd);
   const lights = [],
-    switches = [],
     screens = [],
     doors = {};
   function light(x, y, z, color, power, range = 9) {
@@ -39,7 +38,8 @@ export function build(level) {
     feeds.add(id, x, y, z, w, angle);
     if ((z < 51 && z > 48) || z < 26) {
       box(...face(0, -w * 0.375 - 0.162, -0.28), w + 0.3, 0.092, 0.68, 'iron');
-      for (const side of [-1, 1]) box(...face(side * w * 0.36, -0.49 * w - 0.16, -0.33), 0.076, 0.26 * w, 0.32, ink);
+      for (const side of [-1, 1])
+        box(...face(side * w * 0.36, -0.49 * w - 0.16, -0.33), 0.076, 0.26 * w, 0.32, ink);
     }
     const tag = label(...face(0, w * 0.375 + 0.16, 0), w, 0.18, '동기화 중', '#10181c', '#b2eaff', angle);
     screens.push({ id, tag });
@@ -70,22 +70,11 @@ export function build(level) {
       for (let j = 0; j < 3; j++)
         box(u, 1.079, z + sign * (0.247 + j * 0.07), 0.052, 0.04, 0.05, j === 2 && i % 3 === 0 ? amber : ink);
     }
-    if (kind === 'bank') return;
-    const name = { test: '시험 송출', switch: '화면 전환', A: 'A  송 신', B: 'B  수 신' }[kind];
-    const panel = label(x, 1.285, face, w > 0.2 ? Math.min(1.58, w) : w, 0.42, name, '#122830', '#c8f1ff', rot);
-    box(x, 1.26, face - sign * 0.083, Math.min(1.65, w), 0.48, 0.16, ink);
-    box(x, 0.89, face + sign * 0.024, 0.68, 0.233, 0.052, steel);
-    for (let i = 0; i < 2; i++) box(x + (i ? 1 : -1) * 0.295, 0.89, face + sign * 0.065, 0.046, 0.046, 0.046, ink);
-    const key = box(x, 0.89, face + sign * 0.076, 0.56, 0.154, 0.13, basic(0xffcd6a));
-    key.userData.dynamic = true;
-    const bars = [];
-    for (let i = 0; i < timing.delay; i++)
-      bars.push(box(x + sign * (i - 3) * 0.12, 0.695, face + sign * 0.04, 0.084, 0.091, 0.036, basic(0x303733)));
-    switches.push({ kind, name, panel, key, bars, face, sign });
-    label(x, 1.76, z - 0.16 * sign, 1.55, 0.4, name, '#e3d5ae', '#1d201e', rot);
-    for (const s of [-1, 1])
-      rod([x + s * 0.67, 1, z - 0.18 * sign], [x + s * 0.67, 1.97, z - 0.18 * sign], 0.022, steel);
-    light(x, 1.95, face + sign * 0.48, 0x87dfff, 2, 4);
+    if (kind !== 'bank') {
+      const name = { test: '교내 방송', switch: 'CAM  /  현장', A: '중계동   ↑', B: '비상구   →' }[kind];
+      label(x, 1.28, face, 1.57, 0.37, name, '#122830', '#c8f1ff', rot);
+      box(x, 1.26, face - sign * 0.083, 1.65, 0.48, 0.16, ink);
+    }
   }
   const seat = new T.Group();
   root.add(seat);
@@ -94,7 +83,8 @@ export function build(level) {
       for (const j of [-1, 1])
         rod([x + i * 0.254, 0, z + j * 0.25], [x + i * 0.211, 0.51, z + j * 0.204], 0.022, steel, parent);
     box(x, 0.49, z, 0.545, 0.056, 0.504, 'wood', parent);
-    for (const i of [-1, 1]) rod([x + i * 0.21, 0.44, z - 0.21], [x + i * 0.21, 1, z - 0.29], 0.022, steel, parent);
+    for (const i of [-1, 1])
+      rod([x + i * 0.21, 0.44, z - 0.21], [x + i * 0.21, 1, z - 0.29], 0.022, steel, parent);
     box(x, 0.877, z - 0.282, 0.553, 0.225, 0.05, 'wood', parent).rotation.x = -0.11;
   }
   function cameraRig(x, y, z, angle, tripod = false) {
@@ -107,7 +97,8 @@ export function build(level) {
     rod(p(0, 0, 0.34), p(0, 0, 0.63), 0.17, ink);
     rod(p(0, 0, 0.631), p(0, 0, 0.65), 0.115, 0x405d68);
     box(...p(0, 0.29, -0.24), 0.3, 0.186, 0.28, ink).rotation.y = angle;
-    for (let i = 0; i < 7; i++) box(...p(0.249, 0.025, -0.32 + i * 0.048), 0.012, 0.164, 0.022, ink).rotation.y = angle;
+    for (let i = 0; i < 7; i++)
+      box(...p(0.249, 0.025, -0.32 + i * 0.048), 0.012, 0.164, 0.022, ink).rotation.y = angle;
     if (tripod) {
       rod([x, 0.55, z], [x, y - 0.1, z], 0.071, steel);
       for (let i = 0; i < 3; i++)
@@ -118,7 +109,7 @@ export function build(level) {
   box(12, -0.1, 30, 24, 0.2, 60, 'tile');
   box(12, 4.08, 51, 20, 0.16, 18, 'foam');
   box(12, 10, 32, 20, 0.22, 20, ink);
-  box(10, 5.87, 13, 16, 0.18, 24, ink);
+  box(13, 5.87, 13, 22, 0.18, 24, ink);
   for (let z = 42; z < 60; z += 2) box(12, 3.945, z, z >= 49 ? 10 : 20, 0.08, 0.07, steel);
   for (const o of plan.boxes) {
     const { x, z, w, d, h, kind: k } = o;
@@ -159,11 +150,13 @@ export function build(level) {
       rod([10.18, 1.11, 55.5], [10.18, 1.114, 55.5], 0.055, 0x37241b);
       box(10.62, 1.084, 55, 0.55, 0.275, 0.21, ink);
       label(10.62, 1.088, 55.11, 0.49, 0.205, '03:14', '#191f1a', '#ccefad');
-      label(9.6, 0.7, 55.84, 1.12, 0.39, '시청자 전화\n314호 · 무응답', '#e1cf92', '#38281c').rotation.z = -0.074;
+      label(9.6, 0.7, 55.84, 1.12, 0.39, '시청자 전화\n314호 · 무응답', '#e1cf92', '#38281c').rotation.z =
+        -0.074;
       screen(8.56, 1.49, 55.6, 1.07, 'desk', 0.28);
       light(8.85, 1.75, 56, 0x91daff, 3, 5);
       continue;
     }
+    if (['booth', 'news', 'reel'].includes(k)) continue;
     if (k === 'crate') {
       box(x, h / 2, z, w, h, d, 'iron');
       for (let j = 0; j < 3; j++) box(x, 0.25 + j * 0.72, z, w + 0.045, 0.085, d + 0.05, steel);
@@ -174,7 +167,16 @@ export function build(level) {
       box(x, h / 2, z, w, h, d, 'wood');
       box(x, 2.56, z + 0.16, w - 0.08, 3, 0.04, 'foam');
       box(x, 2.27, z + 0.21, 3.93, 1.93, 0.084, 'wood');
-      label(x, 2.27, z + 0.256, 3.8, 1.81, '3 학 년     2 반\n \n당번    1   2   3    _', '#233b31', '#afbaa7');
+      label(
+        x,
+        2.27,
+        z + 0.256,
+        3.8,
+        1.81,
+        '3 학 년     2 반\n \n당번    1   2   3    _',
+        '#233b31',
+        '#afbaa7',
+      );
       for (let i = -1; i <= 1; i++) {
         box(x + i * 1.73, 2, z - 0.212, 0.11, 4, 0.11, 'wood');
         rod([x + i * 1.73, 3.46, z - 0.26], [x + i * 1.73, 0.04, z - 1.76], 0.053, brass);
@@ -239,7 +241,7 @@ export function build(level) {
           z + s * 0.135,
           1.3,
           0.41,
-          k === 'exit' ? '방 음 전 실' : k === 'relay' ? '주 조 정 실' : '스튜디오 A',
+          k === 'exit' ? '중 계 복 도' : k === 'relay' ? '주 조 정 실' : '스튜디오 A',
           '#252c28',
           '#e4d2a4',
           s > 0 ? 0 : Math.PI,
@@ -279,18 +281,26 @@ export function build(level) {
   screen(15.94, 1.56, 49.91, 1.26, 'input');
   screen(8, 1.8, 49.94, 1.21, 'input');
   screen(7.64, 2.54, 43.48, 1.18, 'program');
-  screen(9.25, 2.54, 43.48, 1.18, 'standby');
+  screen(9.25, 2.54, 43.48, 1.18, 'input');
   screen(15.26, 1.96, 43.54, 1.18, 'desk');
   screen(16.75, 1.96, 43.54, 1.18, 'program');
   screen(X(7), 2.18, 25.77, 1.48, 'program', Math.PI);
   screen(X(7), 2.14, 5.51, 1.72, 'program');
-  screen(X(10), 1.76, 1.68, 2.12, 'program');
+  screen(X(10), 1.62, 1.69, 3.37, 'program');
   for (const x of [5.57, 18.32]) {
     box(x, 1.62, 43.39, 1.18, 3.24, 0.8, ink);
     for (let j = 0; j < 10; j++) {
       box(x, 0.29 + 0.295 * j, 43.816, 1.1, 0.24, 0.071, 'iron');
       for (let i = 0; i < 8; i++)
-        box(x - 0.42 + i * 0.116, 0.29 + 0.295 * j, 43.86, 0.063, 0.057, 0.03, rng.pick([green, ink, amber, steel]));
+        box(
+          x - 0.42 + i * 0.116,
+          0.29 + 0.295 * j,
+          43.86,
+          0.063,
+          0.057,
+          0.03,
+          rng.pick([green, ink, amber, steel]),
+        );
     }
   }
   label(12, 3.52, 42.91, 3.42, 0.44, 'STUDIO   A     /     공개 방송', '#15232a');
@@ -298,7 +308,7 @@ export function build(level) {
     box(x, 5.64, 42, 2, 5.2, 0.37, ink);
     label(x, 2.91, 42.21, 1.9, 0.34, '소품 통로  ↑');
   }
-  label(16, 1.29, 44, 2.45, 0.28, '회선 복구    /    −7초');
+  label(16, 1.29, 44, 2.45, 0.28, '자동 송출    /    −7초');
   for (let i = 0; i < 25; i++) {
     const h = 0.046 + 0.24 * Math.abs(Math.sin(i * 0.6) * Math.cos(i * 0.28));
     box(14.79 + i * 0.095, 0.96, 44, 0.039, h, 0.021, green);
@@ -398,26 +408,26 @@ export function build(level) {
   light(X(15), 3.45, 31, 0x98bbee, 17);
   for (const z of [37, 29]) for (const x of [4, 20]) lamp(x, z, z === 37, 3.82);
   label(X(18), 4.58, 36.1, 3.42, 1.7, 'A   /   01', '#131920', '#ccbd98');
-  for (let i = 0; i < 2; i++) {
-    const c = plan.cameras[i];
-    cameraRig(c.position.x, 3.24, c.position.z + 0.68, Math.PI);
+  for (const c of plan.cameras) {
+    const d = c.getWorldDirection(new T.Vector3());
+    cameraRig(c.position.x - d.x * 0.85, c.position.y, c.position.z - d.z * 0.85, Math.atan2(d.x, d.z));
   }
-  const tallies = plan.cameras
-    .slice(0, 2)
-    .map((c) => box(c.position.x, 3.51, c.position.z + 0.3, 0.26, 0.123, 0.162, basic(0x301f1f)));
+  const tallies = plan.cameras.map((c) =>
+    box(c.position.x, c.position.y + 0.33, c.position.z, 0.26, 0.123, 0.162, basic(0x301f1f)),
+  );
   for (const z of [23, 16, 8]) for (const x of [5.4, 13.2]) lamp(X(x), z, x > 10, 3.84);
   lamp(X(10), 3, true, 3.65);
   const workLamp = box(X(10), 3.15, 5.2, 1.58, 0.144, 0.09, basic(0x212821));
-  label(X(9.4), 2.64, 26.18, 2.7, 0.53, plan.side === 1 ? 'A   송신대   ↗' : '↖   A   송신대', '#203036');
-  label(X(9.4), 2.64, 25.81, 3.5, 0.47, 'A   송신  /  B   수신', '#203036', '#e8dec5', Math.PI);
+  label(X(9.4), 2.64, 26.18, 2.7, 0.53, plan.side === 1 ? '비상구   ↗' : '↖   비상구', '#203036');
+  label(X(9.4), 2.64, 25.81, 3.5, 0.47, 'STUDIO  A', '#203036', '#e8dec5', Math.PI);
   for (const [x, str] of [
     [4.93, '방음 통로'],
     [13.16, '촬영 통로'],
   ]) {
     for (const z of [20.85, 10.1]) {
       box(X(x), 3.1, z, 2.61, 0.53, 0.11, ink);
-      label(X(x), 3.1, z + 0.064, 2.56, 0.49, 'B  ↑   ' + str);
-      label(X(x), 3.1, z - 0.064, 2.56, 0.49, 'A  ↑   복귀', '#25251f', '#f3d9a1', Math.PI);
+      label(X(x), 3.1, z + 0.064, 2.56, 0.49, '↑   ' + str);
+      label(X(x), 3.1, z - 0.064, 2.56, 0.49, '스튜디오 A', '#25251f', '#f3d9a1', Math.PI);
     }
     for (let z = 9; z < 22; z += 1.35) {
       for (let i of [-1, 1])
@@ -435,8 +445,15 @@ export function build(level) {
       0.042,
     );
   }
-  label(X(8.83), 1.63, 21.17, 3.51, 0.61, plan.side === 1 ? '← 방음  /  B  /  촬영 →' : '← 촬영  /  B  /  방음 →');
-  label(X(8.83), 1.63, 9.83, 3.51, 0.61, '←   A   복 귀   →', '#242b29', '#e3d5b1', Math.PI);
+  label(
+    X(8.83),
+    1.63,
+    21.17,
+    3.51,
+    0.61,
+    plan.side === 1 ? '← 방음  /  출구  /  촬영 →' : '← 촬영  /  출구  /  방음 →',
+  );
+  label(X(8.83), 1.63, 9.83, 3.51, 0.61, '←   스튜디오   →', '#242b29', '#e3d5b1', Math.PI);
   // 화면 바깥으로 이어지는 작업선
   for (let i = 0; i < 4; i++)
     wire(
@@ -459,9 +476,17 @@ export function build(level) {
   box(curtain.x, 4.94, curtain.z, 4.76, 0.1, 0.28, ink);
   box(X(15.78), 2.45, curtain.z, 0.12, 4.9, 0.14, steel);
   for (const s of [-1, 1])
-    label(X(15.74), 1.62, curtain.z + s * 0.22, 0.81, 0.39, '방음막', '#cec4a2', '#22221f', s === 1 ? 0 : Math.PI);
-  const lever = box(X(8.1), 0.93, 7.27, 0.1, 0.56, 0.1, brass);
-  lever.userData.dynamic = true;
+    label(
+      X(15.74),
+      1.62,
+      curtain.z + s * 0.22,
+      0.81,
+      0.39,
+      '방음막',
+      '#cec4a2',
+      '#22221f',
+      s === 1 ? 0 : Math.PI,
+    );
   // 램프의 가는 먼지와 숨겨 둔 케이블, 세트 지지대
   for (const [x, z] of [
     [mx, 32.35],
@@ -475,7 +500,13 @@ export function build(level) {
     root.add(
       new T.Points(
         geo,
-        new T.PointsMaterial({ size: 0.012, color: 0xffe3ba, transparent: true, opacity: 0.18, depthWrite: false }),
+        new T.PointsMaterial({
+          size: 0.012,
+          color: 0xffe3ba,
+          transparent: true,
+          opacity: 0.18,
+          depthWrite: false,
+        }),
       ),
     );
   }
@@ -495,9 +526,9 @@ export function build(level) {
     );
   }
   label(X(7.6), 2.65, 26.18, 1.12, 0.48, '소품 02');
-  label(8.59, 3.58, 49.16, 2.47, 0.38, '제 1 시험 송출실');
-  label(16.23, 3.06, 43.59, 2.61, 0.29, '인계  /  문소리는 두 번 난다', '#cbbf99', '#342a22');
-  label(8.52, 3.565, 43.59, 3.11, 0.318, '진행 요원은 송출 화면만 본다', '#cbbf99', '#342a22');
+  label(8.59, 3.58, 49.16, 2.47, 0.38, '제 1 송출실');
+  label(16.23, 3.06, 43.59, 2.61, 0.29, '비상구  /  녹색 선을 따라가세요', '#cbbf99', '#342a22');
+  label(8.52, 3.565, 43.59, 3.11, 0.318, '7초 전의 화면을 보고 쫓아온다', '#cbbf99', '#342a22');
   for (const z of [34.7, 31.9, 29.3]) {
     const x = X(2.2);
     box(x, 1.18, z, 0.12, 2.36, 1.54, 'wood');
@@ -515,44 +546,10 @@ export function build(level) {
     );
   }
   const red = new T.Color(0xf33512);
-  const rings = level.desk.cards.map((c, i) => {
-    const mat = basic(0x464d48);
-    for (const [lane, { x, z }] of c.places.entries()) {
-      const pad = label(
-        x,
-        0.032,
-        z,
-        1.18,
-        0.53,
-        '0' + (i + 1) + '   ' + (c.crouch ? '착석' : '기립'),
-        '#25221b',
-        '#fff3cf',
-      );
-      pad.rotation.x = -Math.PI / 2;
-      const ring = mesh(root, new T.RingGeometry(0.87, 0.916, 48, 1, 0, Math.PI * 1.89), x, 0.028, z, mat);
-      ring.rotation.x = -Math.PI / 2;
-      for (const k of [-1, 1]) box(x + k * 0.69, 0.04, z, 0.033, 0.025, 0.41, mat);
-      if (lane === 0) {
-        const u = X(2.46);
-        box(u, 1.49, z - 0.48, 0.32, 0.62, 0.17, ink);
-        box(u, 1.78, z - 0.47, 0.24, 0.045, 0.21, mat);
-        label(u, 1.49, z - 0.38, 0.3, 0.37, '0' + (i + 1), '#141818', '#e6dab9');
-        rod([u, 0, z - 0.48], [u, 1.36, z - 0.48], 0.032, steel);
-        wire([
-          [u, 0.12, z - 0.48],
-          [u, 0.04, z + 0.31],
-          [x - 0.24 * plan.side, 0.02, z + 0.6],
-          [x, 0.02, z + 0.88],
-        ]);
-      }
-    }
-    return mat;
-  });
+  extension(plan, { feeds, box, rod, wire, label, shadow, halo, basic, screen, lamp, light, cameraRig });
   const call = label(X(3.44), 2.24, 26.33, 1.72, 0.46, '출연   3 명', '#2a211b', '#dbbe8b');
   rod([X(3.44), 2.45, 26.32], [X(3.44), 6.95, 26.32], 0.026, steel);
   box(X(3.44), 2.24, 26.22, 1.83, 0.58, 0.18, ink);
-  // The return monitor shares the program target. A suspended talkback drops
-  // into the spare position when the second slate closes.
   screen(X(4.94), 1.65, 33.2, 1.07, 'program', -plan.side * 0.61);
   rod([X(5.1), 2, 32.94], [X(5.1), 6.6, 32.94], 0.041, steel);
   const pendulum = new T.Group();
@@ -574,62 +571,33 @@ export function build(level) {
   return {
     mic,
     apply(frame, eye, history) {
-      const { open, door, unlocked, camera, press, pressed, signal, bars, status, testBars } = frame;
-      const { armed, count, shift } = frame.desk;
-      rings.forEach((m, i) =>
-        m.color.set(!armed ? 0x575852 : i < count ? 0x549380 : i === count ? 0xffcc70 : 0x5a5b52),
-      );
-      const twist = shift * shift * (3 - 2 * shift);
-      seat.rotation.y =
-        plan.side *
-        (count === 0 ? 0 : count === 1 ? twist * 1.32 : count === 2 ? 1.32 : count === 3 ? 1.32 + twist * 1.82 : 3.14);
-      const descent = count < 2 ? 0 : count === 2 ? twist : 1;
+      const { camera } = frame;
+      const descent = T.MathUtils.smoothstep(frame.tick, 430, 493);
+      seat.rotation.y = plan.side * descent * 2.72;
       const length = 1.16 + 2.21 * descent;
       boom.position.y = -length;
       cable.scale.y = length;
       cable.position.y = -length / 2;
       pendulum.rotation.z = descent * (game.settings.comfort ? 0.035 : 0.107) * Math.sin(frame.tick * 0.048);
-      filament.color.set(count >= 2 ? 0xff2109 : 0x381414);
-      recordLamp.color.set(count >= 2 ? 0xff2811 : 0x401810);
+      filament.color.set(descent > 0.5 ? 0xff2109 : 0x381414);
+      recordLamp.color.set(descent > 0.5 ? 0xff2811 : 0x401810);
       call.write(
-        count >= 3 ? '출연   3 명    /    04   수신' : '출연   3 명',
-        count >= 3 ? '#ffb7a1' : '#dbbe8b',
-        count >= 3 ? '#5a1614' : '#2a211b',
+        descent > 0.85 ? '출연   3 명    /    04   수신' : '출연   3 명',
+        descent > 0.85 ? '#ffb7a1' : '#dbbe8b',
+        descent > 0.85 ? '#5a1614' : '#2a211b',
       );
       for (const [key, on] of [
-        ['relay', open],
-        ['shutter', door],
-        ['exit', unlocked && !frame.closed],
+        ['relay', true],
+        ['shutter', true],
+        ['exit', true],
       ]) {
         doors[key].position.y = on ? 3.12 : 0;
         doors[key].lamp.material.color.set(on ? 0x9affe0 : 0x795335);
       }
-      slide.scale.x = 0.05 + 0.95 * frame.cover;
+      slide.scale.x = 0.05;
       slide.position.set(curtain.x + (plan.side * curtain.w * (1 - slide.scale.x)) / 2, 0, curtain.z);
-      workLamp.material.color.set(unlocked ? 0xffdfa2 : 0x212821);
-      lever.rotation.x = unlocked ? 1.16 : 0.15;
-      lever.position.y = unlocked ? 0.58 : 0.94;
+      workLamp.material.color.set(0x91ffbe);
       tallies.forEach((m, i) => m.material.color.set(i === camera ? 0xff2511 : 0x201c17));
-      for (const s of switches) {
-        const { kind, name, panel, key, face, sign } = s;
-        const pressedNow = press === kind && pressed;
-        key.position.z = face + sign * (pressedNow ? 0.012 : 0.076);
-        const on =
-          kind === 'test' ? testBars != null : kind === 'switch' ? camera === 0 : kind === 'A' ? signal : unlocked;
-        key.material.color.set(on ? 0x7fffc4 : 0xffbb52);
-        s.bars.forEach((m, i) => m.material.color.set(i < (kind === 'test' ? testBars : bars) ? 0xa4ffe5 : 0x353936));
-        panel.write(
-          kind === 'switch'
-            ? '● 입력 0' + (camera + 1)
-            : kind === 'test'
-              ? testBars == null
-                ? name
-                : testBars === timing.delay
-                  ? '출력  /  열림'
-                  : '입력  ' + testBars + ' / ' + timing.delay
-              : status,
-        );
-      }
       for (const { tag } of screens) tag.visible = !history;
       if (!history) {
         for (const { tag, id } of screens) {
@@ -641,24 +609,24 @@ export function build(level) {
               ? '입력  /  현장'
               : !past
                 ? '동기화 중'
-                : (id === 'desk' ? '교내 송출' : id === 'program' ? '● 송출 0' + (1 + index) : '대기 0' + (2 - index)) +
-                  '  −7초',
+                : (id === 'desk' ? '교내 송출' : '● 송출 ' + (1 + index)) + '  −7초',
             active && past ? '#fff6e1' : '#b2eaff',
             active && past ? '#921f14' : '#10181c',
           );
         }
       }
-      const list = lights.map((l) => ({ ...l, d: (l.x - eye.x) ** 2 + (l.z - eye.z) ** 2 })).sort((a, b) => a.d - b.d);
+      const list = lights
+        .map((l) => ({ ...l, d: (l.x - eye.x) ** 2 + (l.z - eye.z) ** 2 }))
+        .sort((a, b) => a.d - b.d);
       game.lights.lights.forEach((m, i) => {
         const l = list[i];
         m.position.set(l.x, l.y, l.z);
-        const fade = count === 0 ? 0 : count === 1 ? twist : 1;
+        const fade = descent;
         m.color.set(l.color);
         if (l.z === 29 && l.x === X(4)) m.color.lerp(red, 0.92 * descent);
         if (l.z === 32.35) m.color.lerp(red, fade * 0.83);
         m.distance = l.range;
-        m.intensity =
-          l.z === 3 && !unlocked ? 0 : l.power * (l.z >= 49 ? 0.82 : 1) * (l.z === 38 ? 1 - 0.69 * fade : 1);
+        m.intensity = l.power * (l.z >= 49 ? 0.82 : 1) * (l.z === 38 ? 1 - 0.69 * fade : 1);
       });
     },
   };

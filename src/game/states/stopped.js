@@ -57,7 +57,7 @@ export class Dead extends Stopped {
     const { entity } = this.game;
     const hint = {
       pinner: level.reason,
-      cue: level.link?.last ? '큐맨이 송출된 자리로 왔다. 화면에 찍혔다면 그 자리를 떠나라.' : '큐맨의 흰 장갑에 닿았다. 손을 들면 즉시 물러서라.',
+      cue: '큐맨은 7초 전 네가 달리던 길을 앞지른다. 흰 장갑을 들면 옆으로 꺾어라.',
       hound: entity.hearing?.count >= 2
         ? '긁는 소리가 나면 발을 멈춰라. 고개를 돌릴 때 [C]로 낮춰 옆길로 빠져라.'
         : '하운드가 발소리를 따라왔다. [C]로 몸을 낮추고 옆길로 빠져라.',
@@ -81,7 +81,7 @@ export class Dead extends Stopped {
     game.wakeAudio();
     game.audio.beds.setStatic(0, 0.1);
     flashlight.battery = Math.max(flashlight.battery, 60);
-    if (game.levelIndex === 5) {
+    if (game.levelIndex === 4 || game.levelIndex === 5) {
       flashlight.battery = 100;
       game.tape.elapsed = 0;
     }

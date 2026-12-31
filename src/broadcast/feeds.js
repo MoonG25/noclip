@@ -6,6 +6,7 @@ import { interval } from './link.js';
 export class Feeds {
   constructor(level) {
     this.lv = level;
+    this.closeup = new T.PerspectiveCamera();
     this.actor = makeActor(false);
     this.actor.root.visible = false;
     const torch = (this.torch = new T.SpotLight(0xfff1d6, 0, 12, 0.36, 0.9, 1.5));
@@ -21,7 +22,10 @@ export class Feeds {
       c.font = 'bold 31px sans-serif';
       c.fillText('동기화 중', 92, 130);
     });
-    this.sheet = new T.Mesh(new T.PlaneGeometry(0.31, 0.46), new T.MeshBasicMaterial({ map: sheetMap(), fog: false }));
+    this.sheet = new T.Mesh(
+      new T.PlaneGeometry(0.31, 0.46),
+      new T.MeshBasicMaterial({ map: sheetMap(), fog: false }),
+    );
     this.sheet.visible = false;
     level.game.camera.add(this.sheet);
     this.final = this.add('final', 0, 0, -0.52, 0.94);
@@ -83,6 +87,7 @@ export class Feeds {
       sheet = this.sheet.visible,
       prev = r.getRenderTarget();
     const flash = player.flashlight;
+    const far = scene.fog.far;
     try {
       this.screens.visible =
         this.sheet.visible =
@@ -96,12 +101,25 @@ export class Feeds {
           ref = id === 'final' && shot ? link.last || link.output : live ? link.input : link.output;
         if (!ref) continue;
         const insert = end && id === 'final' && game.state.drag;
-        const cam = id === 'desk' || live ? 2 : id === 'standby' ? 1 - ref.camera : ref.camera;
+        const cam = id === 'desk' || live ? 2 : ref.camera;
         const rt = this.targets.get(id);
-        const cameraView = insert ? plan.insert : plan.cameras[cam];
+        let cameraView = insert ? plan.insert : plan.cameras[cam];
         const serial = Math.floor(ref.tick / interval) + ':' + (insert ? 'insert' : cam);
         if (rt.serial === serial) continue;
+        // 송출이 이미 본 피사체에 한해서만 같은 렌즈 위치에서 확대한다.
+        // 촬영 판정용 카메라와 원본 포즈는 건드리지 않는다.
+        const zoom = !insert && ref.seen && (id === 'program' || id === 'final');
+        if (zoom) {
+          const p = ref.p;
+          const close = this.closeup.copy(cameraView);
+          const range = Math.hypot(close.position.x - p.x, close.position.z - p.z);
+          close.lookAt(p.x, 1.05 - 0.39 * p.crouch, p.z);
+          close.fov = Math.min(close.fov, T.MathUtils.radToDeg(2 * Math.atan2(2.15, range)));
+          close.updateProjectionMatrix();
+          cameraView = close;
+        }
         rt.serial = serial;
+        rt.sampleTick = ref.tick;
         this.actor.root.visible = !insert;
         this.actor.apply(ref.p);
         const p = ref.p;
@@ -113,7 +131,9 @@ export class Feeds {
           .add(new T.Vector3(0, 0, -1).applyEuler(new T.Euler(p.pitch, p.yaw, 0, 'YXZ')));
         entity.mesh.visible = !insert;
         entity.rig.apply(ref.e);
-        view.apply(ref, cameraView.position, true);
+        view.apply(ref, zoom ? p : cameraView.position, true);
+        // 장거리 중계 렌즈의 대비는 게임 카메라와 별도로 유지한다.
+        scene.fog.far = zoom ? 85 : far;
         r.setRenderTarget(rt);
         r.render(scene, cameraView);
         for (const m of id === 'final' ? [this.final] : this.screens.children) {
@@ -121,6 +141,7 @@ export class Feeds {
         }
       }
     } finally {
+      scene.fog.far = far;
       r.setRenderTarget(prev);
       this.actor.root.visible = false;
       this.torch.visible = false;
