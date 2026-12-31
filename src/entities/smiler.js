@@ -1,4 +1,5 @@
 // LEVEL 3 · 허물 (THE MOLT)
+import { watchEdge, edgeWaypoint } from './pursuit.js';
 import { startHunt, hunt } from '../horror/creatures/moltHunt.js';
 import * as THREE from 'three';
 import { Entity, CHASE } from './entity.js';
@@ -10,7 +11,7 @@ const _v = new THREE.Vector3();
 
 export class Molt extends Entity {
   get awakeMessage() {
-    return '허물  ·  불빛 끝에 누군가 서 있다';
+    return '불빛 끝에 누가 서 있다.';
   }
 
   // 길을 찾을 때 켜진 등 아래 칸은 지나지 않는다
@@ -46,6 +47,8 @@ export class Molt extends Entity {
     this.charge = 0;
     this.tripped = false;
     this.shedReady = false;
+    this.edgeMark = this.edgeRoute = null;
+    this.edgeUsed = false;
     this.peel = 0;
     this.grips.forEach(resetGrip);
     this.head.position.y = .996;
@@ -81,6 +84,7 @@ export class Molt extends Entity {
   _think(dt, context, ev) {
     const { level, player, time, camera } = context;
     if (this.shedReady) {
+      this.edgeMark = this.edgeRoute = null;
       hunt(this, dt, context, ev);
       return;
     }
@@ -127,6 +131,20 @@ export class Molt extends Entity {
       this._goInvestigate(player.pos.x, player.pos.z, level);
     }
 
+    if (this.state !== CHASE || this.fleeing) {
+      this.edgeMark = this.edgeRoute = null;
+      if (this.state !== CHASE) this.edgeUsed = false;
+    } else if (!sees || !playerLit) {
+      this.edgeMark = null;
+      if (sees) this.edgeRoute = null;
+    } else if (!this.edgeUsed) {
+      this.edgeRoute = watchEdge(this, level, this.lastSeen, dt);
+      if (this.edgeRoute) {
+        this.edgeUsed = true;
+        this.path = [];
+        this.bypass = null;
+      }
+    }
     let target = null;
     let speed = cfg.wander;
     this.lurking = false;
@@ -147,13 +165,20 @@ export class Molt extends Entity {
         this.lostT += dt;
         if (this.lostT > 6) {
           this._goSearch(level.cellAt(this.lastSeen.x, this.lastSeen.z), 10);
+          this.edgeUsed = false;
+          this.edgeRoute = null;
           ev.push('lost');
         }
       }
       if (this.state === CHASE) {
         const tgt = sees ? player.pos : this.lastSeen;
         const [tx, ty] = level.cellAt(tgt.x, tgt.z);
-        if (level.isLit(tx, ty)) {
+        const edge = edgeWaypoint(this, level, tgt, dt);
+        if (edge) {
+          target = edge;
+          this.lurking = sees && Math.hypot(edge.x-this.pos.x, edge.z-this.pos.z) < .32;
+        }
+        else if (level.isLit(tx, ty)) {
           // 불빛 속으로는 못 들어간다: 바로 바깥 어둠까지 와서, 가장자리에 붙어 기다린다
           this.repath -= dt;
           if (this.repath <= 0) {

@@ -15,9 +15,9 @@ export class TapeShelf {
   render(progress, archive) {
     const cards = this.levels.map((level, i) => (i > progress.unlocked ? lockedCard(level) : openCard(level, i, progress)));
     cards.push(archive.length < 4
-      ? noSignal(`<b>CH 04</b> · 복원 ${archive.length}/4`, '네 곳에 남은 녹음 원본을 회수하면 재생할 수 있다.')
+      ? noSignal(`<b>CH 04</b> · 원본 ${archive.length}/4`, '각 구역에서 원본 테이프를 하나씩 회수하세요.')
       : { cover: '<img src="assets/horror/wordmark.svg" alt="">', label: '무인 녹화',
-          meta: '<b>CH 04</b> · 복원 완료', hover: '<p>카메라를 의자 위에 두고 모두 나갔다.</p>' });
+          meta: '<b>CH 04</b> · 복구 완료', hover: '<p>네 채널을 시간순으로 재생합니다.</p>' });
     this.row.innerHTML = cards.map(cardHTML).join('');
     this.screens = $$('canvas', this.row).map((canvas) => {
       const context = canvas.getContext('2d');
@@ -38,7 +38,7 @@ export class TapeShelf {
 }
 
 function openCard({ code, subtitle, tape }, i, { best, clears, seen }) {
-  const record = best[i] ? `최고 기록 ${recordText(best[i])} · 클리어 ${clears[i]}회` : '아직 끝까지 녹화하지 못했다';
+  const record = best[i] ? `최고 기록 ${recordText(best[i])} · 탈출 ${clears[i]}회` : '탈출 기록 없음';
   return {
     cover: `<img src="${tape.cover}" alt=""><span class="rec"><i>●</i> REC</span>`,
     label: tape.label,
@@ -61,7 +61,7 @@ const noSignal = (meta, hover) => ({
   meta,
   hover: `<p>${hover}</p>`,
 });
-const lockedCard = ({ code }) => noSignal(`<b>${code}</b> · 잠김`, '이전 테이프를 끝까지 녹화하면 재생할 수 있습니다.');
+const lockedCard = ({ code }) => noSignal(`<b>${code}</b> · 잠김`, '이전 구역을 탈출하면 열립니다.');
 
 const cardHTML = ({ locked, cover, label, meta, hover }, i) =>
   `<button class="tape${locked ? ' locked' : ''}" data-index="${i}">` +

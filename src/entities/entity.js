@@ -168,7 +168,8 @@ export class Entity {
       speed = this.cfg.wander * 1.2;
       this.searchT -= dt;
       if (!this.path.length && this.pauseT <= 0) {
-        const c = level.randomCellAround(...this.searchCenter, 0, 2, this.passable(level));
+        const pick = level.randomCellAround(...this.searchCenter, 0, 2, this.passable(level));
+        const c = this._firstSearch?.(pick) ?? pick;
         this.path = level.findPath(ex, ey, ...c, this.passable(level));
         this.pauseT = Math.random() * 1.5;
       }

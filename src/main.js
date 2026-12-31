@@ -16,9 +16,12 @@ $('opt-mic').addEventListener('change', async ({ target }) => {
   if (!target.checked) return;
   try {
     await game.enableMic();
+    target.checked = true;
+    target.disabled = true;
+    target.previousElementSibling.querySelector('small').textContent = '사용 중 · 새로고침하면 마이크가 꺼집니다.';
   } catch {
     target.checked = false;
-    alert('마이크를 사용할 수 없습니다.');
+    alert('마이크를 켜지 못했습니다. 사이트 권한과 입력 장치를 확인하세요. 마이크 없이도 플레이할 수 있습니다.');
   }
 });
 

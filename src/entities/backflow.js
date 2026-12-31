@@ -26,11 +26,41 @@ export class Backflow extends Entity {
     this.wakeT = this.dryT = this.climbT = this.stroke = this.brace = 0;
     this.goalCell = -1;
     this.route = [];
+    this._clearFork();
     this.swim = true;
     this.jointTime = 0;
   }
 
   hear() { return false; }
+
+  _clearFork() {
+    this.fork = null;
+    this.channelUsed = false;
+  }
+
+  // 물속 갈림길에서 A → B → A가 되풀이될 때만 동점인 최단 경로를 고정한다.
+  _steadyFork(from, cell, grid, route) {
+    const next = route.at(-1);
+    if (next == null || this.phase || !this.swim || this.reaction > 0) return;
+    let fork = this.fork;
+    if (!fork || fork.from !== from) {
+      this.fork = {from, next, turns: 0, previous: -1, until: this.wakeT + 1.6};
+      return;
+    }
+    if (next === fork.next) return;
+    fork.turns = fork.previous === next && this.wakeT <= fork.until ? fork.turns+1 : 0;
+    if (fork.turns >= 5 && !this.channelUsed) {
+      const alternative = grid.findPath(fork.next,cell,this.wet,[]);
+      if (alternative.length && alternative.length+1 === route.length) {
+        this.channelUsed = true;
+        route.splice(0,route.length,...alternative,fork.next);
+        return;
+      }
+    }
+    fork.previous = fork.next;
+    fork.next = next;
+    fork.until = this.wakeT + 1.6;
+  }
 
   // 수면을 깨기 전까지는 같은 수조 안에서 몇 칸 떨어진 자리를 찾는다.
   _surface(cell, player, events) {
@@ -80,6 +110,7 @@ export class Backflow extends Entity {
     const phase = this.progress >= .78 ? 2 : this.progress >= .5 ? 1 : 0;
     if (phase === this.phase) return;
     this.phase = phase;
+    this._clearFork();
     this.goalCell = -1;
     if (this.disturbed) events.push(phase === 1 ? 'bank' : 'surge');
   }
@@ -91,6 +122,7 @@ export class Backflow extends Entity {
     const from = grid.cellAt(pos.x,pos.z);
     if (cell !== this.goalCell || (this.repath -= dt) <= 0) {
       grid.findPath(from, cell, phase ? null : this.wet, route);
+      if (cell !== this.goalCell) this._steadyFork(from,cell,grid,route);
       this.goalCell = cell;
       this.repath = .37;
     }
@@ -164,7 +196,10 @@ export class Backflow extends Entity {
       this.state = CHASE;
       this._pursue(dt,player,cell,events);
     } else {
-      if (this.chasing) events.push('lost');
+      if (this.chasing) {
+        events.push('lost');
+        this._clearFork();
+      }
       this.state = WANDER;
       this.dryT += dt;
       this.speed = 0;

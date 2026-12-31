@@ -23,7 +23,7 @@ const controls = [
   ['display', 'quality', '화질', 'select'],
   ['display', 'vhs', 'VHS 필터'],
   ['display', 'impact', '점프스케어 화면 효과'],
-  ['display', 'reduceFlash', '섬광 감소', 'checkbox'],
+  ['display', 'reduceFlash', '섬광 감소<small>고장 난 등도 덜 깜박입니다.</small>', 'checkbox'],
 ];
 
 export function setupOptions(settings) {

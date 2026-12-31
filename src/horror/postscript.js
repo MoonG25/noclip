@@ -22,7 +22,7 @@ export function postscript({ level, stage, camera, audio, lights, entity, vhs, s
       if (replay) {
         title.textContent = cut === 4 ? '■ STOP' : '▶ PLAY';
         sub.textContent = 'CH 0' + Math.min(4, cut + 1) + '  /  무인 녹화';
-        story.textContent = fragments[cut] || '1996년 10월 15일 오전 3시 15분\n\n수거한 카메라에는 테이프가 없었다.';
+        story.textContent = fragments[cut] || '수거 기록   1996. 10. 15.   03:15\n\n카메라 안에 테이프가 없었다.';
       }
       audio.cue(cut === 4 ? 'rewind' : 'tick', tx, tz, 0.8);
       vhs.setImpact(0.45);

@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NOCLIP</title>
-    <meta name="description" content="1996년 10월 15일, 폐교 지하에서 발견된 마지막 테이프. 끝없이 이어지는 백룸 어딘가에서 무언가가 듣고, 보고 있습니다. 브라우저에서 바로 플레이." />
+    <meta name="description" content="1996년 10월 15일, 폐교 지하. 촬영팀이 발을 멈춘 뒤에도 한 걸음이 더 녹음됐다. 캠코더로 출구를 찾는 1인칭 생존 공포 게임." />
     <meta name="theme-color" content="#000000" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <!-- 링크 공유 미리보기 -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="NOCLIP" />
     <meta property="og:title" content="NOCLIP · 브라우저 백룸 공포게임" />
-    <meta property="og:description" content="1996년 10월 15일, 폐교 지하에서 발견된 마지막 테이프. 끝없이 이어지는 백룸 어딘가에서 무언가가 듣고, 보고 있습니다. 브라우저에서 바로 플레이." />
+    <meta property="og:description" content="1996년 10월 15일, 폐교 지하. 촬영팀이 발을 멈춘 뒤에도 한 걸음이 더 녹음됐다. 캠코더로 출구를 찾는 1인칭 생존 공포 게임." />
     <meta property="og:url" content="https://noclip1996.vercel.app/" />
     <meta property="og:image" content="https://noclip1996.vercel.app/og.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
     <meta property="og:locale" content="ko_KR" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="NOCLIP · 브라우저 백룸 공포게임" />
-    <meta name="twitter:description" content="1996년 10월 15일, 폐교 지하에서 발견된 마지막 테이프. 끝없이 이어지는 백룸 어딘가에서 무언가가 듣고, 보고 있습니다. 브라우저에서 바로 플레이." />
+    <meta name="twitter:description" content="1996년 10월 15일, 폐교 지하. 촬영팀이 발을 멈춘 뒤에도 한 걸음이 더 녹음됐다. 캠코더로 출구를 찾는 1인칭 생존 공포 게임." />
     <meta name="twitter:image" content="https://noclip1996.vercel.app/og.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,7 +45,7 @@
     <link rel="modulepreload" href="src/world/level.js" />
   </head>
   <body>
-    <canvas id="game"></canvas>
+    <canvas id="game" aria-label="NOCLIP 게임 화면"></canvas>
 
     <div id="hud" class="hidden">
       <div class="hud-tl">
@@ -68,8 +68,8 @@
       <div id="crosshair"></div>
       <div id="stamina"><div id="stamina-fill"></div></div>
       <div id="prompt"></div>
-      <div id="cue" role="status"></div>
-      <div id="message"></div>
+      <div id="cue" role="status" aria-label="소리와 방향"></div>
+      <div id="message" role="status"></div>
       <!-- 캠코더 오디오 레벨: 지금 내가 내는 소리의 크기 -->
       <div id="audio-meter"><span>AUDIO</span><div class="segs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em id="mic-tag" class="hidden">● MIC</em></div>
     </div>
@@ -101,7 +101,7 @@
         <h1 class="logo"><img src="assets/horror/wordmark.svg" alt="NOCLIP"></h1>
         <p class="menu-sub">폐교 지하 실종 사건 &nbsp; ─ &nbsp; 회수 영상 01</p>
         <nav class="menu-list" data-list="title">
-          <button class="mi hidden" data-action="continue" id="mi-continue"><span class="ko">이어서 녹화</span><em id="mi-continue-tag">CONTINUE</em></button>
+          <button class="mi hidden" data-action="continue" id="mi-continue"><span class="ko">최근 연 구역부터</span><em id="mi-continue-tag">CONTINUE</em></button>
           <button class="mi" data-action="new" id="btn-start"><span class="ko">새 녹화</span><em>NEW TAPE</em></button>
           <button class="mi" data-action="tapes"><span class="ko">테이프 선택</span><em>VHS TAPES</em></button>
           <button class="mi" data-action="settings"><span class="ko">설정</span><em>SETTINGS</em></button>
@@ -132,7 +132,7 @@
         </div>
         <div class="tab-body" data-body="game">
           <label class="row"><span>마우스 감도</span><input type="range" data-setting="sens" min="0.4" max="2.5" step="0.1" /></label>
-          <label class="row"><span>마이크 사용<small>실제로 소리를 내면 그것이 듣는다</small></span><input type="checkbox" id="opt-mic" class="toggle" /></label>
+          <label class="row"><span>마이크 사용<small>주변 소리에 적이 반응합니다. 끄려면 페이지를 새로고침하세요.</small></span><input type="checkbox" id="opt-mic" class="toggle" /></label>
         </div>
         <div class="tab-body hidden" data-body="audio">
           <label class="row"><span>음량</span><input type="range" data-setting="volume" min="0" max="1" step="0.05" /></label>
@@ -145,10 +145,10 @@
             <span>이동</span><b>W A S D</b>
             <span>시점</span><b>마우스</b>
             <span>달리기</span><b>SHIFT</b>
-            <span>웅크리기</span><b>C</b>
+            <span>웅크리기</span><b>C / 왼쪽 Ctrl</b>
             <span>손전등</span><b>F</b>
             <span>줍기 · 상호작용</span><b>E</b>
-            <span>목표 신호 탐색 · 소음 발생</span><b>V</b>
+            <span>목표 탐색 · 풀룸 밖에서는 소음 발생</span><b>V</b>
             <span>일시정지</span><b>ESC</b>
           </div>
         </div>
@@ -158,11 +158,11 @@
 
     <div id="dlg-insert" class="dialog hidden">
       <div class="band">
-        <h3>INSERT TAPE?</h3>
+        <h3>녹화를 시작할까요?</h3>
         <p class="dlg-tape" id="dlg-tape">TAPE 0 · 로비</p>
         <div class="yn" data-list="yn">
-          <button class="mi-yn" data-yn="no">NO</button>
-          <button class="mi-yn" data-yn="yes">YES</button>
+          <button class="mi-yn" data-yn="no">취소</button>
+          <button class="mi-yn" data-yn="yes">시작</button>
         </div>
       </div>
     </div>
@@ -173,7 +173,7 @@
     <section id="screen-pause" class="screen hidden">
       <div class="panel">
         <h2>❚❚ PAUSE</h2>
-        <p class="sub">클릭하면 녹화를 이어갑니다</p>
+        <p class="sub">빈 곳을 클릭해도 계속할 수 있습니다</p>
         <div class="settings">
           <label><span>마우스 감도</span><input type="range" data-setting="sens" min="0.4" max="2.5" step="0.1" /></label>
           <label><span>음량</span><input type="range" data-setting="volume" min="0" max="1" step="0.05" /></label>
@@ -199,7 +199,7 @@
         <h2>■ STOP</h2>
         <p class="sub">96–1015 &nbsp; / &nbsp; 테이프 회수 완료</p>
         <p class="story" id="end-text"></p>
-        <button id="btn-again" class="btn">● 처음부터</button>
+        <button id="btn-again" class="btn">■ 타이틀로</button>
       </div>
     </section>
 
@@ -212,16 +212,16 @@
         el.classList.remove('hidden');
         el.innerHTML =
           '<div>테이프를 재생할 수 없습니다</div>' +
-          '<small>인터넷 연결을 확인하고 새로고침해 주세요.<br>WebGL을 지원하는 데스크톱 브라우저(Chrome · Edge · Firefox)가 필요합니다.</small>' +
+          '<small>페이지를 새로고침해 주세요. 계속 실패하면 파일과 연결 상태를 확인하세요.<br>WebGL을 지원하는 데스크톱 브라우저(Chrome · Edge · Firefox)가 필요합니다.</small>' +
           (detail ? '<code>' + String(detail).replace(/[<>&]/g, '') + '</code>' : '');
       };
       window.addEventListener('error', function (e) {
         window.__bootFail(e.message);
       });
       setTimeout(function () {
-        window.__bootFail('timeout');
+        window.__bootFail('불러오는 데 시간이 오래 걸립니다.');
       }, 20000);
     </script>
-    <script type="module" src="src/main.js" onerror="__bootFail('module load failed')"></script>
+    <script type="module" src="src/main.js" onerror="__bootFail('게임 파일을 불러오지 못했습니다.')"></script>
   </body>
 </html>

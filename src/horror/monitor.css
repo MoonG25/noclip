@@ -181,9 +181,23 @@
 #screen-pause .panel {
   margin: auto;
 }
+#note-text, #message, #cue, #tc-hint, .tape .hover, .story, .row small {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+#screen-title .menu-sub { letter-spacing: .09em; }
+#screen-title .mi { width: clamp(265px,23vw,360px); }
+#screen-settings .row:has(#opt-mic) { grid-template-columns: 1fr auto; }
+#screen-settings .row small { line-height: 1.55; }
+#screen-settings .keys { overflow-wrap: anywhere; }
+#message { bottom: 21%; width: max-content; max-width: 60vw; }
+#tc-hint { text-align: center; max-width: 90vw; }
 #cue {
   position: absolute;
-  bottom: 11%;
+  bottom: 14%;
+  max-width: 52vw;
+  text-align: center;
   left: 50%;
   transform: translateX(-50%);
   padding: 0.45em 1em;
@@ -210,6 +224,8 @@
 #screen-dead .story {
   color: #f4f1e6;
 }
+#screen-end, #screen-dead { overflow-y: auto; }
+#screen-end .panel, #screen-dead .panel { margin-block: auto; }
 #screen-end {
   background: linear-gradient(0deg, #080806f9, #070704ca);
 }

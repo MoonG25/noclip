@@ -24,10 +24,10 @@ const REACTIONS = {
     audio.cue('gasp', entity.pos.x, entity.pos.z);
     if (entity.surfaced) return;
     entity.surfaced = true;
-    hud.message(entity.phase ? '역류가 깨어났다. 물 밖까지 따라온다!' : '물살이 다가온다. 타일 위로 올라가!', 3);
+    hud.message(entity.phase ? '역류가 깨어났다. 물 밖까지 따라온다!' : '물살이 다가온다. 마른 타일로 올라가!', 3);
   },
   bank({ hud }) {
-    hud.message('수조 가장자리에 손가락이 걸렸다.', 3);
+    hud.message('수조 끝에 손이 보인다. 거리를 벌려!', 3);
   },
   surge({ hud }) {
     hud.message('손 짚는 소리가 빨라진다. 빛까지 뛰어!', 3);
@@ -140,13 +140,13 @@ export class Simulation {
     this.noise = Math.max(this.noise, loud);
     audio.sfx.footstep(level.surfaceAt(x, z), loud);
     level.ripple(x, z, 0.5 + loud, 0.2 + loud * 0.4);
-    this._makeNoise(loud * 17);
+    this.game.entity.hear(x, z, loud * 17, level, 'step');
   }
 
   hintLurking() {
     if (this.lurkHinted) return;
     this.lurkHinted = true;
-    this.game.hud.message('그것이 불빛 가장자리에서 기다린다', 4);
+    this.game.hud.message('불빛 끝에서 웃음소리가 난다', 4);
   }
 
   // ---------- 전원 ----------
@@ -183,7 +183,7 @@ export class Simulation {
     this.dreadT = DREAD_EVERY;
     this._makeNoise(999);
     fx.glitch = 0.5;
-    hud.message('그것이 당신을 느낀다');
+    hud.message('정신력 위태 · 소음 발생');
   }
 
   // 플레이어가 실제로 낸 소리도 들린다

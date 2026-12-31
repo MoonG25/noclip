@@ -61,13 +61,13 @@ export const classroom = {
       }
       const chalk = 'rgba(235,240,230,0.85)';
       s.at(70, 110, -0.03, () => s.text('1996. 10. 15  (화)', 0, 0, `bold 54px ${KO_FONT}`, chalk));
-      s.text('주번: 3-2', 760, 70, `40px ${KO_FONT}`, chalk);
+      s.text('3학년 2반', 760, 70, `40px ${KO_FONT}`, chalk);
       s.text('x² + 2x − 15 = 0', 90, 200, `40px ${KO_FONT}`, chalk);
       for (let i = 0; i < 4; i++) {
         const x = 470 + (rng.next() - 0.5) * 20;
-        s.text('나가게 해줘  나가게 해줘  나가게 해줘', x, 170 + i * 42, `30px ${KO_FONT}`, 'rgba(235,240,230,0.55)');
+        s.text('나가게 해 줘  나가게 해 줘  나가게 해 줘', x, 170 + i * 42, `30px ${KO_FONT}`, 'rgba(235,240,230,0.55)');
       }
-      s.text('떠들지 마시오', 90, 320, `bold 46px ${KO_FONT}`, 'rgba(255,190,190,0.7)');
+      s.text('복도에서는 조용히', 90, 320, `bold 46px ${KO_FONT}`, 'rgba(255,190,190,0.7)');
       s.grain(14);
       s.outline('#6b4a2b', 22, 0, 0, 1024, 384); // 나무 테두리
     },
@@ -120,7 +120,7 @@ export const classroom = {
       const papers = [
         ['가정통신문', '#ece6d2'],
         ['급식 안내', '#f3e7a8'],
-        ['3-2 청소당번', '#dfe9f0'],
+        ['3-2 청소 당번', '#dfe9f0'],
         ['분실물', '#f1d9d9'],
         ['', '#ece6d2'],
       ];

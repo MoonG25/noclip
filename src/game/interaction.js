@@ -8,7 +8,7 @@ const DOOR_REACH = 1.7;
 const VIEW_COS = 0.82;
 
 const LABELS = {
-  tape: '녹음 원본 회수',
+  tape: '원본 테이프 회수',
   fuse: '퓨즈 줍기',
   key: '열쇠 줍기',
   battery: '건전지 줍기',
@@ -51,7 +51,7 @@ export function findTarget({ grid, items, exit }, camera) {
 export function promptFor(target, { level, goal }) {
   if (!target) return '';
   if (target !== level.exit) return `[E] ${LABELS[target.type]}`;
-  return target.unlocked ? '[E] 비상구 열기' : `잠겨 있다 — ${goal.tally}`;
+  return target.unlocked ? '[E] 비상구 열기' : `비상구 잠김 · ${goal.tally}`;
 }
 
 // 소모품의 효과
@@ -64,7 +64,7 @@ const CONSUME = {
     player.sanity = Math.min(1, player.sanity + 0.45);
     player.stamina = 1;
     player.exhausted = false;
-    hud.message('아몬드 워터. 머리가 조금 맑아진다');
+    hud.message('아몬드 워터 · 정신력과 체력 회복');
   },
 };
 
@@ -112,7 +112,7 @@ function collect({ goal, audio, hud }) {
   goal.collect();
   if (goal.complete) {
     audio.sfx.unlock();
-    hud.message('어딘가에서 전원이 들어오는 소리가 났다.\n비상구로 가라.', 5);
+    hud.message('잠금이 풀렸다. 비상구로 가라.', 5);
   } else if (goal.item === 'breaker' && goal.have === 2) {
     hud.message('차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
   } else hud.message(goal.collected);

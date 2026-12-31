@@ -108,15 +108,15 @@ export class Director {
       this.audio.cue(key, e.pos.x, e.pos.z);
     }
     const label = {
-      chase: '급격히 가까워지는 소리',
+      chase: '갑자기 가까워지는 소리',
       listen: '딸깍거림',
       wakeTrail: '다가오는 물살',
       palm: '젖은 손바닥이 타일을 짚는 소리',
       climb: '수조 밖으로 물이 쏟아지는 소리',
       lurk: '억누른 웃음',
-      peel: '무언가 천천히 찢어지는 소리',
+      peel: '천천히 찢어지는 소리',
       flee: '멀어지는 마찰음',
-      step: { hound: '손바닥이 바닥을 짚는 소리', doll: '도자기 발소리', molt: '이 부딪치는 소리' }[e.cfg.kind],
+      step: { hound: '손바닥이 바닥을 짚는 소리', doll: '도자기 발소리', molt: '이빨 부딪치는 소리' }[e.cfg.kind],
     }[key];
     if (label && e.dist < 25) this.caption(label, e.pos, ['step','wakeTrail','palm'].includes(key) ? 2 : 3);
   }

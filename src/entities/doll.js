@@ -14,7 +14,7 @@ const _d = new THREE.Vector3();
 
 export class Doll extends Entity {
   get awakeMessage() {
-    return '…어딘가에서 오르골 소리가 들리기 시작했다';
+    return '오르골이 돌기 시작했다.';
   }
 
   constructor(materials) {
@@ -33,6 +33,8 @@ export class Doll extends Entity {
     this.tiltT = 2;
     this.detent = -1;
     this.observed = false;
+    this.aisleUsed = false;
+    this.aisle = null;
     this.seenT = 0;
     this.latch.rotation.z = 0;
     this.body.rotation.set(0, 0, 0);
@@ -114,6 +116,8 @@ export class Doll extends Entity {
       }
     } else ({ target, speed } = this._routine(dt, level, player, ex, ey));
 
+    if (this.state !== CHASE || sees || observed) this.aisle = null;
+    if (this.state !== CHASE) this.aisleUsed = false;
     const moving = this._move(dt, level, target, speed, player.pos, !observed);
     if (moving) this._footstep(dt, this.state === CHASE ? 0.9 : 1.2, ev);
     // 벽 너머로는 잡지 못한다

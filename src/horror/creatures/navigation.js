@@ -94,6 +94,31 @@ function detour(level, origin, end) {
 
 export function nextWaypoint(entity, level, target, dt) {
   const p = entity.pos;
+  // 마지막 목격 지점이 두 칸 이내라면 책상 사이의 실제 통로를 한 번만 확인한다.
+  // 관찰 중에는 _move가 이 함수를 호출하지 않는다.
+  if (entity.cfg.kind === 'doll' && entity.chasing && entity.lostT > 0) {
+    const goal = entity.lastSeen;
+    if (!entity.aisleUsed && Math.hypot(p.x-goal.x,p.z-goal.z) < 2*level.S && !clear(level,p,goal)) {
+      entity.aisleUsed = true;
+      const path = detour(level,p,goal);
+      if (path.length && Math.hypot(path[0].x-goal.x,path[0].z-goal.z) < .32) {
+        entity.aisle = path;
+        entity.bypass = null;
+      }
+    }
+    const path = entity.aisle;
+    if (path) {
+      // 같은 책상의 양쪽을 번갈아 택하지 않고, 통과할 수 있는 모퉁이부터 따라간다.
+      if (clear(level,p,goal)) return goal;
+      while (path.length && Math.hypot(path.at(-1).x-p.x,path.at(-1).z-p.z) < .08) path.pop();
+      for (let i = Math.max(0,path.length-14); i < path.length; i++) {
+        if (!clear(level,p,path[i])) continue;
+        path.length = i+1;
+        return path[i];
+      }
+      entity.aisle = null;
+    }
+  }
   if (clear(level, p, target)) {
     entity.bypass = null;
     return target;

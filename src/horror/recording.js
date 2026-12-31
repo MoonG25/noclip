@@ -3,13 +3,13 @@ import { Director, direction } from './director/index.js';
 import { contactPose } from './creatures/contact.js';
 
 export const fragments = [
-  '녹음 일지   03:11\n\n핀 마이크 세 개를 나눠 줬다.\n남은 한 개는 314호 빈 의자에 올려뒀다.',
-  '출석 확인   03:12\n\n아무도 없는 교실에서 네 번째 채널이 열렸다.\n내 이름을 부르고, 내 목소리로 대답했다.',
-  '수중 녹음   03:13\n\n마이크 네 개가 다 젖었다.\n의자는 아직 지하에 있다.',
+  '녹음 일지   03:11\n\n핀 마이크 세 개를 나눠 줬다.\n4번은 314호 빈 의자에 뒀다.',
+  '출석 확인   03:12\n\n4번에서 내 이름을 불렀다.\n대답도 내 목소리였다.',
+  '수중 녹음   03:13\n\n네 채널에 다 물소리가 난다.\n4번은 의자에 두고 왔는데.',
   '전력 점검   03:14\n\n세 명 다 승강기에 탔다.\n우리가 떠나는 장면은 누가 찍었지.',
 ];
 const cuts = [
-  '어디선가 네 번째 마이크가 켜졌다.',
+  '녹음 끝에 의자 끄는 소리가 났다.',
   '녹음 끝에 출석을 부르는 소리가 남았다.',
   '물이 빠지자 의자 하나가 드러났다.',
   '마지막 장면에서 빈 의자가 카메라를 향해 돌아섰다.',
@@ -90,12 +90,12 @@ export class Recording extends Director {
         localStorage.setItem('noclip.recovery', JSON.stringify(this.archive));
       } catch {}
     }
-    return 'CH 0' + (i + 1) + '  /  ' + this.archive.length + ' of 4\n' + fragments[i];
+    return 'CH 0' + (i + 1) + '  /  원본 회수 ' + this.archive.length + '/4\n' + fragments[i];
   }
   ending(progress) {
     const count = this.archive.length;
     const replay = progress.clears[3] > 1 ? '\n재생할 때마다 승강기가 한 층 더 내려간다.' : '';
-    return '복원한 채널 ' + count + '/4\n\n' + cuts[count] + replay;
+    return '복구한 채널 ' + count + '/4\n\n' + cuts[count] + replay;
   }
   // 현재 칸에서 가장 가까운 목표까지 꺾이는 첫 통로에서 대답이 들린다.
   scan() {
@@ -116,10 +116,10 @@ export class Recording extends Director {
     this.audio.cue('rewind', p.pos.x, p.pos.z, 0.57);
     this.audio.cue(lv.exit.unlocked ? 'slam' : ['tick', 'metal', '', 'hiss'][g.levelIndex], at.x, at.z);
     this.hud.message(
-      'CH 04   /   ' +
+      (lv.exit.unlocked ? '비상구' : lv.theme.goal.name) + '  /  ' +
         direction(p, lv, at) +
         '  ·  ' +
-        (path.length > 9 ? '멀다' : path.length > 3 ? '가까워진다' : '바로 근처다'),
+        (path.length > 9 ? '멀다' : path.length > 3 ? '가깝다' : '바로 근처다'),
       2.4,
     );
     g.sim.noise = Math.max(g.sim.noise, 0.61);
@@ -131,7 +131,7 @@ export class Recording extends Director {
     const { game: g, player: p, lv } = this;
     if (!this.hinted && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.messageT <= 0) {
       this.hinted = true;
-      this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 신호 탐색  ·  되감는 소리가 난다', 4.5);
+      this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 방향 확인 · 되감는 소리 주의', 4.5);
     }
     if (lv.wrap && this.settings.captions && this.time >= this.captionUntil) this.caption('물속 음악', lv.exit, 0, 1);
     if (g.levelIndex === 1 && p.flashOn && this.time > this.resonance) {

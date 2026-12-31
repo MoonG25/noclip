@@ -74,7 +74,7 @@ export class Menu {
     const { unlocked } = this.progress;
     if (name === 'title') {
       setHidden($('mi-continue'), unlocked < 1);
-      $('mi-continue-tag').textContent = `CONTINUE · TAPE ${unlocked}`;
+      $('mi-continue-tag').textContent = `LEVEL ${unlocked}`;
     } else if (name === 'tapes') {
       this.shelf.render(this.progress, this.archive);
       this._bindPointer('tapes', LISTS.tapes());
