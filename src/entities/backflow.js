@@ -4,6 +4,7 @@ import { Entity, CHASE, WANDER } from './entity.js';
 import { buildBackflow, swimPose } from './bodies/backflow.js';
 import { angleLerp, approach } from '../core/math.js';
 import { WALL } from '../world/grid.js';
+import { WaterTrail } from './waterTrail.js';
 import { WATER_Y } from '../world/water.js';
 
 const headAt = new Vector3();
@@ -27,6 +28,8 @@ export class Backflow extends Entity {
     this.goalCell = -1;
     this.route = [];
     this._clearFork();
+    this.trail = new WaterTrail();
+    this.dip = 0;
     this.swim = true;
     this.jointTime = 0;
   }
@@ -110,6 +113,11 @@ export class Backflow extends Entity {
     const phase = this.progress >= .78 ? 2 : this.progress >= .5 ? 1 : 0;
     if (phase === this.phase) return;
     this.phase = phase;
+    if (this.trail.dive) {
+      this.reaction = Math.max(this.reaction, .8);
+      events.push('wakeTrail');
+    }
+    this.trail = new WaterTrail();
     this._clearFork();
     this.goalCell = -1;
     if (this.disturbed) events.push(phase === 1 ? 'bank' : 'surge');
@@ -120,6 +128,18 @@ export class Backflow extends Entity {
     const { level, pos, route, phase } = this;
     const { grid } = level;
     const from = grid.cellAt(pos.x,pos.z);
+    const trail = this.trail;
+    const { flank } = trail;
+    if (flank) {
+      const crossing = from === flank.from || from === flank.side &&
+        grid.distance(pos.x, pos.z, flank.x, flank.z) > .12;
+      if (trail.time < flank.until && crossing &&
+          (cell === flank.cell || cell === grid.neighbor(flank.cell, flank.dir))) {
+        return this._advance(dt, flank.x, flank.z, events);
+      }
+      trail.flank = null;
+      this.goalCell = -1;
+    }
     if (cell !== this.goalCell || (this.repath -= dt) <= 0) {
       grid.findPath(from, cell, phase ? null : this.wet, route);
       if (cell !== this.goalCell) this._steadyFork(from,cell,grid,route);
@@ -140,6 +160,12 @@ export class Backflow extends Entity {
         if (d>=2 && Math.abs(pos.x-x)>.18) z = grid.centerZ(from);
       }
     }
+    this._advance(dt, x, z, events);
+  }
+
+  _advance(dt, x, z, events) {
+    const { level, pos, phase } = this;
+    const { grid } = level;
     const dx = grid.deltaX(x-pos.x), dz = grid.deltaZ(z-pos.z);
     const d = Math.hypot(dx,dz);
     if (d < .001) return;
@@ -184,6 +210,7 @@ export class Backflow extends Entity {
     if (inWater && !this.phase && this.dryT && this.active &&
         grid.distances(cell,this.wet)[grid.cellAt(pos.x,pos.z)] < 0) this.hide();
     if (!this.disturbed) return events;
+    this.trail.time += dt;
     const track = inWater || this.phase>0;
     if (!this.active && track) this._surface(cell,player,events);
     if (!this.active) return events;
@@ -191,6 +218,8 @@ export class Backflow extends Entity {
     this.travel = 0;
     this.wakeT += dt;
     if (track) {
+      if (this.swim && inWater && this.phase < 2) this.trail.swim(this, cell, player.pos, events);
+      else this.trail.flank = this.trail.sample = null;
       if (this.dryT > .24) this.reaction = Math.max(this.reaction, .72);
       this.dryT = 0;
       this.state = CHASE;
@@ -198,12 +227,20 @@ export class Backflow extends Entity {
     } else {
       if (this.chasing) {
         events.push('lost');
+        this.trail.leave(this, events);
         this._clearFork();
       }
       this.state = WANDER;
       this.dryT += dt;
-      this.speed = 0;
-      if (this.dryT >= 1.24) { this.hide(); return events; }
+      const pocket = this.trail.dive;
+      if (pocket) this._advance(dt, pocket.x, pocket.z, events);
+      else this.speed = 0;
+      if (this.dryT >= 1.24) {
+        this.trail.dive = null;
+        this.dip = 0;
+        this.hide();
+        return events;
+      }
     }
     this.swim = level.isWaterAt(pos.x,pos.z);
     if (this.climbT > 0) {
@@ -216,7 +253,9 @@ export class Backflow extends Entity {
     } else if (!this.swim || this.travel || !track) {
       this.ashore = approach(this.ashore,this.swim ? 0 : 1,dt,7);
     }
-    const submerge = 1-smoothstep(this.wakeT,.09,1.18)+smoothstep(this.dryT,.22,1.21);
+    const dive = this.trail.dive;
+    this.dip = dive ? smoothstep(this.dryT, 0, .42) : Math.max(0, this.dip - dt * 2);
+    const submerge = Math.max(this.dip, 1 - smoothstep(this.wakeT, .09, 1.18) + smoothstep(this.dryT, .22, 1.21));
     if (this.brace && !this.climbT) {
       this.brace += dt;
       if (this.brace > 1.62) this.brace = 0;
@@ -234,7 +273,7 @@ export class Backflow extends Entity {
     if (this.swim && (events.includes('surface') || events.includes('wakeTrail') || events.includes('climb'))) {
       level.ripple(nearX,nearZ,1.72,.84);
     }
-    if (track && (inWater || !this.swim) && this.reaction<=0 && !this.climbT && this.los && this.dist<.83 &&
+    if (track && !dive && !this.dip && (inWater || !this.swim) && this.reaction<=0 && !this.climbT && this.los && this.dist<.83 &&
         !level.hitsCollider((nearX+player.pos.x)/2,(nearZ+player.pos.z)/2,.07)) events.push('caught');
     return events;
   }

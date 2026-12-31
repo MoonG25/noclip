@@ -5,11 +5,12 @@
 import { MathUtils } from 'three';
 import { Entity, WANDER, CHASE, SEARCH } from './entity.js';
 import { buildHound, HIPS } from './bodies/hound.js';
-import { contactCheck } from '../horror/creatures/navigation.js';
+import { contactCheck, clear } from '../horror/creatures/navigation.js';
 import { listenPose, release } from '../horror/creatures/houndAnatomy.js';
 
 import { wrapAngle as wrap } from '../core/math.js';
 
+import { HoundTrail, runningStep } from './houndTrail.js';
 import { nextPassage } from './pursuit.js';
 
 export class Hound extends Entity {
@@ -33,7 +34,8 @@ export class Hound extends Entity {
     this.ear = this.doubleTake = this.listenAge = this.hairLag = 0;
     this.scentT = 0;
     this.fold = 0;
-    this.huntTarget = null;
+    this.huntTarget = this.lead = null;
+    this.trail = new HoundTrail();
     this.foot = this.heading = null;
     this.trailUsed = false;
     this.hips.rotation.set(0, 0, 0);
@@ -55,7 +57,18 @@ export class Hound extends Entity {
     ev.push('listen');
   }
 
+  _goSearch(cell, time, pause) {
+    super._goSearch(cell, time, pause);
+    this.trail.begin(this.level, cell, this.heading, this.lead);
+  }
+
   _firstSearch(pick) {
+    const route = this.trail?.choose(this.level, this.pos, pick);
+    if (route) {
+      this.heading = null;
+      this.trailUsed = true;
+      return route;
+    }
     if (!this.heading || this.trailUsed) return;
     const [x,y] = this.searchCenter, [nx,ny] = this.heading;
     this.heading = null;
@@ -76,7 +89,9 @@ export class Hound extends Entity {
     const foot = source === 'step' ? {x, z, age: 0} : null;
     this.heading = foot && this.foot && this.foot.age <= .85
       ? nextPassage(level, this.foot, foot) : null;
+    this.lead = this.heading ? runningStep(level, this.foot, foot) : null;
     this.foot = foot;
+    this.trail.watch = null;
     // 가까운 소리거나 이미 뭔가 들은 상태면 곧장 달려든다
     if (d < eff * 0.55 || this.state !== WANDER) {
       if (this.state !== CHASE) {
@@ -97,9 +112,12 @@ export class Hound extends Entity {
   }
 
   _think(dt, { level, player, time, camera }, ev) {
+    const trail = this.trail;
+    trail.time += dt;
+    trail.protect = Math.max(0, trail.protect - dt);
     if (this.foot) {
       this.foot.age += dt;
-      if (this.foot.age > 2.8 && this.chasing) this.foot = this.heading = null;
+      if (this.foot.age > 2.8 && this.chasing) this.foot = this.heading = this.lead = null;
     }
     this.listenT -= dt;
     const [ex, ey] = level.cellAt(this.pos.x, this.pos.z);
@@ -124,8 +142,10 @@ export class Hound extends Entity {
         this._listen(h.x + Math.sin(this.yaw), h.z + Math.cos(this.yaw), 2.4, ev);
         ev.push('lost');
       } else {
+        const cut = this.lead && this.foot.age < .38 && d > 3.5 && d < 10 &&
+          clear(level, this.pos, this.lead);
         const direct = d < 6 && level.lineOfSight(this.pos.x, this.pos.z, h.x, h.z);
-        target = this._chaseTarget(dt, level, ex, ey, h, direct);
+        target = this._chaseTarget(dt, level, ex, ey, cut ? this.lead : h, cut || direct);
       }
     } else {
       // 배회하다 가끔 멈춰 귀를 기울인다
@@ -133,17 +153,32 @@ export class Hound extends Entity {
         this.pauseT = 2 + Math.random() * 2;
         this._listen(this.pos.x + Math.sin(this.yaw + 1), this.pos.z + Math.cos(this.yaw + 1), this.pauseT, ev);
       }
+      if (this.state === SEARCH) {
+        trail.remember(level.grid.index(ex, ey));
+        const at = trail.watch;
+        if (at && this.listenT <= 0 && this.searchT > 1.4 &&
+            Math.hypot(at.x - this.pos.x, at.z - this.pos.z) < .5) {
+          trail.watch = null;
+          const origin = level.center(...this.searchCenter);
+          this._listen(origin.x, origin.z, 1.1, ev);
+          trail.protect = 1.65;
+          this.pauseT = 1.1;
+        }
+      }
       ({ target, speed } = this._routine(dt, level, player, ex, ey));
     }
 
     if (this.state === WANDER) {
-      this.foot = this.heading = null;
+      this.foot = this.heading = this.lead = null;
       this.trailUsed = false;
     }
+    if (this.state !== SEARCH) trail.watch = null;
     const moving = this._move(dt, level, target, speed, null, this.listenT <= 0);
     if (moving) this._footstep(dt, this.state === CHASE ? 1.3 : 0.8, ev);
     // 벽 너머로는 잡지 못한다
-    contactCheck(this, level, player, ev, this.listenT <= 0, this.chasing ? 0.9 : 0.66);
+    const takingCover = trail.watch && Math.hypot(this.pos.x - trail.watch.x, this.pos.z - trail.watch.z) < 1.2;
+    const ready = !takingCover && this.listenT <= 0 && trail.protect <= 0;
+    contactCheck(this, level, player, ev, ready, this.chasing ? 0.9 : 0.66);
     this._animate(dt, time, moving);
   }
 
