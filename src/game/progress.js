@@ -13,7 +13,8 @@ export class Progress {
   recordClear(index, seconds, total) {
     this.clears[index] = (this.clears[index] || 0) + 1;
     if (!this.best[index] || seconds < this.best[index]) this.best[index] = Math.round(seconds);
-    this.unlocked = Math.max(this.unlocked, Math.min(index + 1, total - 1));
+    // 선택 테이프 기록은 본편의 이어하기 위치를 올리지 않는다.
+    if (index < total) this.unlocked = Math.max(this.unlocked, Math.min(index + 1, total - 1));
     this.seen[index] = true;
     writeJSON(KEY, this);
   }

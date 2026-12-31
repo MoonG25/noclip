@@ -242,7 +242,11 @@
   text-shadow: 0 1px 5px black;
   color: var(--fg);
 }
-.tape[data-index='4'] .cover img {
+@media (min-width:761px) {
+  #tapes-row { gap: min(1.5vw, 25px) }
+  #tapes-row .tape { width: min(14vw, 29vh, 218px) }
+}
+.tape[data-index='5'] .cover img {
   object-fit: contain;
   padding: 10%;
   background: #171614;

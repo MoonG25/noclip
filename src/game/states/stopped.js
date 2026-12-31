@@ -56,6 +56,7 @@ export class Dead extends Stopped {
     audio.voice.setMood(false, false);
     const { entity } = this.game;
     const hint = {
+      cue: level.link?.last ? '큐맨이 송출된 자리로 왔다. 화면에 찍혔다면 그 자리를 떠나라.' : '큐맨의 흰 장갑에 닿았다. 손을 들면 즉시 물러서라.',
       hound: '하운드가 발소리를 따라왔다. [C]로 몸을 낮추고 옆길로 빠져라.',
       doll: '인형에 빛을 비춰라. 눈을 떼지 말고 뒷걸음쳐라.',
       backflow: entity.phase ? '물 밖에서도 쫓아온다. 음악이 선명해지면 빛으로 달려라.' : '물에 들어가면 역류가 깨어난다. 마른 길을 찾아라.',
@@ -78,7 +79,7 @@ export class Dead extends Stopped {
     game.audio.beds.setStatic(0, 0.1);
     flashlight.battery = Math.max(flashlight.battery, 60);
     game.begin(game.levelIndex, game.level.seed);
-    game.entity.grace += Math.min(12, game.deaths * 3);
+    if (game.levelIndex < LEVELS.length) game.entity.grace += Math.min(12, game.deaths * 3);
     game.input.lock();
   }
 }

@@ -71,7 +71,7 @@ export class Menu {
     showScreen(`screen-${name}`);
     setHidden($('osd'), false);
     this.mode(SCREENS[name].mode);
-    const { unlocked } = this.progress;
+    const unlocked = Math.min(this.progress.unlocked, this.lastStory);
     if (name === 'title') {
       setHidden($('mi-continue'), unlocked < 1);
       $('mi-continue-tag').textContent = `LEVEL ${unlocked}`;
@@ -126,7 +126,7 @@ export class Menu {
   }
 
   _run(action) {
-    if (action === 'continue') return this._ask(this.progress.unlocked);
+    if (action === 'continue') return this._ask(Math.min(this.progress.unlocked, this.lastStory));
     if (action === 'new') return this._ask(this.defaultTape);
     this.sound('uiSelect');
     this.show(action);

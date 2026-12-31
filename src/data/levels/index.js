@@ -5,4 +5,8 @@ import { classrooms } from './classrooms.js';
 import { poolrooms } from './poolrooms.js';
 import { station } from './station.js';
 
+import { broadcast } from './broadcast.js';
+
+// LEVELS는 본편 진행과 원본 복구에만 쓴다.
 export const LEVELS = [lobby, classrooms, poolrooms, station];
+export const TAPES = [...LEVELS, broadcast];

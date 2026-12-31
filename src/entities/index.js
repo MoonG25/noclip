@@ -4,7 +4,9 @@ import { Hound } from './hound.js';
 import { Doll } from './doll.js';
 import { Molt } from './smiler.js';
 
-const KINDS = { hound: Hound, doll: Doll, molt: Molt, backflow: Backflow };
+import { CueMan } from '../broadcast/manager.js';
+
+const KINDS = { cue: CueMan, hound: Hound, doll: Doll, molt: Molt, backflow: Backflow };
 
 export class EntityRoster {
   constructor(scene, materials) {

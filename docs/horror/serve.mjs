@@ -1,13 +1,20 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', jpg: 'image/jpeg', svg: 'image/svg+xml' };
+const types = {
+  wav: 'audio/wav',
+  js: 'text/javascript',
+  css: 'text/css',
+  html: 'text/html',
+  jpg: 'image/jpeg',
+  svg: 'image/svg+xml',
+};
 const port = Number(process.argv[2] || 8765);
 http
   .createServer(async (req, res) => {
     let path = req.url.split('?')[0].slice(1) || 'index.html';
     if (
       path.includes('..') ||
-      !/^(index\.html|style\.css|favicon\.svg|og\.jpg|(src|assets)\/[\w/.-]+\.(js|css|jpg|svg))$/.test(path)
+      !/^(index\.html|style\.css|favicon\.svg|og\.jpg|(src|assets)\/[\w/.-]+\.(js|css|jpg|svg|wav))$/.test(path)
     ) {
       res.writeHead(404).end();
       return;

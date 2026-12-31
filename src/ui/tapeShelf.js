@@ -13,7 +13,10 @@ export class TapeShelf {
   }
 
   render(progress, archive) {
-    const cards = this.levels.map((level, i) => (i > progress.unlocked ? lockedCard(level) : openCard(level, i, progress)));
+    const cards = this.levels.map((level, i) => {
+      const locked = level.after != null ? !(progress.clears[level.after] > 0) : i > progress.unlocked;
+      return locked ? lockedCard(level) : openCard(level, i, progress);
+    });
     cards.push(archive.length < 4
       ? noSignal(`<b>CH 04</b> · 원본 ${archive.length}/4`, '각 구역에서 원본 테이프를 하나씩 회수하세요.')
       : { cover: '<img src="assets/horror/wordmark.svg" alt="">', label: '무인 녹화',
@@ -61,7 +64,7 @@ const noSignal = (meta, hover) => ({
   meta,
   hover: `<p>${hover}</p>`,
 });
-const lockedCard = ({ code }) => noSignal(`<b>${code}</b> · 잠김`, '이전 구역을 탈출하면 열립니다.');
+const lockedCard = ({ code, after }) => noSignal(`<b>${code}</b> · 잠김`, after != null ? '전기 설비실 탈출 후 공개됩니다.' : '이전 구역을 탈출하면 열립니다.');
 
 const cardHTML = ({ locked, cover, label, meta, hover }, i) =>
   `<button class="tape${locked ? ' locked' : ''}" data-index="${i}">` +

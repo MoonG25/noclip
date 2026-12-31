@@ -4,7 +4,8 @@ import { createMonitor } from '../horror/monitor.js';
 // 게임 전체를 엮는 곳: 무대·플레이어·엔티티·소리·화면을 만들고, 상태(states)를 바꿔 가며 매 프레임을 돌린다.
 import { showScreen } from '../core/dom.js';
 import { randomSeed } from '../core/rng.js';
-import { LEVELS } from '../data/levels/index.js';
+import { Broadcast, AirState, CutState, SignOff } from '../broadcast/session.js';
+import { LEVELS, TAPES } from '../data/levels/index.js';
 import { EntityRoster } from '../entities/index.js';
 import { Player } from '../player/player.js';
 import { LightRig } from '../world/lightRig.js';
@@ -52,12 +53,13 @@ export class Game {
     this.settings = new Settings(() => this._applySettings());
     this.hud = new Hud();
     this.menu = new Menu({
-      levels: LEVELS,
+      levels: TAPES,
+      lastStory: LEVELS.length - 1,
       archive: this.archive,
       onInsert: () => this.input.lock(),
       onArchive: () => this.go('ending', true),
       progress: this.progress,
-      defaultTape: Math.min(LEVELS.length - 1, tape),
+      defaultTape: tape === LEVELS.length ? (test ? tape : 0) : Math.min(LEVELS.length - 1, tape),
       quick: test,
       onStart: (index) => this.record(index),
       onInput: () => this.wakeAudio(),
@@ -66,6 +68,9 @@ export class Game {
       glitch: (pulse, hold) => this.fx.kick(pulse, hold),
     });
     this.states = createStates(this);
+    this.states.air = new AirState(this);
+    this.states.cut = new CutState(this);
+    this.states.signOff = new SignOff(this);
     this.state = this.states.title;
     this.mode = 'title';
     this.input = new Input(canvas, this, test);
@@ -109,6 +114,11 @@ export class Game {
     this.levelT = 0;
     this.fx.fade = 0;
     this.fx.glitch = 0.8;
+    if (this.level instanceof Broadcast) {
+      this.hud.titleCard(this.level.theme);
+      this.go('air');
+      return;
+    }
     this.sim.start();
     this.hud.titleCard(this.level.theme);
     this.go('playing');
@@ -126,7 +136,15 @@ export class Game {
       stage.scene.remove(this.level.root);
       this.level.dispose();
     }
-    const theme = LEVELS[index];
+    const theme = TAPES[index];
+    if (theme.after != null) {
+      this.levelIndex = index;
+      this.goal = { have: 0 };
+      this.level = this.recording = new Broadcast(this, theme, seed);
+      this.level.mount();
+      this._applySettings();
+      return;
+    }
     const level = new Level(theme, seed, this.materials);
     this.level = level;
     this.levelIndex = index;
@@ -209,8 +227,10 @@ export class Game {
   render() {
     this.monitor?.before();
     if (this.state.live) this.level.updateView(this.camera.position, this.level.theme.fog.far + 8);
+    this.level.feeds?.draw(this);
     this.stage.render(this.state.live);
-    this.audio?.follow(this.camera, this.entity);
+    if (this.level instanceof Broadcast) this.level.listen();
+    else this.audio?.follow(this.camera, this.entity);
     this.monitor?.after();
   }
 
