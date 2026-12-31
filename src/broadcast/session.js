@@ -406,7 +406,7 @@ export class AirState extends TapeState {
     }
   }
   leave() {
-    this.game.level.desk.el.hidden = true;
+    if (this.game.level.desk) this.game.level.desk.el.hidden = true;
     this.game.hud.prompt('');
   }
 }

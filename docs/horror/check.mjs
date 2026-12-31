@@ -182,10 +182,10 @@ try {
   assert.equal(await run(() => !!__noclip.game.postscript), true);
   await page.click('#btn-again');
   await page.click('[data-action=tapes]');
-  assert.equal(await page.locator('#tapes-row .tape').count(), 6);
+  assert.equal(await page.locator('#tapes-row .tape').count(), await run(() => __noclip.menu.levels.length + 1));
   assert.equal(await page.locator('.tape[data-index="4"].locked').count(), 0);
-  assert.match(await page.innerText('.tape[data-index="5"]'), /무인 녹화/);
-  await page.click('.tape[data-index="5"]');
+  assert.match(await page.innerText('.tape[data-archive]'), /무인 녹화/);
+  await page.click('.tape[data-archive]');
   assert.equal(
     await run(() => {
       __noclip.game.postscript(24);

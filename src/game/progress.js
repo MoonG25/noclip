@@ -7,6 +7,10 @@ export class Progress {
   constructor() {
     // seen: 그 테이프의 엔티티를 직접 겪었는지 (잡히거나 끝까지 녹화하면 기록된다)
     Object.assign(this, readJSON(KEY, { unlocked: 0, best: {}, clears: {}, seen: {} }));
+    for (const key of ['best', 'seen', 'clears']) {
+      if (!this[key] || typeof this[key] !== 'object') this[key] = {};
+    }
+    this.unlocked ??= 0;
   }
 
   // 레벨을 빠져나왔을 때: 클리어 횟수·최고 기록을 남기고 다음 테이프를 연다

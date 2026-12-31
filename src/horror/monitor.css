@@ -243,10 +243,13 @@
   color: var(--fg);
 }
 @media (min-width:761px) {
-  #tapes-row { gap: min(1.5vw, 25px) }
-  #tapes-row .tape { width: min(14vw, 29vh, 218px) }
+  #tapes-row .sleeve-top { letter-spacing: .04em; font-size: clamp(7px,.68vw,10px); }
+  #tapes-row .label { margin-inline: 0; padding-inline: 5px; text-align: center; }
+  #tapes-row .hand { font-size: clamp(8px,.85vw,15px); white-space: normal; }
+  #tapes-row { gap: min(1.1vw, 21px) }
+  #tapes-row .tape { width: min(12.05vw, 26vh, 215px) }
 }
-.tape[data-index='5'] .cover img {
+.tape[data-archive] .cover img {
   object-fit: contain;
   padding: 10%;
   background: #171614;

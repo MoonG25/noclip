@@ -103,6 +103,7 @@ export class Menu {
     const items = LISTS[list]();
     const at = (i + items.length) % items.length;
     this.focus[list] = at;
+    if (list === 'tapes') items[at]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     items.forEach((el, k) => el.classList.toggle(list === 'tabs' ? 'active' : 'focus', k === at));
     if (list !== 'tabs') return;
     for (const body of $$('.tab-body')) setHidden(body, body.dataset.body !== items[at].dataset.tab);

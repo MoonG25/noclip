@@ -1,5 +1,6 @@
 // 테이프 선택 화면의 카드들. 잠긴 테이프에는 노이즈가 흐른다
 import { $, $$ } from '../core/dom.js';
+import { available } from '../data/levels/index.js';
 import { recordText } from '../core/tapeClock.js';
 
 const NOISE_MS = 66; // 노이즈를 다시 그리는 간격
@@ -14,7 +15,7 @@ export class TapeShelf {
 
   render(progress, archive) {
     const cards = this.levels.map((level, i) => {
-      const locked = level.after != null ? !(progress.clears[level.after] > 0) : i > progress.unlocked;
+      const locked = level.after != null ? !available(progress, level) : i > progress.unlocked;
       return locked ? lockedCard(level) : openCard(level, i, progress);
     });
     cards.push(archive.length < 4
@@ -22,6 +23,7 @@ export class TapeShelf {
       : { cover: '<img src="assets/horror/wordmark.svg" alt="">', label: '무인 녹화',
           meta: '<b>CH 04</b> · 복구 완료', hover: '<p>네 채널을 시간순으로 재생합니다.</p>' });
     this.row.innerHTML = cards.map(cardHTML).join('');
+    this.row.lastElementChild.dataset.archive = 'true';
     this.screens = $$('canvas', this.row).map((canvas) => {
       const context = canvas.getContext('2d');
       const image = context.createImageData(canvas.width, canvas.height);
@@ -64,7 +66,7 @@ const noSignal = (meta, hover) => ({
   meta,
   hover: `<p>${hover}</p>`,
 });
-const lockedCard = ({ code, after }) => noSignal(`<b>${code}</b> · 잠김`, after != null ? '전기 설비실 탈출 후 공개됩니다.' : '이전 구역을 탈출하면 열립니다.');
+const lockedCard = ({ code, after }) => noSignal(`<b>${code}</b> · 잠김`, after === 4 ? '심야 방송국 탈출 후 열림' : after != null ? '전기 설비실 탈출 후 공개됩니다.' : '이전 구역을 탈출하면 열립니다.');
 
 const cardHTML = ({ locked, cover, label, meta, hover }, i) =>
   `<button class="tape${locked ? ' locked' : ''}" data-index="${i}">` +

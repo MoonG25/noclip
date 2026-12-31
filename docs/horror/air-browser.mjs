@@ -386,9 +386,10 @@ try {
       Array.from(document.querySelectorAll('.tape'), (e) => e.classList.contains('locked')),
     );
     console.log('profile', unlocked, count, recovery, shelf);
-    assert.equal(shelf.length, 6);
+    assert.equal(shelf.length, await run(() => __noclip.menu.levels.length + 1));
+    assert.equal(shelf[5], true);
     assert.equal(shelf[4], !count);
-    assert.equal(shelf[5], recovery !== 4);
+    assert.equal(shelf.at(-1), recovery !== 4);
     if (!count) {
       await page.click('.tape[data-index="4"]');
       assert.equal(await run(() => __noclip.game.mode), 'title');
