@@ -39,6 +39,8 @@ export class Doll extends Entity {
     this.aisle = null;
     this.pursuit = new DollPursuit();
     this.seenT = 0;
+    this.releaseT = 0;
+    this.releaseUsed = false;
     this.latch.rotation.z = 0;
     this.body.rotation.set(0, 0, 0);
     this.body.position.set(0, 0, 0);
@@ -96,6 +98,14 @@ export class Doll extends Entity {
   _think(dt, { level, player, time, camera, glitch }, ev) {
     const observed = this._observed(player, level, camera, glitch);
     if (observed && !this.observed) catchRatchet(this, camera);
+    // 바로 앞에서 빛이 빗나갈 때 한 번만 다시 조준할 틈을 준다.
+    // 걷기는 곧바로 재개한다. 제자리에서 손전등을 깜빡여도 연장되지 않는다.
+    this.releaseT = Math.max(0, this.releaseT - dt);
+    if (this.dist >= 2.4) this.releaseUsed = false;
+    if (this.observed && !observed && !this.releaseUsed && this.seenT >= .25 - 1e-6 && this.dist <= 1.15) {
+      this.releaseT = .18;
+      this.releaseUsed = true;
+    }
     this.observed = observed;
 
     // 인형은 어둠 속에서도 본다
@@ -143,7 +153,7 @@ export class Doll extends Entity {
     const moving = this._move(dt, level, target, speed, face, !observed);
     if (moving) this._footstep(dt, this.state === CHASE ? 0.9 : 1.2, ev);
     // 벽 너머로는 잡지 못한다
-    contactCheck(this, level, player, ev, !observed, 0.83);
+    contactCheck(this, level, player, ev, !observed && !this.releaseT, 0.83);
     this._animate(dt, time, camera, moving, observed);
   }
 

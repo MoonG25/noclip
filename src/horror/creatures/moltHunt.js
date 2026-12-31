@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three';
 import { PEEL_SECONDS, RIP_AT } from './smilerGrip.js';
 import { contactCheck } from './navigation.js';
+import { MoltShortcut, roundCorner } from './moltShortcut.js';
 
 const aim = new Vector3();
 const arc = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -8,6 +9,8 @@ const { smoothstep, smootherstep, lerp } = MathUtils;
 
 // 두 번째 차단기부터는 소리 미끼나 밝은 칸에 막히지 않고 실제 통로로 접근한다.
 export function startHunt(e) {
+  e.shortcut = new MoltShortcut();
+  e.edgeLitT = e.edgeGrace = 0;
   e.shedReady = e.active = e.mesh.visible = true;
   e.fleeing = e.lurking = false;
   e.reaction = e.pauseT = e.repath = e.speed = 0;
@@ -69,6 +72,7 @@ function reveal(e, dt, player, time, camera, comfort, ev) {
 
 export function hunt(e, dt, { level, player, time, camera, have, comfort }, ev) {
   if (have >= level.goalTotal && !e.tripped) {
+    e.shortcut.cancel(e);
     e.tripped = true;
     e.reaction = 2.3;
     e.speed = e.charge = 0;
@@ -81,8 +85,11 @@ export function hunt(e, dt, { level, player, time, camera, have, comfort }, ev) 
   }
 
   const [x, y] = level.cellAt(e.pos.x, e.pos.z);
-  const target = e._chaseTarget(dt, level, x, y, player.pos, e.los && e.dist < 6);
+  const canTurn = e.peel === 1 && e.reaction <= 0 && !e.tripped;
+  const turn = canTurn ? e.shortcut.follow(e, level, player.pos, dt) : null;
+  let target = turn ?? e._chaseTarget(dt, level, x, y, player.pos, e.los && e.dist < 6);
   const lit = level.isLit(x, y);
+  if (canTurn && !target && !lit) target = roundCorner(e, level);
   e.charge = e.los && !lit && e.reaction <= 0 ? Math.min(1, e.charge + dt / 2.4) : 0;
   // 코너를 꺾으면 가속을 잃는다. 밝은 곳에서도 계속 쫓아온다.
   const pace = lerp(3.05, e.tripped ? 4.85 : 4.6, Math.max(e.charge, smoothstep(e.dist, 8, 16)));

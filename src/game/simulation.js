@@ -66,6 +66,9 @@ const REACTIONS = {
     audio.voice.lurk();
     sim.hintLurking();
   },
+  edgeLaugh({ audio }) {
+    audio.voice.lurk();
+  },
   caught({ state }) {
     state.caught();
   },

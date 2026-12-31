@@ -49,6 +49,9 @@ export class Molt extends Entity {
     this.shedReady = false;
     this.edgeMark = this.edgeRoute = null;
     this.edgeUsed = false;
+    this.edgeLitT = this.edgeGrace = 0;
+    this.edgeSpent = false;
+    this.shortcut = null;
     this.peel = 0;
     this.grips.forEach(resetGrip);
     this.head.position.y = .996;
@@ -92,6 +95,14 @@ export class Molt extends Entity {
     const [ex, ey] = level.cellAt(this.pos.x, this.pos.z);
     const [px, py] = level.cellAt(player.pos.x, player.pos.z);
     const playerLit = level.isLit(px, py);
+    // 불빛 바깥에서 기다리던 허물 앞에 발을 내디딘 경우만 보호한다.
+    // 다시 거리를 벌리기 전에는 경계를 왕복해도 유예가 늘지 않는다.
+    this.edgeGrace = this.edgeGrace > dt + 1e-6 ? this.edgeGrace - dt : 0;
+    if (this.dist > 5) this.edgeSpent = false;
+    if (!playerLit && this.edgeLitT >= .2 - 1e-6 && this.dist < 3.25 && !this.edgeSpent) {
+      this.edgeGrace = .4;
+      this.edgeSpent = true;
+    }
 
     // 등이 들어왔다: 쉿 소리를 내며 가장 가까운 어둠으로
     if (level.isLit(ex, ey)) {
@@ -215,6 +226,13 @@ export class Molt extends Entity {
     }
     if (moving) this._footstep(dt, this.state === CHASE ? 1.1 : 1.5, ev);
 
+    // 처음 낸 웃음과 별도로, 새로 선점한 쪽에서 한 번 더 웃는다.
+    if (this.edgeRoute && this.lurking && !this.edgeRoute.warned) {
+      this.edgeRoute.warned = this.lurkSaid = true;
+      ev.push('edgeLaugh');
+    }
+    this.edgeLitT = playerLit && (this.lurking || this.edgeRoute) ? this.edgeLitT + dt : 0;
+
     // 불빛 가장자리에서 오래 노려보고 있으면 알린다
     if (this.lurking && this.dist < 9) {
       this.lurkT += dt;
@@ -227,7 +245,7 @@ export class Molt extends Entity {
       if (this.dist > 14) this.lurkSaid = false;
     }
 
-    contactCheck(this, level, player, ev, !playerLit && !this.fleeing, 0.9);
+    contactCheck(this, level, player, ev, !playerLit && !this.fleeing && !this.edgeGrace, 0.9);
     this._animate(dt, time, camera, moving);
   }
 

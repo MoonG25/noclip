@@ -114,6 +114,7 @@ export class Director {
       palm: '젖은 손바닥이 타일을 짚는 소리',
       climb: '수조 밖으로 물이 쏟아지는 소리',
       lurk: '억누른 웃음',
+      edgeLaugh: '다른 쪽에서 새는 웃음',
       peel: '천천히 찢어지는 소리',
       flee: '멀어지는 마찰음',
       step: { hound: '손바닥이 바닥을 짚는 소리', doll: '도자기 발소리', molt: '이빨 부딪치는 소리' }[e.cfg.kind],
