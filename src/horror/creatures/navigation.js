@@ -5,7 +5,7 @@ const SCALE = 5;
 const key = (x, z) => z * 1024 + x;
 const fromKey = (i) => ({ x: (i % 1024) / SCALE, z: (i >> 10) / SCALE });
 
-function clear(level, a, b, radius = R) {
+export function clear(level, a, b, radius = R) {
   const dx = b.x - a.x,
     dz = b.z - a.z;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.14));
@@ -96,7 +96,8 @@ export function nextWaypoint(entity, level, target, dt) {
   const p = entity.pos;
   // 마지막 목격 지점이 두 칸 이내라면 책상 사이의 실제 통로를 한 번만 확인한다.
   // 관찰 중에는 _move가 이 함수를 호출하지 않는다.
-  if (entity.cfg.kind === 'doll' && entity.chasing && entity.lostT > 0) {
+  if (entity.cfg.kind === 'doll' && entity.chasing && entity.lostT > 0 &&
+      !entity.pursuit?.clue && !entity.pursuit?.cover) {
     const goal = entity.lastSeen;
     if (!entity.aisleUsed && Math.hypot(p.x-goal.x,p.z-goal.z) < 2*level.S && !clear(level,p,goal)) {
       entity.aisleUsed = true;

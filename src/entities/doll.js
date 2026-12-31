@@ -3,6 +3,8 @@
 // 눈을 떼거나, 불이 꺼지거나 깜빡이거나, 테이프가 튀는 순간 다가온다.
 import * as THREE from 'three';
 import { Entity, CHASE } from './entity.js';
+import { dollWaypoint } from './dollRoute.js';
+import { DollPursuit } from './dollPursuit.js';
 import { buildDoll } from './bodies/doll.js';
 import { contactCheck } from '../horror/creatures/navigation.js';
 import { gaze } from '../horror/creatures/porcelain.js';
@@ -35,6 +37,7 @@ export class Doll extends Entity {
     this.observed = false;
     this.aisleUsed = false;
     this.aisle = null;
+    this.pursuit = new DollPursuit();
     this.seenT = 0;
     this.latch.rotation.z = 0;
     this.body.rotation.set(0, 0, 0);
@@ -80,6 +83,16 @@ export class Doll extends Entity {
     return false;
   }
 
+  hear(x, z, radius, level = this.level, source) {
+    if (!this.active || !this.chasing) return super.hear(x, z, radius, level);
+    if (source !== 'step' || this.observed) return false;
+    if (!this.pursuit.hear(level, this.pos, this.lastSeen, { x, z }, radius * this.cfg.hearing, this.lostT))
+      return false;
+    this.repath = 0;
+    this.aisle = this.bypass = null;
+    return true;
+  }
+
   _think(dt, { level, player, time, camera, glitch }, ev) {
     const observed = this._observed(player, level, camera, glitch);
     if (observed && !this.observed) catchRatchet(this, camera);
@@ -88,6 +101,13 @@ export class Doll extends Entity {
     // 인형은 어둠 속에서도 본다
     const sees = this.los && this.dist < this.cfg.sight;
     if (sees) {
+      // 문 옆에서 다시 마주친 순간에는 손전등을 돌릴 틈을 준다.
+      if (this.pursuit.grace > 0) {
+        this.pursuit.grace = 0;
+        this.reaction = Math.max(this.reaction, .5);
+        this.bypass = null;
+      }
+      this.pursuit.see(dt, player.pos, observed);
       this.lastSeen.copy(player.pos);
       this.lostT = 0;
       if (this.state !== CHASE) {
@@ -107,22 +127,44 @@ export class Doll extends Entity {
       if (!sees) {
         this.lostT += dt;
         if (this.lostT > 8) {
-          this._goSearch(level.cellAt(this.lastSeen.x, this.lastSeen.z), 10);
+          const end = this.pursuit.clue ?? this.lastSeen;
+          this._goSearch(level.cellAt(end.x, end.z), 10);
+          this.pursuit = new DollPursuit();
+          this.bypass = null;
+          this.aisleUsed = false;
           ev.push('lost');
         }
       }
-      if (this.state === CHASE) {
-        target = this._chaseTarget(dt, level, ex, ey, sees ? player.pos : this.lastSeen, sees && this.dist < 7);
-      }
+      if (this.chasing && !observed) target = this._follow(dt, level, ex, ey, sees);
     } else ({ target, speed } = this._routine(dt, level, player, ex, ey));
 
-    if (this.state !== CHASE || sees || observed) this.aisle = null;
-    if (this.state !== CHASE) this.aisleUsed = false;
-    const moving = this._move(dt, level, target, speed, player.pos, !observed);
+    if (!this.chasing || sees || observed) this.aisle = null;
+    const face = this.chasing && !sees ? this.lastSeen : player.pos;
+    const moving = this._move(dt, level, target, speed, face, !observed);
     if (moving) this._footstep(dt, this.state === CHASE ? 0.9 : 1.2, ev);
     // 벽 너머로는 잡지 못한다
     contactCheck(this, level, player, ev, !observed, 0.83);
     this._animate(dt, time, camera, moving, observed);
+  }
+
+  _follow(dt, level, ex, ey, sees) {
+    const { pursuit, pos, lastSeen } = this;
+    const goal = sees
+      ? pursuit.lead(level, pos, lastSeen)
+      : pursuit.lost(dt, level, pos, lastSeen, this.lostT);
+
+    const distance = Math.hypot(goal.x - pos.x, goal.z - pos.z);
+    const local = distance < (sees ? 3.5 : 2.5) * level.S;
+    const target = this._chaseTarget(dt, level, ex, ey, goal, local);
+
+    // 가까운 책상 하나는 기존 우회로 충분하다. 여러 줄을 건널 때만
+    // 모서리를 잇고, 이미 고른 길은 마지막 모퉁이까지 유지한다.
+    if (!local || !sees || this.reaction > 0) {
+      pursuit.route = null;
+      return target;
+    }
+    if (pursuit.route == null && distance < 1.5 * level.S) return target;
+    return dollWaypoint(pursuit, level, pos, target, dt);
   }
 
   jumpscarePose() {
