@@ -100,6 +100,9 @@ export class Resident {
     if (this.now - prev.t < 8) return;
     const vx = b.x - prev.x,
       vz = b.z - prev.z;
+    // 계단에서 속도를 바꾸거나 달리다 숨을 고르는 상대에게는 보폭을 예측하지 않는다.
+    const pace = Math.hypot(vx, vz) * 60 / (this.now - prev.t);
+    if (pace > 3.5) this.sprintAt = this.now;
     const consistent = vx * (prev.vx || 0) + vz * (prev.vz || 0) > 0.015;
     this.sample = { ...b, t: this.now, vx, vz };
     this.goal = b;
@@ -333,11 +336,18 @@ export class Resident {
       this.map.clear(a, seen, 0.035)
     ) {
       const angle = face(a, seen);
+      // 연속으로 본 뒷모습이 멀어지는 중이라면 손이 닿을 거리까지 더 따라간다.
+      // 덮침을 시작한 뒤에는 기존처럼 방향을 고정한다.
+      const stride = this.sample;
+      const trailing = this.now - (this.sprintAt ?? -Infinity) > 300 &&
+        stride?.f === a.f && this.now - stride.t <= 8 &&
+        stride.vx * Math.sin(angle) + stride.vz * Math.cos(angle) > 0.2;
       const escape = [-1, 1].some((s) =>
         this.map.clear(seen, step(seen, angle + (s * Math.PI) / 2, 0.76), 0.29),
       );
       if (
-        (this.dist < 1.36 || this.dist > this.prevDist || (a.z < 29 && a.z > 26)) &&
+        (trailing ? this.dist < 0.84 :
+          this.dist < 1.36 || this.dist > this.prevDist || (a.z < 29 && a.z > 26)) &&
         escape &&
         Math.abs(turn(this.yaw, angle)) < 1.35
       ) {

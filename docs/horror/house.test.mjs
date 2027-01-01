@@ -6,7 +6,7 @@ import { Blueprint, pt, along, D, floorAt } from '../../src/house/map.js';
 import { Resident } from '../../src/house/hunt.js';
 import { paths, follow } from './house-path.mjs';
 const m = new Blueprint(1996);
-function route(map, name, live = true, limit = 1400, reverse = false) {
+function route(map, name, live = true, limit = 1400, reverse = false, sprint = true) {
   const path = paths[name],
     p = new Player(new PerspectiveCamera()),
     e = new Resident(map);
@@ -34,7 +34,7 @@ function route(map, name, live = true, limit = 1400, reverse = false) {
     front = false,
     stair = false;
   for (let t = 0; t < limit && p.pos.x < 34; t++) {
-    i = follow(p, path, i, true);
+    i = follow(p, path, i, sprint);
     if (reverse) {
       p.yaw += Math.PI;
       p.keys.delete('KeyW');
@@ -91,6 +91,12 @@ test('05 · same sight, turn and false prediction at the first staircase', () =>
   assert.ok(route(m, 'cut').hit);
   assert.ok(route(m, 'feint').win);
   assert.ok(route(m, 'up', true, 1200, true).win);
+});
+test('05 · steady walking cannot bait repeated misses, but sprinting still allows escape', () => {
+  for (const name of Object.keys(paths)) {
+    assert.ok(route(m, name, true, 2100, false, false).hit, name + ' walking');
+    if (name !== 'cut') assert.ok(route(m, name).win, name + ' sprinting');
+  }
 });
 test('05 · two blind movements with identical evidence give identical search and patrol', () => {
   const x = new Resident(m),
