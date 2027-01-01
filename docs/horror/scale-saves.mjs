@@ -6,6 +6,7 @@ export default async function ({ press, run, boot, page, shot }) {
     [{ unlocked: 3, best: { 3: 199 }, clears: { 3: 1 }, seen: { 4: true } }, 2],
     [{ unlocked: 3, clears: { 3: 1, 4: 1 }, seen: { 4: true }, other: [3] }, 3],
     [{ unlocked: 3, clears: { 3: 2, 4: 1, 5: 2 }, best: { 5: 192 } }, 4],
+    [{ unlocked: 3, clears: { 3: 2, 4: 1, 5: 2 }, best: {5: 152}, houseV1: {best: 24, clears: 3, seen: true} }, 4],
   ]) {
     const profile = {
       'noclip.progress': JSON.stringify(progress),
@@ -25,6 +26,11 @@ export default async function ({ press, run, boot, page, shot }) {
     const s = await run(() =>
       [...document.querySelectorAll('.tape')].map((o) => o.classList.contains('locked')),
     );
+    if (progress.best?.[5]) {
+      const hover = await run(()=>document.querySelector('[data-index="5"] .hover').textContent);
+      assert.match(hover,/이전 테이프 · 축척 1:50/);
+      assert.ok(hover.includes(progress.houseV1?'옆집 사람':'탈출 기록 없음'));
+    }
     assert.equal(s.length, 7);
     assert.equal(s[4], !progress.clears?.[3]);
     assert.equal(s[5], !progress.clears?.[4]);
@@ -48,7 +54,7 @@ export default async function ({ press, run, boot, page, shot }) {
         if (i === hz) key('KeyW', false);
         g.update(1 / hz);
       }
-      results.push([g.level.w.now, g.level.w.pins, g.level.trace.filter((t) => t[1] !== 'tick')]);
+      results.push([g.level.now, g.entity.state, g.level.trace.filter((t) => t[1] !== 'tick')]);
       n.toTitle();
     }
     return results;

@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import { bearing, clearStep, guide, routeTo } from '../../src/game/guidance.js';
 import { Grid } from '../../src/world/grid.js';
 import { ColliderGrid } from '../../src/world/colliders.js';
-import { Works } from '../../src/scale/works.js';
-import { nextControls } from '../../src/scale/session.js';
 import { createPlan } from '../../src/broadcast/plan.js';
 import { Hud } from '../../src/ui/hud.js';
 
@@ -85,38 +83,5 @@ test('04 · 장갑용 길찾기 그래프를 바꾸지 않고 플레이어가 �
     assert.ok(clearStep(plan, p.pos, h.at));
     assert.notEqual(h.at, plan.finish);
     assert.equal(plan.graph, undefined);
-  }
-});
-
-test('05 · 왼쪽부터 다이얼을 맞추고 검수선과 지붕 대기를 구별한다', () => {
-  const w = new Works(1996);
-  w.done.A = w.done.B = true;
-  for (let n = 0; n < 15 && !w.taut; n++) {
-    const [k] = nextControls(w);
-    assert.equal(k.i, w.dials.findIndex((v, i) => v !== w.marks[i]));
-    w.use(k);
-  }
-  assert.ok(w.taut);
-  w.done.D = true;
-  w.use(nextControls(w)[0]);
-  assert.equal(nextControls(w)[0].kind, 'sight');
-  w.use(w.sight);
-  assert.deepEqual(nextControls(w), []);
-});
-
-test('05 · 분동의 모든 초기 조합에서 50g에 도달하고 손잡이와 서랍 순서를 지킨다', () => {
-  for (let seed = 1; seed <= 12; seed++) {
-    const w = new Works(seed);
-    w.done.A = w.done.B = w.done.E = w.done.F = true;
-    for (let mask = 0; mask < 32; mask++) {
-      w.weights = new Set(w.shims.map((_, i) => i).filter(i => mask & (1 << i)));
-      for (let n = 0; n < 5 && w.mass !== 50; n++) w.use(nextControls(w)[0]);
-      assert.equal(w.mass, 50);
-    }
-    for (const kind of ['set', 'pull', 'wind']) {
-      const [k] = nextControls(w);
-      assert.equal(k.kind, kind);
-      w.use(k);
-    }
   }
 });

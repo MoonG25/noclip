@@ -62,7 +62,7 @@ export class Dead extends Stopped {
     audio.voice.setMood(false, false);
     const { entity } = this.game;
     const hint = {
-      pinner: level.reason,
+      resident: level.reason,
       cue: '큐맨은 7초 전 네가 달리던 길을 앞지른다. 흰 장갑을 들면 옆으로 꺾어라.',
       hound: entity.hearing?.count >= 2
         ? '긁는 소리가 나면 발을 멈춰라. 고개를 돌릴 때 [C]로 낮춰 옆길로 빠져라.'

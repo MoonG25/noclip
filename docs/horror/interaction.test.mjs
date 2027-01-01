@@ -6,8 +6,6 @@ import { MaterialLibrary } from '../../src/render/materials.js';
 import { Level } from '../../src/world/level.js';
 import { LEVELS } from '../../src/data/levels/index.js';
 import { Grid } from '../../src/world/grid.js';
-import { Works } from '../../src/scale/works.js';
-import { Scale } from '../../src/scale/session.js';
 
 test('01 · 같은 자리에서 내려다보면 열쇠, 고개를 들면 쪽지를 고른다', () => {
   const maps = {};
@@ -94,24 +92,4 @@ test('03 · 벽과 거리 제한 및 근접 조작은 그대로 적용한다', (
   assert.equal(pick(), null);
   water.z = 7.09;
   assert.equal(pick(), water);
-});
-
-test('05 · 가까운 옆 다이얼이나 서랍보다 조준한 조작부를 선택한다', () => {
-  const w = new Works(1996);
-  const player = { pos: {}, pitch: 0 };
-  const level = Object.assign(Object.create(Scale.prototype), { game: { player }, w });
-  function point(x, z, target) {
-    player.pos = { x, z };
-    player.yaw = Math.atan2(x - target.x, z - target.z);
-    assert.equal(level.nearest(), target);
-  }
-  w.done.A = w.done.B = true;
-  w.build();
-  const dials = w.controls.filter(k => k.kind === 'dial');
-  for (const k of dials.slice(0, 2)) point(41.71, 65.11, k);
-  w.done.D = w.done.F = true;
-  w.build();
-  for (const kind of ['set', 'pull']) {
-    point(40.30, 20.29, w.controls.find(k => k.id === 'L' && k.kind === kind));
-  }
 });

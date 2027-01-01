@@ -87,30 +87,9 @@ try {
     await play({ run, press, page, shot, boot, out });
   } else {
     await press('Enter');
-    console.log(
-      await run(() => [
-        g.mode,
-        n.renderer
-          .getContext()
-          .getParameter(
-            n.renderer.getContext().getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL,
-          ),
-      ]),
-    );
-    await run(() => {
-      key('KeyW', true);
-      tick(81);
-      key('KeyW', false);
-      tick(85);
-      aim(42, 90, 3.8);
-    });
+    await run(()=>tick(39));
     await shot('start');
-    console.log(await run(() => [n.stats(), g.level.trace, p.pos]));
-    await run(() => {
-      tick(68);
-      aim(42, 90, 1.73);
-    });
-    await shot('impact');
+    assert.equal(await run(()=>g.mode),'house');
   }
   assert.deepEqual(errs, []);
   const guard = await run(() => window.guard);

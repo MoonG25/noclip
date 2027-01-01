@@ -59,7 +59,7 @@ export class Flashlight {
       const x = eye.x + _dir.x * t;
       const y = eye.y + _dir.y * t;
       const z = eye.z + _dir.z * t;
-      if (y < level.groundAt(x, z) || y > level.theme.wallH || level.colliders.hits(x, z, 0.02)) return t;
+      if (level.beamBlocked ? level.beamBlocked(x, y, z) : y < level.groundAt(x, z) || y > level.theme.wallH || level.colliders.hits(x, z, 0.02)) return t;
     }
     return BEAM;
   }

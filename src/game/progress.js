@@ -15,6 +15,7 @@ export class Progress {
 
   // 레벨을 빠져나왔을 때: 클리어 횟수·최고 기록을 남기고 다음 테이프를 연다
   recordClear(index, seconds, total) {
+    if (index === 5) return this.recordHouse(seconds);
     this.clears[index] = (this.clears[index] || 0) + 1;
     if (!this.best[index] || seconds < this.best[index]) this.best[index] = Math.round(seconds);
     // 선택 테이프 기록은 본편의 이어하기 위치를 올리지 않는다.
@@ -25,8 +26,17 @@ export class Progress {
 
   // 엔티티에게 잡혔을 때: 이제 그게 뭔지 안다
   markSeen(index) {
+    if (index === 5) return this.recordHouse();
     if (this.seen[index]) return;
     this.seen[index] = true;
+    writeJSON(KEY, this);
+  }
+  recordHouse(seconds = null) {
+    const h = this.houseV1 = { clears: 0, ...this.houseV1, seen: true };
+    if (seconds != null) {
+      h.clears = (+h.clears || 0) + 1;
+      h.best = Math.min(+h.best || Infinity, Math.round(seconds));
+    }
     writeJSON(KEY, this);
   }
 }

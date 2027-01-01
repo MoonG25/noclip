@@ -28,13 +28,17 @@ export default async function ({ press, run, out }) {
       };
     };
     result.broadcast = measure(4, 1);
-    result.school = measure(5, 1);
+    result.house = measure(5, 1);
     result.low = measure(5, 0);
+    result.high=measure(5,2);
     result.cycles = [];
     for (let i = 0; i < 10; i++) {
       n.startGame(5, 1996);
-      tick(2);
+      tick(740);
+      if (g.mode!=='dead') throw Error('death loop '+g.mode);
+      const old=g.level.sound;
       g.states.dead._retry();
+      if(!old.closed)throw Error('old sound');
       tick(2);
       n.render();
       const { geometries, textures } = n.stats();
@@ -52,7 +56,7 @@ export default async function ({ press, run, out }) {
     let peak = 0;
     key('KeyW', true);
     for (let i = 0; i < 99; i++) {
-      if (i === 27) key('KeyW', false);
+      if (i === 28) key('KeyW', false);
       tick(3);
       await new Promise((r) => setTimeout(r, 19));
       meter.getFloatTimeDomainData(data);

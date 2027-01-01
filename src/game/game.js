@@ -5,8 +5,8 @@ import { createMonitor } from '../horror/monitor.js';
 import { showScreen } from '../core/dom.js';
 import { randomSeed } from '../core/rng.js';
 import { Broadcast, AirState, CutState, SignOff } from '../broadcast/session.js';
-import { Scale, ModelState, ModelEnd } from '../scale/session.js';
-import { LEVELS, TAPES, scale, available } from '../data/levels/index.js';
+import { House, HouseState, HouseEnd } from '../house/session.js';
+import { LEVELS, TAPES, house, available } from '../data/levels/index.js';
 import { EntityRoster } from '../entities/index.js';
 import { Player } from '../player/player.js';
 import { LightRig } from '../world/lightRig.js';
@@ -70,8 +70,8 @@ export class Game {
       glitch: (pulse, hold) => this.fx.kick(pulse, hold),
     });
     this.states = createStates(this);
-    this.states.model = new ModelState(this);
-    this.states.scaleEnd = new ModelEnd(this);
+    this.states.house = new HouseState(this);
+    this.states.houseEnd = new HouseEnd(this);
     this.states.air = new AirState(this);
     this.states.cut = new CutState(this);
     this.states.signOff = new SignOff(this);
@@ -122,9 +122,9 @@ export class Game {
     this.levelT = 0;
     this.fx.fade = 0;
     this.fx.glitch = 0.8;
-    if (this.level instanceof Scale) {
+    if (this.level instanceof House) {
       this.hud.titleCard(this.level.theme);
-      this.go('model');
+      this.go('house');
       return;
     }
     if (this.level instanceof Broadcast) {
@@ -150,8 +150,8 @@ export class Game {
       this.level.dispose();
     }
     const theme = TAPES[index];
-    if (theme === scale || theme.entity.kind === 'cue') {
-      const Session = theme === scale ? Scale : Broadcast;
+    if (theme === house || theme.entity.kind === 'cue') {
+      const Session = theme === house ? House : Broadcast;
       this.levelIndex = index;
       this.goal = { have: 0 };
       this.level = this.recording = new Session(this, theme, seed);
