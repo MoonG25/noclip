@@ -134,7 +134,7 @@ try {
       n.entity.grace = 1000;
       p.keys.clear();
       tick(5);
-      if (l.wrap) check(!n.entity.active && n.entity.cfg.kind === 'backflow','dry spawn');
+      if (l.wrap) check(n.entity.active && !n.entity.chasing && n.entity.cfg.kind === 'backflow','dry spawn');
       read(l.items.find((o) => o.type === 'note'));
       check(g.mode === 'reading', 'note');
       const time = g.levelT;
@@ -271,20 +271,20 @@ try {
           if (g.mode !== 'dead') throw Error('capture');
           n.retry();
           tick(2);
-          if (g.mode !== 'playing' || g.level.seed !== 1996 || n.entity.active) throw Error('retry');
+          if (g.mode !== 'playing' || g.level.seed !== 1996 || n.entity.active !== (i === 2) || n.entity.chasing) throw Error('retry');
         }
       }
       n.startGame(2,1996);
       const pool = n.level, b = n.entity;
-      const rim = pool.layout.water.findIndex((w,i) => w && b.remaining[i] <= b.initial*.45 &&
-        pool.grid.edge(i,3) === 0 && !b.wet(pool.grid.neighbor(i,3)));
+      const rim = pool.layout.crossings.at(-1);
+      const bank = pool.layout.deck[pool.layout.deck.indexOf(rim)+1];
       if (rim < 0) throw Error('missing test rim');
       p.pos.set(pool.grid.centerX(rim),0,pool.grid.centerZ(rim));
       p.yaw = 0;
       tick(12);
       n.render();
       if (!b.active || !b.chasing || b.phase < 1) throw Error('water trigger');
-      p.pos.z -= 4;
+      p.pos.set(pool.grid.centerX(bank),0,pool.grid.centerZ(bank));
       let climbing = false;
       for(let j=0; j<360 && g.mode==='playing'; j++) {
         tick();
@@ -293,7 +293,7 @@ try {
       if (!climbing || b.swim || g.mode!=='caught') throw Error('bank chase '+g.mode);
       tick(33);
       n.retry();
-      if (b.active || b.disturbed || b.progress || b.ashore) throw Error('pool reset');
+      if (!b.active || b.chasing || b.disturbed || b.progress || b.ashore) throw Error('pool reset');
       n.startGame(3);
       n.view(0);
       p.pitch = .25;

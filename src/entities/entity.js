@@ -53,6 +53,7 @@ export class Entity {
     this.cfg = theme.entity;
     this.active = false;
     this.grace = theme.entity.grace;
+    this.learning = false;
     this.state = WANDER;
     this.path = [];
     this.pending = [];
@@ -108,7 +109,8 @@ export class Entity {
     this.reaction -= dt;
     if (this.active) return false;
     this.grace -= dt;
-    if (this.grace > 0 || this.pos.distanceTo(player.pos) < 7) return true;
+    const { learning } = this;
+    if ((learning ? this.grace >= -1e-8 : this.grace > 0) || this.pos.distanceTo(player.pos) < (learning ? 11 : 7)) return true;
     this.reaction = 1.55;
     this.active = true;
     this.mesh.visible = true;

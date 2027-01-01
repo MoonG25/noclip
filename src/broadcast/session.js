@@ -66,7 +66,6 @@ export class Broadcast {
     hud.objective('비상구까지 도망쳐라');
     $('cue').textContent = '';
     this.audio = new StudioAudio(g);
-    hud.message('큐맨은 7초 전의 너를 본다', 4);
     this.capture(0);
     this.view.apply(this.link.input, g.camera.position, false);
     this.hide = () => {
@@ -126,7 +125,7 @@ export class Broadcast {
       e = g.entity;
     let alert = '';
     if (e.contact) {
-      alert = '흰 장갑  ·  ' + direction(g.player, e.pos) + '   옆으로 꺾어라';
+      alert = '흰 장갑  ·  ' + direction(g.player, e.pos);
     } else if (e.state === '헛손질') alert = '장갑이 빗나갔다';
     else if (e.active && !e.cool && e.speed > 0 && e.dist < 5 && this.plan.clear(e.pos, g.player.pos))
       alert = '구두 소리  ·  ' + direction(g.player, e.pos);

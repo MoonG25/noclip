@@ -15,10 +15,6 @@ const _f = new THREE.Vector3();
 const _d = new THREE.Vector3();
 
 export class Doll extends Entity {
-  get awakeMessage() {
-    return '오르골이 돌기 시작했다.';
-  }
-
   constructor(materials) {
     const tex = materials.maps;
     super(tex, buildDoll(tex));

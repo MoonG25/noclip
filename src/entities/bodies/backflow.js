@@ -262,7 +262,8 @@ export function swimPose(e, camera, t, rise, strike = 0, variant = 0) {
   trunk.rotation.set(.065-.16*lift, .09*flex, .043*flex);
   head.position.set(x+.02*sin(t*2.5), height-.013+.024*sin(t*3.7)+lift*(.886+.067*cos(2*walk)) + strike*.55, .053+strike*.07);
   link(neck,trunk.position,head.position);
-  head.lookAt(camera.position);
+  if (e.chasing || strike) head.lookAt(camera.position);
+  else head.rotation.set(-.11,.24*sin(t*2.4),0);
   head.rotateZ(.081+.09*sin(t*2.1) + (PI-.53)*smoothstep(rise,.3,1) + strike*[.12,-1.04,.55][variant]);
   for (const {lock,anchor,s} of e.hair) {
     lock.position.copy(anchor).applyQuaternion(head.quaternion).add(head.position);
@@ -280,8 +281,8 @@ export function swimPose(e, camera, t, rise, strike = 0, variant = 0) {
     const reach = smoothstep(e.brace, s>0 ? .19 : 0, s>0 ? .45 : .26);
     const planted = reach*(1-smoothstep(e.brace,1.12,1.56));
     wrist.position.x = lerp(wrist.position.x,s*.43,planted);
-    wrist.position.y = lerp(wrist.position.y,.014,planted) + .346*sin(PI*reach);
-    wrist.position.z = lerp(wrist.position.z,.303+s*.053,planted);
+    wrist.position.y = lerp(wrist.position.y,.084,planted) + .346*sin(PI*reach);
+    wrist.position.z = lerp(wrist.position.z,.35+s*.053-.52*e.ashore,planted);
     shade.visible = shadow.visible || planted>.98;
     shade.position.set(wrist.position.x,.006,wrist.position.z+.113);
     shade.material.opacity = .91 - .76*plant*(1-planted);

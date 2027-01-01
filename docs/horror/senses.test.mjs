@@ -163,58 +163,60 @@ function pool() {
     player.pos.set(wet ? 8.35 : 7.6, 0, 10);
     return e.update(dt, { player, camera, level, time });
   }
-  function leaveTwice(hz) {
-    for (const wet of [true, false, true]) {
-      for (let i = 0; i < hz * .4; i++) assert.ok(!tick(wet, 1 / hz).includes('caught'));
-      assert.equal(e.trail.dive, null);
-    }
-    assert.ok(tick(false, 1 / hz).includes('wakeTrail'));
-    assert.ok(e.trail.dive);
-  }
-  return { e, level, tick, leaveTwice };
+  return { e, level, tick };
 }
 
-test('잠복과 재부상 신호, 포획 유예는 20·30·60Hz에서 유지된다', () => {
-  for (const hz of [20, 30, 60]) {
-    const { e, level, tick, leaveTwice } = pool();
-    leaveTwice(hz);
+test('입수한 첫 틱에 반응하고 짧은 왕복은 포획 유예를 갱신하지 않는다', () => {
+  for (const hz of [10, 20, 30, 60]) {
+    const { e, level, tick } = pool();
     const start = e.pos.clone();
-    for (let j = 0; j < .8 * hz; j++) {
-      const events = tick(false, 1 / hz);
-      assert.ok(!events.includes('caught') && !e.chasing);
-      assert.ok(level.isWaterAt(e.pos.x, e.pos.z));
+    assert.ok(tick(true,1/hz).includes('surface'));
+    assert.ok(e.chasing && e.pos.distanceTo(start) <= 9.81/hz);
+    const grace = e.reaction;
+    for (let j=0; j<6; j++) {
+      assert.ok(tick(false,1/hz).includes('lost'));
+      const events = tick(true,1/hz);
+      assert.ok(events.includes('surface') && !events.includes('caught'));
+      assert.ok(e.reaction < grace);
     }
-    assert.ok(e.dip > .95);
-    assert.ok(e.pos.distanceTo(start) > .2 && e.pos.distanceTo(start) < 1.7);
-    const events = tick(true, 1 / hz);
-    assert.ok(events.includes('wakeTrail') && !events.includes('caught'));
-    assert.ok(!e.trail.dive && e.reaction >= .79);
-    e.pos.set(8.6, 0, 10);
-    for (let i = 0; i < .7 * hz; i++) assert.ok(!tick(true, 1 / hz).includes('caught'));
-    assert.equal(e.dip, 0);
+    let caught = false;
+    for (let j=0; j<2*hz && !caught; j++) caught = tick(true,1/hz).includes('caught');
+    assert.ok(caught);
     e.reset(level);
-    assert.equal(e.trail.returned, false);
-    assert.equal(e.trail.bank, -1);
+    assert.ok(!e.disturbed && !e.landed && !e.bank && !e.progress);
   }
 });
 
-test('잠복하다가도 마른 타일에 계속 있으면 사라진다', () => {
-  const { e, tick, leaveTwice } = pool();
-  leaveTwice(20);
-  for (let i = 0; i < 30; i++) assert.ok(!tick(false).includes('caught'));
-  assert.equal(e.active, false);
-  assert.equal(e.trail.dive, null);
-  assert.ok(tick(true).includes('surface'));
-  assert.ok(e.reaction > 1);
+test('중반까지 마른 타일에서 멈추고 다시 물길을 돈다', () => {
+  for (const phase of [0, .5, .799]) {
+    const { e, level, tick } = pool();
+    e.progress = phase;
+    tick(true);
+    let stopped=false, resumed=false;
+    for (let j=0;j<120;j++) {
+      const events = tick(false);
+      assert.ok(!events.includes('caught') && !events.includes('climb'));
+      assert.ok(e.mesh.visible && e.active && !e.chasing && e.proximity()===0);
+      assert.ok(level.isWaterAt(e.pos.x,e.pos.z));
+      if (e.rest > .3) stopped = true;
+      if (stopped && !e.bank && e.travel>0) resumed = true;
+    }
+    assert.ok(stopped && resumed);
+  }
 });
 
-test('잠복을 끊고 바로 물에 돌아와도 재부상 직후에는 안전하다', () => {
-  const { e, tick, leaveTwice } = pool();
-  leaveTwice(20);
-  const events = tick(true);
-  assert.ok(events.includes('wakeTrail') && !events.includes('caught'));
-  assert.ok(e.reaction >= .79);
-  assert.equal(e.trail.dive, null);
-  assert.ok(tick(false).includes('lost'));
-  assert.equal(e.trail.dive, null);
+test('마지막 기슭은 후퇴해도 한 번만 넘어오고 동작 중에는 잡히지 않는다', () => {
+  const { e, tick } = pool();
+  e.progress = .8;
+  tick(true);
+  let hands=0, climbs=0, caught=false;
+  for (let j=0;j<120 && !caught;j++) {
+    const events=tick(false);
+    if (events.includes('climb')) climbs++;
+    if (e.climbT > 0 && events.includes('palm')) hands++;
+    caught=events.includes('caught');
+    if (caught) assert.ok(e.landed && !e.climbT);
+    assert.equal(e.phase,2);
+  }
+  assert.deepEqual([hands,climbs,caught],[2,1,true]);
 });

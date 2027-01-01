@@ -159,8 +159,7 @@ export class HouseEnd extends Tape {
   enter(resume) {
     if (resume) return;
     const g = this.game,
-      l = g.level,
-      e = l.enemy;
+      l = g.level;
     this.dead = l.finish === 'dead';
     this.t = 0;
     this.done = false;
@@ -177,14 +176,6 @@ export class HouseEnd extends Tape {
     if (this.dead) {
       g.progress.recordHouse();
       g.tape.deaths++;
-      l.reason =
-        e.now - e.tableAt < 260
-          ? '같은 식탁을 도는 동안 그는 반대쪽으로 갔다.'
-          : e.now - e.palmAt < 310
-            ? '난간에 손이 닿았다. 다음엔 그때 반대로 꺾어라.'
-            : e.now - e.windowAt < 480
-              ? '유리는 시선을 막아 주지 않는다.'
-              : '숨을 들이켰을 때 옆으로 비켜라.';
     } else {
       g.progress.recordHouse(g.levelT);
       l.sound.play('end', g.player.pos);

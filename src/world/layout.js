@@ -1,3 +1,4 @@
+import { connectPools } from './poolRoute.js';
 import { shapeRoutes } from '../horror/environment/layout.js';
 // 절차적 맵 생성: 미로 → 방 → 추가 개구부 → 연결성 보정 → 기둥 → 물 → 출구·엔티티 자리 → 조명.
 // three.js 를 쓰지 않는 순수한 데이터 단계다. 난수를 쓰는 순서가 곧 맵이므로, 순서를 바꾸면 같은 시드가 다른 맵이 된다.
@@ -27,6 +28,7 @@ export function generateLayout(theme, rng, seed) {
   layout.maxDist = layout.spawnDist.reduce((a, b) => Math.max(a, b), 0);
   layout.exitFace = pickExit(layout, theme, rng);
   layout.entityCell = pickEntityCell(layout, theme, rng);
+  if (theme.water) connectPools(layout);
   layout.fixtures = placeFixtures(layout, theme, rng);
   return layout;
 }

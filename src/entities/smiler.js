@@ -10,10 +10,6 @@ import { contactCheck } from '../horror/creatures/navigation.js';
 const _v = new THREE.Vector3();
 
 export class Molt extends Entity {
-  get awakeMessage() {
-    return '불빛 끝에 누가 서 있다.';
-  }
-
   // 길을 찾을 때 켜진 등 아래 칸은 지나지 않는다
   passable(level) {
     if (this.shedReady) return null;

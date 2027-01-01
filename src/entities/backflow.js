@@ -1,10 +1,10 @@
-// LEVEL 2 · 역류. 한 번도 물을 밟지 않았다면 마른 길로 탈출할 수 있다.
+// LEVEL 2 · 역류. 수로를 순찰하다가 마지막 기슭에서만 상륙한다.
 import { Vector3, MathUtils } from 'three';
 import { Entity, CHASE, WANDER } from './entity.js';
 import { buildBackflow, swimPose } from './bodies/backflow.js';
 import { angleLerp, approach } from '../core/math.js';
-import { WALL } from '../world/grid.js';
-import { WaterTrail } from './waterTrail.js';
+import { DX, DY, OPEN, WALL } from '../world/grid.js';
+import { waterFlank } from './waterTrail.js';
 import { WATER_Y } from '../world/water.js';
 
 const headAt = new Vector3();
@@ -22,14 +22,18 @@ export class Backflow extends Entity {
     this.initial = Math.max(1, this.remaining[level.layout.spawn]);
     this.progress = this.phase = this.ashore = this.rise = 0;
     this.wet = i => !!level.layout.water[i];
-    this.disturbed = this.warned = this.surfaced = false;
+    this.disturbed = this.wasWet = this.landed = false;
+    this.active = this.mesh.visible = true;
+    this.leg = this.rest = 0;
+    this.bank = null;
+    this.splash = new Vector3();
+    this.lastWet = this.origin = this.heading = -1;
     this.height = WATER_Y;
-    this.wakeT = this.dryT = this.climbT = this.stroke = this.brace = 0;
+    this.dryT = 2;
+    this.wakeT = this.climbT = this.stroke = this.brace = 0;
     this.goalCell = -1;
     this.route = [];
     this._clearFork();
-    this.trail = new WaterTrail();
-    this.dip = 0;
     this.swim = true;
     this.jointTime = 0;
   }
@@ -65,241 +69,245 @@ export class Backflow extends Entity {
     fork.until = this.wakeT + 1.6;
   }
 
-  // 수면을 깨기 전까지는 같은 수조 안에서 몇 칸 떨어진 자리를 찾는다.
-  _surface(cell, player, events) {
-    const {grid,layout} = this.level;
-    const source = this.wet(cell) ? cell : grid.nearestCell(cell, this.wet);
-    if (source < 0) return;
-    const dist = grid.distances(source, this.wet);
-    let best = source, score = Infinity;
-    const speed = player.vel.length();
-    const headingX = speed > .15 ? player.vel.x/speed : -Math.sin(player.yaw);
-    const headingZ = speed > .15 ? player.vel.y/speed : -Math.cos(player.yaw);
-    for (let i=0; i<dist.length; i++) {
-      if (dist[i]<0 || dist[i]>3 || !layout.water[i]) continue;
-      const x = grid.centerX(i), z = grid.centerZ(i);
-      const d = grid.distance(x,z,player.pos.x,player.pos.z);
-      if (d < 3.4 || this.level.hitsCollider(x,z,.3)) continue;
-      // 입수 직후 진행할 길을 가로막지 않는다. 가능하면 옆이나 뒤의 물살에서 나타난다.
-      const forward = headingX*grid.deltaX(x-player.pos.x) + headingZ*grid.deltaZ(z-player.pos.z);
-      // 꺾이는 수로 바로 앞에 나타나 달릴 길을 막지 않는다.
-      if (forward > d*.4 || this.remaining[i] < this.remaining[cell]) continue;
-      // 긴 막다른 수로보다 옆 수면을 우선한다. 출구 쪽이나 진행 전방은 위에서 제외한다.
-      const cost = Math.abs(d-4.5) + dist[i] + .45*Math.abs(forward);
-      if (cost < score) { best = i; score = cost; }
-    }
-    this.pos.set(grid.centerX(best),0,grid.centerZ(best));
-    if (best === cell) {
-      // 한 칸 폭의 수조는 입수한 쪽 기슭에 붙여 먼저 지나갈 여유를 준다.
-      const side = headingX*grid.deltaZ(player.pos.z-this.pos.z) - headingZ*grid.deltaX(player.pos.x-this.pos.x) > 0 ? -1 : 1;
-      this.pos.x -= 1.45*headingX + 1.12*headingZ*side;
-      this.pos.z -= 1.45*headingZ - 1.12*headingX*side;
-      if (this.level.hitsCollider(this.pos.x,this.pos.z,.31)) {
-        this.pos.x = grid.centerX(cell) - headingX;
-        this.pos.z = grid.centerZ(cell) - headingZ;
+  proximity() {
+    return this.chasing ? super.proximity() : 0;
+  }
+
+  _center(i) {
+    const { grid } = this.level;
+    return { x: grid.centerX(i), z: grid.centerZ(i) };
+  }
+
+  // 경계에 남은 마지막 물자국으로 방향을 고정한다. 마른 쪽에서 걷는 발은 갱신하지 않는다.
+  _rim(cell, from, at) {
+    const { grid: g } = this.level;
+    const dir = [0,1,2,3].find(d => g.neighbor(from,d) === cell && g.edge(from,d) !== WALL);
+    if (dir == null) return null;
+    const dx = DX[dir], dz = DY[dir], p = this._center(from);
+    const gap = g.S / 2 - .13;
+    const width = g.edge(from,dir) === OPEN ? 1.12 : .18;
+    const offset = MathUtils.clamp(dz*g.deltaX(at.x-p.x) + dx*g.deltaZ(at.z-p.z), -width, width);
+    return { x: p.x + dx*gap + dz*offset, z: p.z + dz*gap + dx*offset, dx, dz };
+  }
+
+  // 입수를 건너뛴 경우에도 수로 쪽에서 실제로 닿을 수 있는 턱을 고른다.
+  _landing(cell) {
+    const { grid: g, layout } = this.level;
+    const dist = g.distances(cell, i => !this.wet(i));
+    const swim = g.distances(g.cellAt(this.pos.x,this.pos.z), this.wet);
+    let best = Infinity, rim;
+    for (const i of dist.keys()) {
+      if (dist[i] < 0 || i === (layout.exitFace >> 2)) continue;
+      for (let d=0; d<4; d++) {
+        const n = g.neighbor(i,d);
+        if (g.edge(i,d) === WALL || !this.wet(n) || swim[n] < 0) continue;
+        const cost = 3*dist[i] + swim[n] + (this.remaining[i] < this.remaining[cell] ? 8 : 0);
+        if (cost >= best) continue;
+        best = cost;
+        rim = this._rim(i, n, this._center(n));
       }
     }
-    this.yaw = Math.atan2(grid.deltaX(player.pos.x-this.pos.x),grid.deltaZ(player.pos.z-this.pos.z));
-    this.active = this.mesh.visible = true;
-    this.state = CHASE;
-    this.goalCell = -1;
-    this.speed = this.ashore = this.rise = this.wakeT = this.dryT = this.climbT = this.stroke = this.brace = 0;
-    this.swim = true;
-    this.reaction = best === cell ? 2.25 : 1.55;
-    events.push('surface');
+    return rim;
   }
 
-  _progress(cell, events) {
-    this.progress = Math.max(this.progress, 1-this.remaining[cell]/this.initial);
-    const phase = this.progress >= .78 ? 2 : this.progress >= .5 ? 1 : 0;
-    if (phase === this.phase) return;
-    this.phase = phase;
-    if (this.trail.dive) {
-      this.reaction = Math.max(this.reaction, .8);
-      events.push('wakeTrail');
-    }
-    this.trail = new WaterTrail();
-    this._clearFork();
-    this.goalCell = -1;
-    if (this.disturbed) events.push(phase === 1 ? 'bank' : 'surge');
+  _patrol() {
+    const { grid: g, layout } = this.level;
+    const loop = layout.patrol ?? [layout.entityCell];
+    const point = this._center(loop[this.leg]);
+    if (g.distance(this.pos.x,this.pos.z,point.x,point.z) > .12) return point;
+    this.leg = (this.leg + 1) % loop.length;
+    return this._center(loop[this.leg]);
   }
 
-  // 같은 수면에서 벽과 기둥을 피해 직선으로 닿을 때만 칸 중앙을 생략한다.
-  // 작은 섬도 뛰어넘지 않는다. 기슭에서는 기존 상륙 동작을 끝내야 한다.
-  _openWater(goal) {
-    const { level, pos } = this, { grid } = level;
-    const dx = grid.deltaX(goal.x - pos.x), dz = grid.deltaZ(goal.z - pos.z);
-    const distance = Math.hypot(dx, dz);
-    if (distance > 3 * grid.S || !grid.lineOfSight(pos.x, pos.z, goal.x, goal.z)) return false;
-    const steps = Math.ceil(distance / .16);
-    const point = { x: 0, z: 0 };
-    for (let i = 1; i <= steps; i++) {
-      point.x = pos.x + dx * i / steps;
-      point.z = pos.z + dz * i / steps;
-      if (grid.wrap) grid.wrapPosition(point);
-      if (!level.isWaterAt(point.x, point.z) || level.hitsCollider(point.x, point.z, RADIUS + .02)) return false;
+  // 짧은 경로에서도 모서리의 마른 사분면을 스치거나 기둥을 뚫지 않는다.
+  _clear(goal, waterOnly) {
+    const { level, pos } = this, { grid: g } = level;
+    const dx = g.deltaX(goal.x-pos.x), dz = g.deltaZ(goal.z-pos.z);
+    const distance = Math.hypot(dx,dz);
+    if (distance > 3*g.S || !g.lineOfSight(pos.x,pos.z,goal.x,goal.z)) return false;
+    const steps = Math.ceil(distance/.09);
+    const point = {};
+    let prev = g.cellAt(pos.x,pos.z);
+    for (let i=1; i<=steps; i++) {
+      point.x = pos.x + dx*i/steps;
+      point.z = pos.z + dz*i/steps;
+      if (g.wrap) g.wrapPosition(point);
+      const cell = g.cellAt(point.x,point.z);
+      if (waterOnly && cell !== prev) {
+        if (!this.wet(cell)) return false;
+        if (g.col(prev)!==g.col(cell) && g.row(prev)!==g.row(cell) &&
+            (!this.wet(g.index(g.col(prev),g.row(cell))) || !this.wet(g.index(g.col(cell),g.row(prev))))) return false;
+      }
+      if (level.hitsCollider(point.x,point.z,RADIUS+.005)) return false;
+      prev = cell;
     }
     return true;
   }
 
-  // 경계가 이어지는 수영장에서는 가장 가까운 복제본을 향해 이동해야 한다.
-  _pursue(dt, player, cell, events) {
-    const { level, pos, route, phase } = this;
-    const { grid } = level;
-    const from = grid.cellAt(pos.x,pos.z);
-    const trail = this.trail;
-    const { flank } = trail;
-    if (flank) {
-      const crossing = from === flank.from || from === flank.side &&
-        grid.distance(pos.x, pos.z, flank.x, flank.z) > .12;
-      if (trail.time < flank.until && crossing &&
-          (cell === flank.cell || cell === grid.neighbor(flank.cell, flank.dir))) {
-        return this._advance(dt, flank.x, flank.z, events);
+  _openWater(goal) { return this._clear(goal, true); }
+
+  _waypoint(goal) {
+    const { grid: g } = this.level;
+    const from = g.cellAt(this.pos.x,this.pos.z), cell = g.cellAt(goal.x,goal.z);
+    if (this._clear(goal, !this.landed)) return goal;
+    if (from !== this.origin || cell !== this.goalCell) {
+      g.findPath(from,cell,this.landed ? null : this.wet,this.route);
+      this._steadyFork(from,cell,g,this.route);
+      if (this.heading >= 0 && !this.landed && this.chasing && !this.bank) {
+        const flank = waterFlank(this,from,cell,this.heading);
+        if (flank) this.route[this.route.length-1] = flank.side;
       }
-      trail.flank = null;
-      this.goalCell = -1;
-    }
-    if (this.swim && this.wet(cell) && this._openWater(player.pos)) {
-      this.goalCell = -1;
-      return this._advance(dt, player.pos.x, player.pos.z, events);
-    }
-    if (cell !== this.goalCell || (this.repath -= dt) <= 0) {
-      grid.findPath(from, cell, phase ? null : this.wet, route);
-      if (cell !== this.goalCell) this._steadyFork(from,cell,grid,route);
+      this.origin = from;
       this.goalCell = cell;
-      this.repath = .37;
     }
-    while (route.length && route.at(-1) === from &&
-      grid.distance(pos.x,pos.z,grid.centerX(from),grid.centerZ(from)) < .14) route.pop();
-    if (!route.length && from !== cell) return;
-    const next = route.at(-1) ?? cell;
-    let x = from === cell ? player.pos.x : grid.centerX(next);
-    let z = from === cell ? player.pos.z : grid.centerZ(next);
-    // 문턱 양쪽에서 문 중앙으로 유도해 좁은 문틀에 걸리지 않는다.
-    if (from !== next && from !== cell) {
-      for (let d=0;d<4;d++) {
-        if (grid.neighbor(from,d) !== next || grid.edge(from,d) === WALL) continue;
-        if (d<2 && Math.abs(pos.z-z)>.18) x = grid.centerX(from);
-        if (d>=2 && Math.abs(pos.x-x)>.18) z = grid.centerZ(from);
-      }
-    }
-    this._advance(dt, x, z, events);
+    const next = this.route.at(-1);
+    if (next == null) return this._center(from);
+    const p = this._center(next);
+    return this._clear(p, !this.landed) ? p : this._center(from);
   }
 
-  _advance(dt, x, z, events) {
-    const { level, pos, phase } = this;
-    const { grid } = level;
-    const dx = grid.deltaX(x-pos.x), dz = grid.deltaZ(z-pos.z);
+  _advance(dt, goal, pace, hold = 0) {
+    const { level, pos } = this, { grid: g } = level;
+    const target = this._waypoint(goal);
+    const dx = g.deltaX(target.x-pos.x), dz = g.deltaZ(target.z-pos.z);
     const d = Math.hypot(dx,dz);
+    this.speed = approach(this.speed,pace,dt, this.landed ? 4 : 8);
     if (d < .001) return;
-    if (this.climbT > 0) return;
-    this.yaw = angleLerp(this.yaw,Math.atan2(dx,dz),Math.min(1,dt*7));
-    if (this.reaction > 0) return;
-    const pace = this.swim ? [2.08,2.62,3.48][phase] : phase===2 ? 3.78 : 2.22;
-    this.speed = approach(this.speed,pace,dt,3.5);
-    const step = Math.min(d,this.speed*dt);
-    const nx = pos.x + dx*step/d, nz = pos.z + dz*step/d;
-    if (this.swim && !level.isWaterAt(nx,nz)) {
-      if (!phase) return;
-      if (this.ashore < .02) {
-        this.climbT = 1.12;
-        this.speed = 0;
-        this.ashore = .025;
-        events.push('climb');
-        return;
+    this.yaw = angleLerp(this.yaw,Math.atan2(dx,dz),Math.min(1,dt*(this.chasing ? 21 : 7)));
+    const step = Math.min(Math.max(0,d-(target===goal ? hold : 0)),this.speed*dt);
+    const point = { x: pos.x+dx*step/d, z: pos.z+dz*step/d };
+    if (g.wrap) g.wrapPosition(point);
+    if (!this._clear(point,!this.landed)) return;
+    pos.set(point.x,0,point.z);
+    this.travel += step;
+    this.walk += step * (this.swim ? 2.3 : 4.9);
+    this.stroke += step;
+    if (this.swim && this.speed > 5 && step > 0) level.water?.wake(pos,dx/d,dz/d,step);
+    if (this.stroke > (this.swim ? .86 : .73)) {
+      this.stroke = 0;
+      if (this.chasing) this.events.push(this.swim ? 'wakeTrail' : 'palm');
+      if (this.swim) level.ripple(pos.x,pos.z,this.chasing ? 1.6 : .92,.78);
+    }
+  }
+
+  _climb(dt) {
+    const prev = this.climbT;
+    this.climbT = Math.max(0, prev-dt);
+    this.brace = 1.12-this.climbT;
+    for (const at of [.86,.67]) if (prev>at && this.climbT<=at) this.events.push('palm');
+    this.ashore = smoothstep(this.brace,.45,1.12);
+    const { dx,dz,x,z } = this.bank;
+    this.pos.set(x+dx*.52*this.ashore,0,z+dz*.52*this.ashore);
+    this.level.grid.wrapPosition(this.pos);
+    if (!this.climbT) {
+      this.landed = true;
+      this.goalCell = -1;
+      this.reaction = .32;
+    }
+  }
+
+  _step(dt, player, cell, wet) {
+    const { level, pos, events } = this, { grid: g } = level;
+    this.reaction = Math.max(0,this.reaction-dt);
+    this.wakeT += dt;
+    if (this.climbT) return this._climb(dt);
+    if (this.landed) {
+      this._advance(dt,player.pos,this.swim ? 8.8 : 3.78);
+      this.ashore = approach(this.ashore,this.swim ? 0 : 1,dt,7);
+      if (this.brace && (this.brace+=dt)>1.62) this.brace=0;
+      return;
+    }
+
+    if (wet) {
+      if (!this.wasWet) {
+        events.push('surface');
+        this.disturbed = true;
+        // 짧은 왕복은 같은 돌진이다. 새 유예는 충분히 물을 떠난 뒤에만 준다.
+        if (this.dryT >= 2) this.reaction = 1.48;
+        this.bank = null;
+        this.rest = 0;
+      }
+      this.state = CHASE;
+      if (cell !== this.lastWet) {
+        this.heading = this.wasWet ? [0,1,2,3].findIndex(d => g.neighbor(this.lastWet,d) === cell) : -1;
+      }
+      this.lastWet = cell;
+      this.splash.copy(player.pos);
+      this.dryT = 0;
+      this._advance(dt,player.pos,this.phase ? 9.8 : 8.8,Math.min(1.5,this.reaction*6));
+    } else {
+      this.dryT += dt;
+      if (this.wasWet) {
+        this.bank = this._rim(cell,this.lastWet,this.splash) ?? this.splash;
+        this._clearFork();
+        if (this.phase < 2) events.push('lost');
+      }
+      this.state = this.phase === 2 ? CHASE : WANDER;
+      if (this.chasing && this.bank?.dx == null) {
+        this.bank = this._landing(cell);
+        this.rest = 0;
+      }
+      if (!this.bank) {
+        this._advance(dt,this._patrol(),this.leg > 1 ? 3.9 : 1.52);
+      } else {
+        const b = this.bank;
+        this._advance(dt,b,this.rest ? 0 : 9.4);
+        if (g.distance(pos.x,pos.z,b.x,b.z) < .016) {
+          this.rest += dt;
+          if (b.dx != null) this.yaw = angleLerp(this.yaw,Math.atan2(b.dx,b.dz),Math.min(1,dt*18));
+          if (this.chasing && this.rest >= .66) {
+            this.climbT = 1.12;
+            this.speed = 0;
+            events.push('climb');
+          } else if (!this.chasing && this.rest >= .92) {
+            this.bank = null;
+            this.rest = 0;
+            // 마지막 물자국이 속한 수로에서 다음 순찰 구간으로 복귀한다.
+            const gates = level.layout.crossings;
+            this.leg = !gates ? 0 : this.remaining[this.lastWet] <= this.remaining[gates[1]] ? 3 : 2;
+          }
+        }
       }
     }
-    const beforeX = pos.x, beforeZ = pos.z;
-    pos.set(nx,0,nz);
-    level.colliders.resolve(pos,RADIUS);
-    if (!phase && !level.isWaterAt(pos.x,pos.z)) pos.set(beforeX,0,beforeZ);
-    this.travel = grid.distance(beforeX,beforeZ,pos.x,pos.z);
-    this.walk += this.travel * (this.swim ? 3.65 : 4.9);
-    this.stroke += this.travel;
-    if (this.stroke > (this.swim ? 1.12 : .73)) {
-      this.stroke = 0;
-      events.push(this.swim ? 'wakeTrail' : 'palm');
-    }
+    this.wasWet = wet;
   }
 
   update(dt, {player,camera,time}) {
-    const { level, events, pos } = this;
-    const { grid } = level;
+    const { level, events, pos } = this, { grid: g } = level;
     events.length = 0;
-    const cell = grid.cellAt(player.pos.x,player.pos.z);
-    const inWater = this.wet(cell);
-    this._progress(cell,events);
-    if (inWater) this.disturbed = true;
-    if (inWater && !this.phase && this.dryT && this.active &&
-        grid.distances(cell,this.wet)[grid.cellAt(pos.x,pos.z)] < 0) this.hide();
-    if (!this.disturbed) return events;
-    this.trail.time += dt;
-    const track = inWater || this.phase>0;
-    if (!this.active && track) this._surface(cell,player,events);
-    if (!this.active) return events;
-    this.reaction -= dt;
+    const p = player.pos, cell = g.cellAt(p.x,p.z), wet = this.wet(cell);
+    this.progress = Math.max(this.progress,1-this.remaining[cell]/this.initial);
+    if (this.phase < 2 && this.progress >= .8 && !this.wasWet) {
+      this.bank = null;
+      this.rest = 0;
+    }
+    this.phase = this.progress >= .8 ? 2 : this.progress >= .5 ? 1 : 0;
     this.travel = 0;
-    this.wakeT += dt;
-    if (track) {
-      if (this.swim && inWater && this.phase < 2) this.trail.swim(this, cell, player.pos, events);
-      else this.trail.flank = this.trail.sample = null;
-      if (this.dryT > .24) this.reaction = Math.max(this.reaction, .72);
-      this.dryT = 0;
-      this.state = CHASE;
-      this._pursue(dt,player,cell,events);
-    } else {
-      if (this.chasing) {
-        events.push('lost');
-        this.trail.leave(this, events);
-        this._clearFork();
-      }
-      this.state = WANDER;
-      this.dryT += dt;
-      const pocket = this.trail.dive;
-      if (pocket) this._advance(dt, pocket.x, pocket.z, events);
-      else this.speed = 0;
-      if (this.dryT >= 1.24) {
-        this.trail.dive = null;
-        this.dip = 0;
-        this.hide();
-        return events;
+    const steps = Math.max(1,Math.ceil(dt*100));
+    for (let i=0; i<steps; i++) {
+      this._step(dt/steps,player,cell,wet);
+      this.swim = level.isWaterAt(pos.x,pos.z);
+      this.dist = g.distance(pos.x,pos.z,p.x,p.z);
+      if (this.chasing && (wet || this.landed) && !this.climbT && !this.reaction &&
+          this.dist < .83 && this._clear(p,!this.landed)) {
+        events.push('caught');
+        break;
       }
     }
-    this.swim = level.isWaterAt(pos.x,pos.z);
-    if (this.climbT > 0) {
-      const prev = this.climbT;
-      this.climbT = Math.max(0,prev-dt);
-      this.brace = 1.12-this.climbT;
-      // 손바닥이 먼저 타일에 닿고, 양팔에 무게가 실리면 목이 넘어간다.
-      for (const at of [.86,.67]) if (prev>at && this.climbT<=at) events.push('palm');
-      this.ashore = .025 + .975*smoothstep(this.brace,.33,1.12);
-    } else if (!this.swim || this.travel || !track) {
-      this.ashore = approach(this.ashore,this.swim ? 0 : 1,dt,7);
-    }
-    const dive = this.trail.dive;
-    this.dip = dive ? smoothstep(this.dryT, 0, .42) : Math.max(0, this.dip - dt * 2);
-    const submerge = Math.max(this.dip, 1 - smoothstep(this.wakeT, .09, 1.18) + smoothstep(this.dryT, .22, 1.21));
-    if (this.brace && !this.climbT) {
-      this.brace += dt;
-      if (this.brace > 1.62) this.brace = 0;
-    }
-    this.height = lerp(WATER_Y,0,this.ashore) - .56*submerge;
-    this.rise = Math.max(this.ashore, this.phase===2 ? .26 : .03);
-    this.dist = grid.distance(pos.x,pos.z,player.pos.x,player.pos.z);
-    this.los = this.dist<40 && grid.lineOfSight(pos.x,pos.z,player.pos.x,player.pos.z);
-    const nearX = player.pos.x + grid.deltaX(pos.x-player.pos.x);
-    const nearZ = player.pos.z + grid.deltaZ(pos.z-player.pos.z);
+    this.los = this.dist < 40 && g.lineOfSight(pos.x,pos.z,p.x,p.z);
+    this.height = lerp(WATER_Y + (this.rest ? .17 : .11),0,this.ashore);
+    this.rise = Math.max(this.ashore,this.chasing ? .36 : .28);
+    const nearX = p.x+g.deltaX(pos.x-p.x), nearZ = p.z+g.deltaZ(pos.z-p.z);
     this.mesh.position.set(nearX,0,nearZ);
     this.mesh.rotation.y = this.yaw;
     this.jointTime = time;
     swimPose(this,camera,time,this.rise);
-    if (this.swim && (events.includes('surface') || events.includes('wakeTrail') || events.includes('climb'))) {
-      level.ripple(nearX,nearZ,1.72,.84);
+    if (this.swim && (events.includes('surface') || events.includes('climb'))) {
+      level.ripple(pos.x,pos.z,1.72,.84);
     }
-    if (track && !dive && !this.dip && (inWater || !this.swim) && this.reaction<=0 && !this.climbT && this.los && this.dist<.83 &&
-        !level.hitsCollider((nearX+player.pos.x)/2,(nearZ+player.pos.z)/2,.07)) events.push('caught');
     return events;
   }
+
 
   lunge(dt, camera) {
     const p = this.mesh.position;

@@ -116,6 +116,10 @@ export class Game {
     this.tape = { elapsed: 0, deaths: 0, notes: new Set() };
     this.player.flashlight.battery = 100;
     this.begin(index, seed, preparedLevel);
+    if (index === 0) {
+      this.entity.learning = true;
+      this.entity.grace = this.entity.cfg.firstGrace;
+    }
     // 바로가기에서는 플레이어가 캔버스를 직접 클릭할 때만 포인터를 잠근다.
     if (!linked) this.input.lock();
   }
@@ -177,7 +181,7 @@ export class Game {
     this.fx.exposure = theme.exposure * this.settings.bright;
 
     const { grid, layout } = level;
-    const way = [0, 1, 2, 3].find((d) => grid.edge(layout.spawn, d) !== WALL);
+    const way = layout.lookDir ?? [0, 1, 2, 3].find((d) => grid.edge(layout.spawn, d) !== WALL);
     player.reset(grid.centerX(layout.spawn), grid.centerZ(layout.spawn), facingAngle(way));
     const defer = title && !this.entity;
     if (!defer) this.roster.enter(level);

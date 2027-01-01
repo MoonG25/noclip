@@ -137,7 +137,7 @@ export class Recording extends Director {
     const { game: g, player: p, lv } = this;
     if (!this.hinted && !this.quiet && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.messageT <= 0) {
       this.hinted = true;
-      this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 방향 확인 · 되감는 소리 주의', 4.5);
+      this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 방향 확인', 4.5);
     }
     if (lv.wrap && this.settings.captions && this.time >= this.captionUntil) this.caption('물속 음악', lv.exit, 0, 1);
     if (g.levelIndex === 1 && p.flashOn && this.time > this.resonance) {

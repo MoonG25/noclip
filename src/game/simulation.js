@@ -9,23 +9,17 @@ const MIC_EVERY = 0.4;
 
 // 엔티티에게 일어난 일이 게임에 미치는 영향
 const REACTIONS = {
-  awake({ lights, fx, hud, entity }) {
-    if (entity.observed || entity.chasing) return;
-    // 먼 곳에서 깨어난 적은 조명 한 번으로 예고한다.
+  awake({ lights, fx, entity }) {
+    if (entity.cfg.kind === 'hound' || entity.observed || entity.chasing) return;
     if (entity.cfg.kind !== 'doll') lights.flash(.32);
     fx.glitch = .22;
-    hud.message(entity.awakeMessage, 4);
   },
   relay({ audio, entity, recording }) {
     const at = entity.relaySource;
     audio.cue('relay', at.x, at.z);
     recording.caption(at === entity.level.exit ? '비상구 잠금쇠가 튀는 소리' : '멀리서 울리는 계전기', at, 2);
   },
-  claw({ audio, entity, hud, sim }) {
-    if (!sim.clawHint && hud.messageT <= 0 && !entity.level.exit.unlocked) {
-      sim.clawHint = true;
-      hud.message('긁는 소리가 난다. 멈췄다가 [C]로 낮춰 옆길로 빠져라.', 3.2);
-    }
+  claw({ audio, entity }) {
     audio.cue('claw', entity.pos.x, entity.pos.z);
   },
   brace({ audio, entity }) {
@@ -47,25 +41,11 @@ const REACTIONS = {
     audio.voice.chase();
     fx.glitch = .38;
   },
-  surface({ audio, entity, hud }) {
+  surface({ audio, entity }) {
     audio.cue('gasp', entity.pos.x, entity.pos.z);
-    if (entity.surfaced) return;
-    entity.surfaced = true;
-    hud.message(entity.phase ? '역류가 깨어났다. 물 밖까지 따라온다!' : '물살이 다가온다. 마른 타일로 올라가!', 3);
   },
-  bank({ hud }) {
-    hud.message('물살이 타일 앞에서 멈추지 않는다.', 2.5);
-  },
-  surge({ hud }) {
-    hud.message('손 짚는 소리가 빨라진다. 빛까지 뛰어!', 3);
-  },
-  climb({ audio, hud, entity }) {
-    // 짧은 물방울만 먼저 남겨 두 손이 타일을 짚는 두 박자를 비운다.
+  climb({ audio, entity }) {
     audio.cue('drip', entity.pos.x, entity.pos.z, .5);
-    if (!entity.warned) {
-      hud.message('타일 위까지 올라온다. 거리를 벌려!', 2.5);
-      entity.warned = true;
-    }
   },
   wakeTrail({ audio, entity }) {
     audio.cue('step', entity.pos.x, entity.pos.z, .65);
@@ -73,15 +53,11 @@ const REACTIONS = {
   palm({ audio, entity }) {
     audio.cue('palm', entity.pos.x, entity.pos.z, .65);
   },
-  peel({ hud }) {
-    hud.message('두 손이 얼굴에 닿았다. 손이 내려가면 뛰어.', 2.35);
-  },
   stall({ recording }) {
     recording.exitHint('멈췄다', 2.25);
   },
-  pursuit({ audio, hud, goal }) {
+  pursuit({ audio }) {
     audio.voice.chase();
-    hud.message(goal.complete ? '비상구까지 뛰어!' : '뛰어! 켜진 등 아래로 가면 허물이 느려진다.', 3);
   },
   listen({ audio }) {
     audio.voice.listen();
@@ -93,9 +69,8 @@ const REACTIONS = {
     audio.voice.flee();
     fx.kick(0.4);
   },
-  lurk({ audio, sim }) {
+  lurk({ audio }) {
     audio.voice.lurk();
-    sim.hintLurking();
   },
   edgeLaugh({ audio }) {
     audio.voice.lurk();
@@ -118,8 +93,6 @@ export class Simulation {
     this.noise = 0; // 지금 내가 내는 소리의 크기 0~1
     this.dreadT = 0;
     this.micT = 0;
-    this.lurkHinted = false;
-    this.clawHint = false;
     this.restoring.length = 0;
   }
 
@@ -183,12 +156,6 @@ export class Simulation {
     audio.sfx.footstep(level.surfaceAt(x, z), loud);
     level.ripple(x, z, 0.5 + loud, 0.2 + loud * 0.4);
     this.game.entity.hear(x, z, loud * 17, level, 'step');
-  }
-
-  hintLurking() {
-    if (this.lurkHinted) return;
-    this.lurkHinted = true;
-    this.game.hud.message('불빛 끝에서 웃음소리가 난다', 4);
   }
 
   // ---------- 전원 ----------

@@ -16,10 +16,6 @@ import { HoundHearing, intercept, relayPassage } from './houndHearing.js';
 import { nextPassage } from './pursuit.js';
 
 export class Hound extends Entity {
-  get awakeMessage() {
-    return '장판을 긁는 소리가 난다.';
-  }
-
   constructor(materials, body = finish(buildHound(materials.maps))) {
     super(materials.maps, body);
   }
@@ -199,6 +195,8 @@ export class Hound extends Entity {
     if (this.blindT <= 0) this.softBeat = null;
     this.roarT -= dt;
     const ear = this.hearing;
+    // 잠든 동안 끝난 회로는 재생하지 않는다.
+    if (ev.includes('awake')) ear.count = have;
     const source = ear.update(dt, level, have);
     this.rake = Math.max(0, this.rake - dt);
     if (this.launch > .47 && this.launch - dt <= .47 && this.chasing) ev.push('spring');

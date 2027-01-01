@@ -126,7 +126,7 @@ export class Director {
         }
       }
       if (e.observed) return;
-      if (source === 'chase' || source === 'awake') this.impact(.2);
+      if (source === 'chase' || (source === 'awake' && e.cfg.kind !== 'hound')) this.impact(.2);
     }
     if (key === 'ratchet') {
       this.hush = .85;
@@ -153,13 +153,13 @@ export class Director {
     }
     const label = {
       chase: { hound: '날카로운 울음', doll: '오르골 대신 웃음소리', molt: '웃음소리' }[e.cfg.kind],
-      listen: '딸깍 · 숨을 죽이고 듣는다',
+      listen: '딸깍 · 숨소리가 멎는다',
       claw: '손톱이 두 번 긁힌다',
       brace: '숨을 들이켜는 소리',
       spring: '낮게 덮쳐 오는 비명',
       wakeTrail: '수면을 가르는 물살',
       palm: '젖은 손바닥이 타일을 짚는 소리',
-      climb: '물가에 손이 걸린다',
+      climb: '물가에 떨어지는 물방울',
       lurk: '억누른 웃음',
       edgeLaugh: '다른 쪽에서 새는 웃음',
       peel: '천천히 찢어지는 소리',
@@ -223,6 +223,8 @@ export class Director {
         this.time - (this.recent[s.id] ?? -999) < s.cooldown
       )
         continue;
+      if (this.entity.learning && !this.entity.active &&
+          ['cross','operator','panel','splice','cut'].includes(s.id)) continue;
       if (this.tension < s.tension[0] || this.tension > s.tension[1]) continue;
       if (s.id === 'seat' && !this.seatReady) continue;
       if (s.id === 'lastStep' && (this.seatReady || this.quiet)) continue;

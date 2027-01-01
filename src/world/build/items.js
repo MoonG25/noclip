@@ -129,13 +129,35 @@ function createBreaker(site, type, cell) {
 function pinNotes(site, add) {
   const { theme, layout, grid, rng, reserved } = site;
   const faces = rng.shuffle(site.freeWalls((cell) => layout.spawnDist[cell] >= 1));
+  // 맨 앞 관찰 기록은 물을 건너지 않고 닿는 가장 가까운 빈 벽에 둔다.
+  const dry = grid.distances(layout.spawn, i => !layout.water[i]);
+  const near = site.freeWalls(i => dry[i] >= 0)
+    .filter(f => {
+      const p = site.onWall(f, 0, .8);
+      return !site.colliders.hits(p.x, p.z, .34);
+    })
+    .sort((a, b) => dry[faceCell(a)] - dry[faceCell(b)])[0];
+
   const pinned = [];
-  for (const text of theme.notes) {
+  while (pinned.length < theme.notes.length) {
     const face = faces.find((f) => pinned.every((o) => cellGap(grid, faceCell(o), faceCell(f)) >= NOTE_SPACING));
     if (face === undefined) return;
     pinned.push(face);
+  }
+  // 기존 난수 순서와 다른 쪽지의 위치를 보존한다. 가까운 벽과 겹치는 자리만 다시 고른다.
+  if (near != null) {
+    pinned[0] = near;
+    for (let i=1; i<pinned.length; i++) {
+      if (cellGap(grid,faceCell(pinned[i]),faceCell(near)) >= NOTE_SPACING) continue;
+      pinned[i] = faces.find(f => pinned.every((o,j) => j===i ||
+        cellGap(grid,faceCell(o),faceCell(f)) >= NOTE_SPACING)) ?? pinned[i];
+    }
+  }
+  for (const [i,face] of pinned.entries()) {
+    const text = theme.notes[i];
     reserved.add(face);
-    const wall = site.onWall(face, rng.range(-1, 1), 0.012);
+    const offset = rng.range(-1, 1);
+    const wall = site.onWall(face, face === near ? 0 : offset, 0.012);
     add(new Note(text, site.materials, wall, rng.range(-0.12, 0.12)));
   }
 }

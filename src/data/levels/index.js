@@ -13,7 +13,7 @@ export const house = {
   code: 'LEVEL 5', name: '옆집', subtitle: '한밤중의 교외 주택', after: 4,
   english: 'NEXT DOOR', hint: '두 거실이 계단을 함께 쓴다.',
   tape: { label: '05 옆집', cover: 'assets/tape-5.jpg',
-    desc: '같은 불이 켜졌다. 열린 현관으로 도망쳐라.', threat: '옆집 사람 · THE RESIDENT' },
+    desc: '같은 불이 켜졌다. 열린 현관으로 도망쳐라.' },
   entity: { kind: 'resident' }, wallH: 5.84, exposure: 1.08,
   fog: { color: 0x192235, near: 2.2, far: 26 },
 };

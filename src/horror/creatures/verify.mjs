@@ -330,7 +330,7 @@ function poolRules() {
   e.reset(lv);
   place(layout.spawn);
   step(e,lv,0);
-  assert(!e.active);
+  assert(e.active && !e.chasing && !e.proximity());
   const early = layout.water.findIndex((v,i) => v && e.remaining[i] > e.initial*.6);
   assert(early >= 0);
   place(early);
@@ -342,7 +342,7 @@ function poolRules() {
   }
   place(layout.spawn);
   for(let i=0; i<42; i++) assert(!step(e,lv,i+42).includes('caught'));
-  assert(!e.active);
+  assert(e.active && !e.chasing && e.swim);
   const late = layout.exitFace >> 2;
   place(late);
   step(e,lv,90);
@@ -351,11 +351,13 @@ function poolRules() {
   step(e,lv,91);
   assert(e.phase === 2);
   e.reset(lv);
-  assert(!e.active && !e.disturbed && !e.progress);
+  assert(e.active && !e.chasing && !e.disturbed && !e.progress && !e.landed);
   // 경계 건너편이 바로 앞인 경우에도 벽의 반대편에서 잡지 않는다.
   const edge = Array.from(layout.water.keys()).find(i => grid.col(i)===0 && grid.edge(i,1)===0);
   const opposite = grid.neighbor(edge,1);
-  e.disturbed = e.active = true;
+  assert(edge >= 0);
+  layout.water[edge] = layout.water[opposite] = 1;
+  e.wasWet = e.disturbed = e.active = true;
   e.phase=2; e.progress=1; e.wakeT=2;
   place(edge);
   player.pos.x=.32;

@@ -51,22 +51,14 @@ function openCard({ code, subtitle, tape }, i, { best, clears, seen, houseV1 }) 
     }
     best = { 5: +houseV1?.best };
     clears = { 5: +houseV1?.clears || 0 };
-    seen = { 5: houseV1?.seen };
   }
   const record = best[i] ? `최고 기록 ${recordText(best[i])} · 탈출 ${clears[i]}회` : '탈출 기록 없음';
   return {
     cover: `<img src="${tape.cover}" alt=""><span class="rec"><i>●</i> REC</span>`,
     label: tape.label,
     meta: `<b>${code}</b> · ${subtitle}`,
-    hover: `<p>${tape.desc}</p>${threatHTML(tape.threat, seen[i])}<p class="best">${record}</p>${previous}`,
+    hover: `<p>${tape.desc}</p><p class="best">${record}</p>${previous}`,
   };
-}
-
-// 직접 겪기 전에는 엔티티 정보를 검게 지운다. 글자 수만 막대 길이로 남긴다
-function threatHTML(threat, seen) {
-  if (seen) return `<p class="threat">⚠ ${threat}</p>`;
-  const bars = threat.split(/\s+/).map((word) => `<span class="bar" style="width:${(word.length * 0.95).toFixed(2)}em"></span>`);
-  return `<p class="threat redacted" title="기록 손상">⚠ ${bars.join('')}</p>`;
 }
 
 const noSignal = (meta, hover) => ({

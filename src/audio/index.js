@@ -100,7 +100,7 @@ export class AudioEngine {
     const pressure = entity.observed || entity.fleeing || entity.dryT > 0 || entity.reaction > 0 ? .44 : 1;
     // 상륙 중에는 심박의 두 박자가 손 짚는 소리와 섞이지 않게 한 박자 쉰다.
     if (!escaped && !entity.climbT) this.beds.heartbeat(dt, entity.proximity() * pressure);
-    this.voice.setMood(entity.active && !escaped, entity.chasing && !escaped);
+    this.voice.setMood(entity.active && !escaped && (entity.cfg.kind !== 'backflow' || entity.chasing), entity.chasing && !escaped);
     this.voice.update(dt);
     this.ambience.update(dt, quiet);
   }

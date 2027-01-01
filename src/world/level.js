@@ -139,6 +139,11 @@ export class Level {
       object.position.x = eye.x + grid.deltaX(x - eye.x);
       object.position.z = eye.z + grid.deltaZ(z - eye.z);
     }
+    for (const { mesh } of this.water?.effects ?? []) {
+      if (!mesh.visible) continue;
+      mesh.position.x = eye.x + grid.deltaX(mesh.position.x - eye.x);
+      mesh.position.z = eye.z + grid.deltaZ(mesh.position.z - eye.z);
+    }
     for (const { group, x, z } of this.copies) {
       const dx = Math.max(x - eye.x, 0, eye.x - (x + grid.width));
       const dz = Math.max(z - eye.z, 0, eye.z - (z + grid.depth));

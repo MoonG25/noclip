@@ -57,9 +57,10 @@ function scene(id, hz) {
       actor.hearing.update(dt, level, 2);
       assert.ok(actor.hear(player.pos.x, player.pos.z, 11, level));
     } else if (id === 2) {
-      // 중반 수조의 마른 쪽 가장자리. 진행 단계는 출구까지의 거리가 정한다.
+      // 최종 수조의 마른 쪽 가장자리. 진행 단계는 출구까지의 거리가 정한다.
       player.reset(12.65, 10, -Math.PI / 2);
       actor.pos.set(11.99, 0, 10);
+      actor.progress = .8;
       actor.disturbed = true;
       actor.wakeT = 3;
       actor.speed = 2.62;
