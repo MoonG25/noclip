@@ -50,6 +50,15 @@ test('12 / 42 / 75 and last world position, cover and stillness', () => {
   step(a, 300, near(65, 16));
   assert.equal(a.hand.id, 0);
 });
+test('짧은 방향 전환은 노출을 보류하고 실제 정지나 엄폐는 지운다', () => {
+  for (const action of ['turn', 'stop', 'cover']) {
+    const a = rig();
+    step(a, 8);
+    step(a, action === 'stop' ? config.stop : 1, action === 'cover' ? near(42, 81) : near(), 0);
+    step(a, 4);
+    assert.equal(a.hand.state, action === 'turn' ? 'aim' : 'patrol');
+  }
+});
 test('bus wins ties, roof entered after lock, moving socket', () => {
   const w = rig();
   Object.assign(w.bus, near(), { speed: 0.3, dir: 1, base: near(), depth: 0 });

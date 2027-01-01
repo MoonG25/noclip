@@ -54,6 +54,7 @@ export class Works {
     this.bus = { x: 38.6, z: 90, dir: 1, speed: 0 };
     this.hand = { x: 42, z: 90, y: 5.2, state: 'patrol', age: 0, zone: pt(42, 90), id: 0 };
     this.exposed = { player: 0, bus: 0 };
+    this.brake = 0;
     this.build = () => {
       this.colliders = new ColliderGrid(this.grid);
       for (const b of this.blocks) if (!this.open(b)) this.colliders.addBox(b.x, b.z, b.w, b.d);
@@ -372,6 +373,7 @@ export class Works {
     h.state = state;
     h.age = 0;
     this.exposed.bus = this.exposed.player = h.still = 0;
+    this.brake = 0;
   }
   strike(p) {
     const h = this.hand,
@@ -502,7 +504,12 @@ export class Works {
           ['bus', b, b.speed],
           ['player', p, speed],
         ]) {
-          this.exposed[id] = v >= 0.3 && exposed(q) ? this.exposed[id] + 1 : 0;
+          // 좌우로 꺾는 한두 틱은 노출을 더하지도, 전부 지우지도 않는다.
+          // 조준 때와 같은 시간 동안 멈추거나 차양 아래로 들어가면 즉시 잊는다.
+          if (id === 'player') this.brake = v < 0.3 ? this.brake + 1 : 0;
+          if (!exposed(q)) this.exposed[id] = 0;
+          else if (v >= 0.3) this.exposed[id]++;
+          else if (id === 'bus' || this.brake >= c.stop) this.exposed[id] = 0;
           if (this.exposed[id] >= c.detect) {
             h.target = id;
             this.state('aim');
