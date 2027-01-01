@@ -39,16 +39,20 @@ export class Ambience {
     this.hasBell = !!audio.bell;
   }
 
-  update(dt) {
+  update(dt, quiet) {
     this.distantT -= dt;
     if (this.distantT <= 0) {
       this.distantT = rand(18, 48);
-      this._distant();
+      if (!quiet) {
+        this._distant();
+        quiet = true;
+      }
     }
     if (!this.hasBell) return;
     this.bellT -= dt;
     if (this.bellT > 0) return;
     this.bellT = rand(70, 130);
+    if (quiet) return;
     this._bell();
     this.onBell();
   }

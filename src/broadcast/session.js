@@ -90,7 +90,8 @@ export class Broadcast {
     $('broadcast-end')?.remove();
   }
   caption(text, p) {
-    $('cue').textContent = text + '  ·  ' + direction(this.game.player, p);
+    // 장갑의 현재 방향은 회피 안내에서 계속 갱신한다. 같은 화면에 과거 방향을 남기지 않는다.
+    $('cue').textContent = p ? text + '  ·  ' + direction(this.game.player, p) : text;
     this.captionUntil = this.link.now + ticks(1.3);
   }
   capture(step) {
@@ -122,15 +123,14 @@ export class Broadcast {
   hints() {
     const { link: l, game: g } = this,
       e = g.entity;
-    const alert = e.contact
-      ? '흰 장갑  ·  ' + direction(g.player, e.pos) + '   피하라'
-      : e.active && e.dist < 5 && this.plan.clear(e.pos, g.player.pos)
-        ? '구두 소리  ·  ' + direction(g.player, e.pos)
-        : l.output?.seen
-          ? '●  송출  −7초    CAM ' + String(l.output.camera + 1).padStart(2, '0')
-          : this.visible
-            ? '●  촬영 중'
-            : '';
+    let alert = '';
+    if (e.contact) {
+      alert = '흰 장갑  ·  ' + direction(g.player, e.pos) + '   옆으로 꺾어라';
+    } else if (e.state === '헛손질') alert = '장갑이 빗나갔다';
+    else if (e.active && !e.cool && e.speed > 0 && e.dist < 5 && this.plan.clear(e.pos, g.player.pos))
+      alert = '구두 소리  ·  ' + direction(g.player, e.pos);
+    else if (l.output?.seen) alert = '●  송출  −7초    CAM ' + String(l.output.camera + 1).padStart(2, '0');
+    else if (this.visible) alert = '●  촬영 중';
     if (this.lastPrompt !== alert) {
       g.hud.prompt(alert);
       this.lastPrompt = alert;
@@ -180,7 +180,10 @@ export class Broadcast {
     l.input.e = e.pose();
     if (escaped) return g.go('signOff');
     if (caught) return g.go('cut');
-    const close = e.active ? Math.max(0, 1 - e.dist / 12) : 0;
+    // 심박만 현재의 차폐를 반영한다. 큐맨의 길 찾기는 송출 장면만 사용한다.
+    let close = e.active ? Math.max(0, 1 - e.dist / 12) : 0;
+    if (close && !plan.clear(e.pos, p.pos)) close *= .32;
+    if (e.cool) close *= .22;
     this.tension += (close - this.tension) * 0.062;
     a.pulse(this.tension, l.now);
     this.hints();

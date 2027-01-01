@@ -40,8 +40,8 @@ export class PoolZone extends Zone {
     for (const lap of this.laps) lap.fade(0, 0.8);
   }
 
-  update(dt, eye, player) {
-    super.update(dt, eye);
+  update(dt, eye, player, quiet) {
+    super.update(dt, eye, quiet);
     if (this._scan(dt, 0.5)) this._moveWater(eye);
     const wading = this.level.isWaterAt(player.pos.x, player.pos.z);
     this.wade.fade(wading ? Math.min(0.12, Math.hypot(player.vel.x, player.vel.y) * 0.05) : 0, 0.12);

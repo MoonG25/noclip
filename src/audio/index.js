@@ -92,14 +92,16 @@ export class AudioEngine {
   }
 
   // 녹화가 진행되는 동안 매 프레임
-  update(dt, eye, lights, player, entity) {
+  update(dt, eye, lights, player, entity, quiet = false, escaped = false) {
     updateListening(this, dt, eye, player, entity);
-    this.scape.update(dt, eye, lights, player);
+    this.scape.update(dt, eye, lights, player, quiet);
     this.beds.setHum(lights.localLight);
-    this.beds.setBreath(player.exhausted ? 1 : player.sprinting ? 0.4 : 0);
-    this.beds.heartbeat(dt, entity.proximity());
-    this.voice.setMood(entity.active, entity.chasing);
+    this.beds.setBreath(escaped ? 0 : player.exhausted ? 1 : player.sprinting ? 0.4 : 0);
+    const pressure = entity.observed || entity.fleeing || entity.dryT > 0 || entity.reaction > 0 ? .44 : 1;
+    // 상륙 중에는 심박의 두 박자가 손 짚는 소리와 섞이지 않게 한 박자 쉰다.
+    if (!escaped && !entity.climbT) this.beds.heartbeat(dt, entity.proximity() * pressure);
+    this.voice.setMood(entity.active && !escaped, entity.chasing && !escaped);
     this.voice.update(dt);
-    this.ambience.update(dt);
+    this.ambience.update(dt, quiet);
   }
 }

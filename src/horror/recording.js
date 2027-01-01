@@ -97,6 +97,11 @@ export class Recording extends Director {
     const replay = progress.clears[3] > 1 ? '\n재생할 때마다 승강기가 한 층 더 내려간다.' : '';
     return '복구한 채널 ' + count + '/4\n\n' + cuts[count] + replay;
   }
+  exitDirection() {
+    const { lv, player: p } = this;
+    const path = lv.findPath(...lv.cellAt(p.pos.x, p.pos.z), ...lv.cellAt(lv.exit.x, lv.exit.z));
+    return direction(p, lv, path.length ? lv.center(...path[0]) : lv.exit);
+  }
   // 현재 칸에서 가장 가까운 목표까지 꺾이는 첫 통로에서 대답이 들린다.
   scan() {
     const { lv, player: p, game: g } = this;
@@ -129,7 +134,7 @@ export class Recording extends Director {
   update(dt) {
     super.update(dt);
     const { game: g, player: p, lv } = this;
-    if (!this.hinted && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.messageT <= 0) {
+    if (!this.hinted && !this.quiet && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.messageT <= 0) {
       this.hinted = true;
       this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 방향 확인 · 되감는 소리 주의', 4.5);
     }
@@ -162,6 +167,8 @@ export class Recording extends Director {
   }
   caught(variant) {
     this.cancel();
+    this.el.textContent = '';
+    this.hud.message('', .01);
     const q = this.player.pos,
       e = this.entity;
     this.variant = variant ?? (this.game.deaths + Math.floor(Math.random() * 3)) % 3;

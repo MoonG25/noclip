@@ -45,9 +45,9 @@ export class Soundscape {
     for (const zone of this.zones) zone.enterLight();
   }
 
-  update(dt, eye, lights, player) {
+  update(dt, eye, lights, player, quiet) {
     this._hum(lights);
-    for (const zone of this.zones) zone.update(dt, eye, player);
+    for (const zone of this.zones) zone.update(dt, eye, player, quiet);
   }
 
   // 가까운 등이 각자 자리에서 운다. 깜빡이면 소리도 끊긴다

@@ -6,6 +6,12 @@ const REACH_3D = 3.2;
 const CLOSE = 1.1; // 이보다 가까우면 바라보지 않아도 닿는다
 const DOOR_REACH = 1.7;
 const VIEW_COS = 0.82;
+const AIM_COS = Math.cos(Math.PI / 12);
+
+// 손이 닿는 후보끼리만 비교한다. 중앙 15도 안에서는 조준을, 그 밖에서는 기존 거리 점수를 쓴다.
+export function aimPriority(facing) {
+  return facing >= AIM_COS ? facing : 0;
+}
 
 const LABELS = {
   tape: '원본 테이프 회수',
@@ -25,6 +31,7 @@ export function findTarget({ grid, items, exit }, camera) {
   camera.getWorldDirection(_forward);
   let best = null;
   let bestScore = Infinity;
+  let bestAim = 0;
   for (const item of items) {
     if (item.taken) continue;
     const dx = grid.deltaX(item.x - eye.x);
@@ -32,18 +39,21 @@ export function findTarget({ grid, items, exit }, camera) {
     const dz = grid.deltaZ(item.z - eye.z);
     const flat = Math.hypot(dx, dz);
     const d = Math.hypot(flat, dy);
-    if (flat > REACH || d > REACH_3D || !grid.lineOfSight(eye.x,eye.z,item.x,item.z)) continue;
+    if (flat > REACH || d > REACH_3D || !grid.lineOfSight(eye.x, eye.z, item.x, item.z)) continue;
     const facing = (dx * _forward.x + dy * _forward.y + dz * _forward.z) / d;
     if (facing < VIEW_COS && flat > CLOSE) continue;
+    // 시선 밖에 있는 쪽지는 손 닿는 다른 물건이나 비상구가 없을 때만 읽는다.
+    const aim = item.type === 'note' && facing < VIEW_COS ? -1 : aimPriority(facing);
     const score = d * (2 - facing);
-    if (score < bestScore) {
+    if (!best || aim > bestAim || (aim === bestAim && score < bestScore)) {
+      bestAim = aim;
       bestScore = score;
       best = item;
     }
   }
-  if (exit.kind === 'door') {
+  if (exit.kind === 'door' && bestAim <= 0) {
     const d = grid.distance(exit.x, exit.z, eye.x, eye.z);
-    if (d < DOOR_REACH && d < bestScore) best = exit;
+    if (d < DOOR_REACH && (bestAim < 0 || d < bestScore)) best = exit;
   }
   return best;
 }
@@ -98,7 +108,8 @@ function take(item, game) {
     }
   }
   fx.kick(0.15);
-  audio.sfx[item.sound]();
+  if (item.type === 'breaker') audio.sfx.breaker(goal.have > 0);
+  else audio.sfx[item.sound]();
   // 벽에 붙은 차단기: 손잡이를 올리면 주변 등이 차례로 살아난다. 소리가 커서 그것도 듣는다
   if (item.type === 'breaker') {
     sim.restorePower(item.cell, level.theme.goal.power);
@@ -108,11 +119,11 @@ function take(item, game) {
   else CONSUME[item.type](game);
 }
 
-function collect({ goal, audio, hud }) {
+function collect({ goal, audio, hud, recording, entity }) {
   goal.collect();
   if (goal.complete) {
-    audio.sfx.unlock();
-    hud.message('잠금이 풀렸다. 비상구로 가라.', 5);
+    if (!entity.chasing && goal.item !== 'breaker') audio.sfx.unlock();
+    hud.message('잠금 해제 · 비상구 ' + recording.exitDirection(), 3);
   } else if (goal.item === 'breaker' && goal.have === 2) {
     hud.message('차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
   } else hud.message(goal.collected);

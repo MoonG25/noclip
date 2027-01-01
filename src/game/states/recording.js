@@ -18,7 +18,9 @@ class Recording extends State {
     game.fx.fade = Math.min(1, game.fx.fade + dt * FADE_IN);
     game.sim.step(dt);
     const { intro } = game.level.theme;
-    if (intro && before < INTRO_AT && game.levelT >= INTRO_AT) game.hud.message(intro, 4);
+    if (intro && before < INTRO_AT && game.levelT >= INTRO_AT &&
+        !game.entity.chasing && !game.player.focused && game.hud.messageT <= 0)
+      game.hud.message(intro, 4);
     this._act(dt);
     game.sim.present(dt);
   }

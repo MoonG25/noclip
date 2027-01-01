@@ -89,7 +89,7 @@ export class Tracker {
       clench: this.clench,
       state: this.state,
       pace: this.speed,
-      attack: this.strike ? clamp((this.contact - ticks(timing.warning) + 6) / 9, 0, 1) : 0,
+      attack: this.strike ? clamp((this.contact - this.strike.wait + 6) / 9, 0, 1) : 0,
     };
   }
   go(state, t = 0) {
@@ -231,7 +231,11 @@ export class Tracker {
     if (!this.strike) {
       if (!this.los) return false;
       const angle = Math.atan2(p.x - a.x, p.z - a.z);
-      this.strike = { x: Math.sin(angle), z: Math.cos(angle) };
+      // 모퉁이에서 이미 손이 닿을 만큼 가까운 경우에만 준비 동작을 늘린다.
+      // 거리와 방향을 함께 확정하므로 돌아서도 재조준하거나 시한을 바꾸지 않는다.
+      const near = clamp((2.3 - this.dist) / 1.2, 0, 1);
+      const wait = ticks(timing.approachWarning + near * (timing.warning - timing.approachWarning));
+      this.strike = { x: Math.sin(angle), z: Math.cos(angle), wait };
       this.yaw = angle;
       this.contact = 0;
       this.speed = 0;
@@ -240,7 +244,7 @@ export class Tracker {
       sound('warning', a);
     }
     const u = this.strike;
-    const age = this.contact++ - ticks(timing.warning);
+    const age = this.contact++ - u.wait;
     this.raised = Math.min(1, this.contact / 12);
     this.clench = clamp(age / 10, 0, 1);
     if (age < 0) return false;

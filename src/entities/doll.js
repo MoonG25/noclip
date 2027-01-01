@@ -1,6 +1,6 @@
 // LEVEL 1 · 사람만 한 도자기 인형
 // 빛 속에서 지켜보는 동안에는 움직이지 못한다.
-// 눈을 떼거나, 불이 꺼지거나 깜빡이거나, 테이프가 튀는 순간 다가온다.
+// 눈을 떼거나 빛이 끊기면 다가온다. 노출 보정은 소등이 아니다.
 import * as THREE from 'three';
 import { Entity, CHASE } from './entity.js';
 import { dollWaypoint } from './dollRoute.js';
@@ -34,6 +34,7 @@ export class Doll extends Entity {
     this.tilt = 0.5;
     this.tiltT = 2;
     this.detent = -1;
+    this.ratchetT = 0;
     this.observed = false;
     this.aisleUsed = false;
     this.aisle = null;
@@ -57,14 +58,14 @@ export class Doll extends Entity {
     let inView = false;
     for (const h of [0.9, 1.7]) {
       _v.set(this.pos.x, h, this.pos.z).project(camera);
-      if (_v.z < 1 && Math.abs(_v.x) < 0.95 && Math.abs(_v.y) < 0.95) {
+      if (_v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1) {
         inView = true;
         break;
       }
     }
     if (!inView) return false;
     // 아무리 가까워도 빛이 닿아야 보인다 (어둠 속에서는 눈앞에서도 움직인다)
-    if (player.flashOn && player.flashlight.intensity > 5) {
+    if (player.flashOn && player.flashlight.intensity > 0) {
       camera.getWorldDirection(_f);
       for (const h of [1.0, 1.6]) {
         _d.set(this.pos.x - camera.position.x, h - camera.position.y, this.pos.z - camera.position.z);
@@ -97,7 +98,14 @@ export class Doll extends Entity {
 
   _think(dt, { level, player, time, camera, glitch }, ev) {
     const observed = this._observed(player, level, camera, glitch);
-    if (observed && !this.observed) catchRatchet(this, camera);
+    this.ratchetT = Math.max(0, this.ratchetT - dt);
+    if (observed && !this.observed) {
+      catchRatchet(this, camera);
+      if (!this.ratchetT) {
+        ev.push('ratchet');
+        this.ratchetT = .55;
+      }
+    }
     // 바로 앞에서 빛이 빗나갈 때 한 번만 다시 조준할 틈을 준다.
     // 걷기는 곧바로 재개한다. 제자리에서 손전등을 깜빡여도 연장되지 않는다.
     this.releaseT = Math.max(0, this.releaseT - dt);

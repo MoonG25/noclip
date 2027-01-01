@@ -1,3 +1,4 @@
+import { visible } from '../creatures/navigation.js';
 import { events, byId } from './events.js';
 import { makeStage } from './props.js';
 
@@ -30,6 +31,9 @@ export class Director {
     this.toggles = 0;
     this.flash = false;
     this.still = 0;
+    this.seatLook = 0;
+    this.seatSeen = false;
+    this.quietUntil = 0;
     this.dwell = 0;
     this.time = 0;
     this.ready = rand(10, 15);
@@ -52,6 +56,7 @@ export class Director {
   caption(text, at, priority = 1, duration = 1.8) {
     if (!this.settings.captions || (this.time < this.captionUntil && priority < this.captionPriority)) return;
     this.el.textContent = (at ? direction(this.player, this.lv, at) + '  ·  ' : '') + text;
+    this.stopCaption = false;
     this.captionPriority = priority;
     this.captionUntil = this.time + duration;
   }
@@ -86,40 +91,75 @@ export class Director {
     const stress = unease + danger + behavior + progress + vulnerable + after + Math.min(6, g.deaths * 2);
     this.tension += (Math.min(100, stress) - this.tension) * (1 - Math.exp(-dt * (e.chasing ? 4 : 0.78)));
   }
+  // 장식음은 실제 단서와 경쟁하지 않는다. 위기가 지나도 밀린 소리를 내지 않는다.
+  get quiet() {
+    const e = this.entity;
+    return this.game.mode !== 'playing' || this.current || this.hush > 0 ||
+      this.time < this.quietUntil || this.time - this.chased < 10 ||
+      e.chasing || e.shedReady || (e.active && e.dist < 7) ||
+      this.player.focused || this.game.sim.restoring.length || this.hud.messageT > 0;
+  }
   signal(key) {
     const e = this.entity;
+    if (['listen','claw','brace','ratchet','bank','climb','surge','stall','peel'].includes(key)) {
+      if (this.current) this.cancel();
+      this.quietUntil = Math.max(this.quietUntil, this.time + 4);
+      this.ready = Math.max(this.ready, this.quietUntil);
+    }
     if (key === 'near') {
+      if (e.observed || this.time < this.quietUntil || e.lurking) return;
       if (this.time - (this.recent.pass ?? -99) > 30) this.force('pass');
       return;
     }
-    if (key === 'reacquire') key = 'chase';
-    if (key === 'pursuit' || key === 'surface') key = 'chase';
+    const source = key;
+    if (['reacquire','pursuit','surface'].includes(key)) key = 'chase';
     if (key === 'chase' || key === 'awake' || key === 'flee' || key === 'lost') {
       if (key === 'chase') this.detections++;
       this.ready = Math.max(this.ready, this.time + (key === 'lost' ? 14 : 9));
-      if (this.current?.spec.id !== 'pass') this.cancel();
-      if (key === 'chase' || key === 'awake') this.impact(0.34);
+      this.cancel();
+      if (key === 'lost') {
+        this.quietUntil = this.time + 14;
+        // 하운드는 추적을 놓친 바로 그 순간 다시 귀를 세울 수 있다.
+        if (!e.listenT) {
+          this.hush = 0;
+          this.captionUntil = 0;
+        }
+      }
+      if (e.observed) return;
+      if (source === 'chase' || source === 'awake') this.impact(.2);
     }
+    if (key === 'ratchet') {
+      this.hush = .85;
+      this.audio.cue('ratchet', e.pos.x, e.pos.z);
+      this.caption('또각 · 관절이 멎는다', e.pos, 4, .85);
+      this.stopCaption = true;
+      return;
+    }
+    if (key === 'palm' && e.climbT > 0) {
+      const second = e.climbT <= .67;
+      return this.caption(second ? '철썩 · 두 번째 손이 닿았다' : '타일에 손을 짚는다', e.pos, 4, second ? 1.15 : .3);
+    }
+    if (source === 'reacquire') return this.caption('거친 콧김', e.pos, 3, 1);
+    if (source === 'pursuit') return this.caption('턱이 맞물리고 웃음이 터진다', e.pos, 4, 1.35);
+    if (source === 'surface') return this.caption('수면을 찢는 들숨', e.pos, 3, 1);
+    if (key === 'stall') return this.caption('발소리가 끊겼다', e.pos, 4, 1.6);
+    if (key === 'climb') this.hush = .92;
     if (key === 'listen') this.hush = 2.2;
     if (key === 'claw') this.hush = 1.7;
     if (key === 'brace') this.hush = .94;
     if (key === 'spring') this.hush = 0;
-    if (key === 'peel') {
-      this.cancel();
-      this.ready = Math.max(this.ready, this.time + 8);
-    }
     if (key === 'peel' || key === 'rip' || key === 'snap') {
       this.audio.cue(key, e.pos.x, e.pos.z);
     }
     const label = {
-      chase: '갑자기 가까워지는 소리',
-      listen: '딸깍거림',
+      chase: { hound: '날카로운 울음', doll: '오르골 대신 웃음소리', molt: '웃음소리' }[e.cfg.kind],
+      listen: '딸깍 · 숨을 죽이고 듣는다',
       claw: '손톱이 두 번 긁힌다',
       brace: '숨을 들이켜는 소리',
       spring: '낮게 덮쳐 오는 비명',
-      wakeTrail: '다가오는 물살',
+      wakeTrail: '수면을 가르는 물살',
       palm: '젖은 손바닥이 타일을 짚는 소리',
-      climb: '수조 밖으로 물이 쏟아지는 소리',
+      climb: '물가에 손이 걸린다',
       lurk: '억누른 웃음',
       edgeLaugh: '다른 쪽에서 새는 웃음',
       peel: '천천히 찢어지는 소리',
@@ -137,6 +177,10 @@ export class Director {
   locate(spec) {
     const { player: p, lv, entity: e } = this;
     const [lo, hi] = spec.range;
+    if (spec.id === 'lastStep' && this.game.levelIndex === 0 && this.lastPrint) {
+      const { x, z } = this.lastPrint;
+      if (Math.hypot(x - p.pos.x, z - p.pos.z) < 3) return { x, z };
+    }
     if (spec.gaze === 'unseen') return lv.seat?.position;
     if (spec.gaze === 'entity') return e.pos.clone();
     if (spec.gaze === 'lamps') {
@@ -181,6 +225,7 @@ export class Director {
         continue;
       if (this.tension < s.tension[0] || this.tension > s.tension[1]) continue;
       if (s.id === 'seat' && !this.seatReady) continue;
+      if (s.id === 'lastStep' && (this.seatReady || this.quiet)) continue;
       if (s.id === 'lastStep' && !(this.still > 0.04 && this.still < 0.4 && this.travel > 2)) continue;
       if (s.id === 'splice' && this.time > this.delayedUntil) continue;
       if (s.id === 'mirror' && this.still > 0.3) continue;
@@ -243,11 +288,13 @@ export class Director {
     if (s.id === 'seat' && !c.began) {
       if (!this.seatReady) return this.cancel();
       lv.seat.rotation.y += Math.PI;
+      lv.scuffs.visible = true;
       this.seatSeen = false;
     }
     if (!c.began) {
       c.began = true;
-      if (s.id !== 'panel' && s.id !== 'relay') sound();
+      if (s.id === 'lastStep' && this.game.levelIndex === 0) sound('sole');
+      else if (s.id !== 'panel' && s.id !== 'relay') sound();
       this.caption(s.label, at);
       if (s.id !== 'panel') this.impact(s.impact);
     }
@@ -336,13 +383,24 @@ export class Director {
         dz = seat.z - p.pos.z;
       const distance = Math.hypot(dx, dz);
       const facing = (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / distance;
-      if (distance < 8 && facing > 0.85 && this.lv.lineOfSight(p.pos.x, p.pos.z, seat.x, seat.z)) this.seatSeen = true;
+      // 등받이가 실제 화면 안에 있어야 한다. 광선은 의자 자체 충돌체 앞에서 끊는다.
+      const lift = Math.atan2(.74 - this.camera.position.y, distance);
+      const looking = distance > .55 && distance < 8 && facing > .85 &&
+        Math.abs(lift - p.pitch) < .92 * this.camera.fov * Math.PI / 360 &&
+        visible(this.lv, p.pos, { x: seat.x - dx * .52 / distance, z: seat.z - dz * .52 / distance }, distance - .52);
+      this.seatLook = looking ? this.seatLook + dt : 0;
+      if (this.seatLook >= .09) this.seatSeen = true;
       this.seatReady = this.seatSeen && facing < -0.2 && distance > 1.3 && distance < 10;
+    }
+    if (this.stopCaption && !this.entity.observed) {
+      this.captionUntil = 0;
+      this.stopCaption = false;
     }
     if (this.el.textContent && (!this.settings.captions || this.time > this.captionUntil)) this.el.textContent = '';
     if (this.current) this.act(dt);
     else if (
       this.time > this.ready &&
+      !this.entity.shedReady && !this.player.focused &&
       this.tension < 60 &&
       this.time - this.chased > 10 &&
       (!this.entity.active || this.entity.dist > 6) &&
@@ -350,9 +408,13 @@ export class Director {
       !this.game.target
     ) {
       // 확률 검사를 시간에 대해 정규화. 멈춘 직후에는 한 걸음의 잔향을 우선한다.
-      if (
+      const stopped = this.still > .05 && this.still <= .05 + dt && this.travel > 2;
+      if (this.game.levelIndex === 0 && stopped && !this.seatReady && this.tension <= 48 &&
+          this.time - (this.recent.lastStep ?? -99) >= 32 && !this.quiet && Math.random() < .72) {
+        this.force('lastStep');
+      } else if (
         this.seatReady ||
-        (this.still > 0.05 && this.still < 0.12 && this.travel > 2) ||
+        stopped ||
         Math.random() < dt * (this.time - this.last > 26 ? 2 : 0.55)
       )
         this.choose();

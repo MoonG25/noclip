@@ -159,7 +159,7 @@ export class StudioAudio {
       this.game.settings.captions &&
       distance(p, this.game.player.pos) < 12
     )
-      this.game.level.caption((replay ? '송출 · ' : '') + names[id], p);
+      this.game.level.caption((replay ? '송출 · ' : '') + names[id], id === 'warning' && !replay ? null : p);
   };
   pulse(strength, tick) {
     if (strength < 0.14 || tick < (this.nextPulse || 0)) return;

@@ -2,12 +2,12 @@
 import { LEVELS } from '../../data/levels/index.js';
 import { State } from './state.js';
 
-const HISS = 0.4; // 넘어가는 동안 커지는 테이프 잡음
+const HISS = 0.19; // 넘어가는 동안 커지는 테이프 잡음
 const DRIFT = 0.6; // 빛 속으로 끌려 들어가는 속도 (m/s)
 
 const door = {
   length: 1.8,
-  start: ({ audio }) => audio.beds.setStatic(0.5, 0.4),
+  start: ({ audio }) => audio.beds.setStatic(0.16, 0.4),
   update({ fx }, t) {
     fx.fade = Math.max(0, 1 - t / 1.4);
   },
@@ -34,6 +34,11 @@ export class Transition extends State {
     game.player.keys.clear();
     this.t = 0;
     this.way = WAYS[game.level.exit.kind];
+    game.recording.cancel();
+    game.recording.el.textContent = '';
+    game.hud.message('', .01);
+    game.audio.setTension(0);
+    game.audio.beds.setBreath(0);
     this.way.start(game);
   }
 

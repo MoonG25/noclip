@@ -331,6 +331,7 @@ export class Works {
     }
     if (!this.started && p.z < 97) {
       this.started = this.armed = true;
+      this.departure = this.now;
       this.select = 'A';
       this.launch(this.socket);
     }

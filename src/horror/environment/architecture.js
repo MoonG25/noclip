@@ -54,6 +54,18 @@ export function lobby(b) {
     seat.rotation.y = -0.15;
     lv.group.add(seat);
     lv.seat = seat;
+    // 두 앞다리가 젖은 장판을 쓸고 간 반원. 판정과 의자 중심은 그대로 둔다.
+    const scuffs = new THREE.Group();
+    scuffs.position.set(x, .015, z);
+    const rubber = new THREE.MeshBasicMaterial({ color: 0x392818, transparent: true, opacity: .48, depthWrite: false });
+    for (const start of [.24, 1.91]) {
+      const trace = new THREE.Mesh(new THREE.RingGeometry(.286, .316, 24, 1, start, 1.48), rubber);
+      trace.rotation.x = down;
+      scuffs.add(trace);
+    }
+    scuffs.visible = false;
+    lv.group.add(scuffs);
+    lv.scuffs = scuffs;
     b.shot('빈 의자', x - 1.45, z + 2.62, x, z, -0.22);
   }
   let doors = 0;

@@ -20,7 +20,7 @@ export class Zone {
     this.eventT = this.events.first;
   }
 
-  update(dt, eye) {
+  update(dt, eye, quiet) {
     this.dripT -= dt;
     if (this.dripT <= 0) {
       this.dripT = rand(...this.drips.gap);
@@ -29,7 +29,7 @@ export class Zone {
     this.eventT -= dt;
     if (this.eventT <= 0) {
       this.eventT = rand(...this.events.gap);
-      this._event(eye);
+      if (!quiet) this._event(eye);
     }
   }
 

@@ -26,14 +26,16 @@ function frameFace(e, player, camera, comfort) {
   const lift = Math.atan2(1.92 - camera.position.y, e.dist) - pitch;
   const duration = (.24 + .66 * Math.max(Math.abs(turn) / Math.PI, Math.abs(lift) / 2.6)) * (comfort ? 1.45 : 1);
   // 뒤에서 나타나도 손이 얼굴에 닿기 전에 팬을 마친다.
-  e.focus = { elapsed: 0, duration, delay: Math.max(0, duration - .32), yaw, pitch, turn,
+  e.focus = { elapsed: 0, duration, delay: comfort ? 0 : Math.max(0, duration - .32), yaw, pitch, turn,
     facing: e.yaw, pivot: arc(Math.atan2(-dx, -dz) - e.yaw) };
   e.blinkT = 5;
   e.path.length = 0;
   e.bypass = null;
   e.travel = e.speed = 0;
-  player.focused = true;
-  player.vel?.set(0, 0);
+  // 멀미 완화에서는 화면 밖 전환도 방향 자막과 손 동작으로 알리고 조작을 유지한다.
+  e.focus.free = !!comfort;
+  player.focused = !comfort;
+  if (!comfort) player.vel?.set(0, 0);
 }
 
 function reveal(e, dt, player, time, camera, comfort, ev) {
@@ -51,16 +53,18 @@ function reveal(e, dt, player, time, camera, comfort, ev) {
   e.head.getWorldPosition(aim).sub(camera.position);
   const pan = smootherstep(f.elapsed, 0, f.duration);
   const endYaw = f.yaw + f.turn;
-  player.yaw = f.yaw + pan * (f.turn + arc(Math.atan2(-aim.x, -aim.z) - endYaw));
-  player.pitch = lerp(f.pitch, Math.atan2(aim.y - .035, Math.hypot(aim.x, aim.z)), pan);
-  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  if (!f.free) {
+    player.yaw = f.yaw + pan * (f.turn + arc(Math.atan2(-aim.x, -aim.z) - endYaw));
+    player.pitch = lerp(f.pitch, Math.atan2(aim.y - .035, Math.hypot(aim.x, aim.z)), pan);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  }
   const envelope = pan * (1 - smootherstep(e.peel, .75, 1));
-  const zoom = comfort ? 1 : 1 + envelope * MathUtils.clamp((e.dist - 1.1) * .65, 0, 1);
+  const zoom = comfort || f.free ? 1 : 1 + envelope * MathUtils.clamp((e.dist - 1.1) * .65, 0, 1);
   if (camera.zoom !== zoom) {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
   }
-  if (player.spill) player.spill.intensity = Math.max(player.spill.intensity, envelope * 2.5 * e.dist ** 1.6);
+  if (!f.free && player.spill) player.spill.intensity = Math.max(player.spill.intensity, envelope * 2.5 * e.dist ** 1.6);
   if (e.peel < 1) return;
 
   player.focused = false;

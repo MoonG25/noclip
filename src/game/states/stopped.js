@@ -4,6 +4,12 @@ import { $ } from '../../core/dom.js';
 import { LEVELS } from '../../data/levels/index.js';
 import { State } from './state.js';
 
+function playerLightHint(player) {
+  return player.battery <= 0
+    ? '손전등이 꺼졌다. 켜진 등 아래로 인형을 유도하고 시야에 둬라.'
+    : '인형을 비춰 멈춘 뒤 시야에 둔 채 뒷걸음쳐라.';
+}
+
 class Stopped extends State {
   live = false;
 
@@ -61,7 +67,7 @@ export class Dead extends Stopped {
       hound: entity.hearing?.count >= 2
         ? '긁는 소리가 나면 발을 멈춰라. 고개를 돌릴 때 [C]로 낮춰 옆길로 빠져라.'
         : '하운드가 발소리를 따라왔다. [C]로 몸을 낮추고 옆길로 빠져라.',
-      doll: '인형에 빛을 비춰라. 눈을 떼지 말고 뒷걸음쳐라.',
+      doll: playerLightHint(this.game.player),
       backflow: entity.phase ? '물 밖에서도 쫓아온다. 음악이 선명해지면 빛으로 달려라.' : '물에 들어가면 역류가 깨어난다. 마른 길을 찾아라.',
       molt: entity.shedReady ? '허물은 빛 속에서도 쫓아온다. 코너를 돌고 등 아래로 달려라.' : '손전등을 꺼라. 깜박이지 않는 등 아래로 피해라.',
     };
@@ -70,7 +76,7 @@ export class Dead extends Stopped {
     $('dead-text').textContent = `${level.theme.code} · 중단 ${tape.deaths}회\n${hint[entity.cfg.kind]}`;
   }
 
-  // 되감기: 같은 레벨을 다른 맵으로 다시 시작한다
+  // 되감기: 같은 시드로 다시 시작한다
   controllable = true;
   key(code) {
     if (code === 'KeyR') this._retry();

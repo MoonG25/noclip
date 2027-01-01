@@ -197,7 +197,7 @@ export function pinner(art) {
   art.batch(cuff);
   const pin = art.pin(rig);
   art.batch(pin);
-  return (h, time, capture = 0) => {
+  return (h, time, capture = 0, reveal = 1) => {
     const a = h.age,
       s = h.state,
       roof = s === 'peel',
@@ -209,7 +209,8 @@ export function pinner(art) {
     const grab = roof ? smooth((a - 32) / 25) * (1 - drop) : 0;
     const gape = roof ? 1 - grab : Math.max(release, (1 - twist) * 0.23, Math.sin(capture * pi) * 0.7);
     const probe = s === 'search' && h.glass ? Math.sin(pi * clamp(a / 48)) : 0;
-    rig.position.set(h.x, h.y + 1.85 - probe * 1.21, h.z);
+    rig.visible = reveal > 0;
+    rig.position.set(h.x, h.y + 1.85 - probe * 1.21 + 13 * (1 - reveal), h.z);
     rig.rotation.y =
       (capture ? 0 : 0.24 + 0.31 * Math.sin(time * 0.56)) +
       (back && h.result !== 'fix' ? 0.28 * Math.sin(a * 0.2) : 0);

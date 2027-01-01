@@ -40,8 +40,8 @@ export class StationZone extends Zone {
     for (const { channel } of this.transformers) channel.fade(0, 0.2);
   }
 
-  update(dt, eye) {
-    super.update(dt, eye);
+  update(dt, eye, player, quiet) {
+    super.update(dt, eye, quiet);
     if (this._scan(dt, 0.4)) this._moveTransformers(eye);
     this._beat(dt, eye);
   }

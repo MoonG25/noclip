@@ -12,7 +12,7 @@ export function playCue(a, name, x, z, amount) {
   const y =
     name === 'tick' || name === 'crawl' || name === 'hiss'
       ? lv.wallH - 0.12
-      : ['step', 'drip', 'scrape', 'metal', 'claw', 'snort'].includes(name)
+      : ['step', 'sole', 'palm', 'drip', 'scrape', 'metal', 'claw', 'snort'].includes(name)
         ? floor + 0.16
         : cam.y;
   const t = a.mixer.ctx.currentTime + 0.008;
@@ -60,6 +60,17 @@ export function playCue(a, name, x, z, amount) {
         tone(.021*i, f, f*2.4, .095, .097);
         noise(.24+.047*i, 540-i*23, .19, .21, 4);
       }
+      break;
+    case 'ratchet':
+      // 태엽이 걸리고 도자기에 짧은 울림만 남는다.
+      noise(0, 2260, .26, .027, 3);
+      tone(.023, 1590, 1530, .075, .18);
+      tone(.029, 2970, 2920, .032, .11);
+      break;
+    case 'sole':
+      noise(0, 290, .23, .065);
+      noise(.046, 920, .12, .13, 2);
+      tone(.065, 132, 74, .05, .12);
       break;
     case 'palm':
       noise(0, 1240, .47, .05);

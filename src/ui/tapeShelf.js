@@ -19,7 +19,7 @@ export class TapeShelf {
       return locked ? lockedCard(level) : openCard(level, i, progress);
     });
     cards.push(archive.length < 4
-      ? noSignal(`<b>CH 04</b> · 원본 ${archive.length}/4`, '각 구역에서 원본 테이프를 하나씩 회수하세요.')
+      ? noSignal(`<b>CH 04</b> · 원본 ${archive.length}/4`, '본편 00~03에서 원본 테이프를 하나씩 회수하세요.')
       : { cover: '<img src="assets/horror/wordmark.svg" alt="">', label: '무인 녹화',
           meta: '<b>CH 04</b> · 복구 완료', hover: '<p>네 채널을 시간순으로 재생합니다.</p>' });
     this.row.innerHTML = cards.map(cardHTML).join('');

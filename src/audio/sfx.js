@@ -107,13 +107,14 @@ export class Sfx {
   }
 
   // 주 차단기: 철컥 → 계전기가 차례로 붙고 → 변압기가 웅 하고 깨어난다
-  breaker() {
+  breaker(short = false) {
     const { synth: s, wet: out } = this;
     const t = this.mixer.now;
     s.hit(out, t, { freq: 420, gain: 0.8, decay: 0.12 });
     s.tone(out, t, { f0: 110, f1: 45, gain: 0.5, decay: 0.18 });
     s.hit(out, t + 0.01, { freq: 3200, type: 'bandpass', q: 3, gain: 0.45, decay: 0.03 });
     s.ring(out, t, HANDLE, { type: 'triangle', f0: 640, gain: 0.06, decay: 0.5 });
+    if (short) return;
     for (let i = 0; i < 4; i++) {
       const relay = t + 0.25 + i * rand(0.12, 0.22);
       s.hit(out, relay, { freq: 2600, type: 'bandpass', q: 4, gain: 0.25, decay: 0.015 });

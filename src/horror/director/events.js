@@ -82,6 +82,6 @@ export const events = [
   event('tape', 'audio', all, 10, [0, 60], 'back', [1.3, 2], 1, 35, 0.55, 1, 'rewind', '테이프가 감기는 소리', 0.1),
   event('sheet', 'false', [0, 1], 10, [0, 44], 'visible', [2, 5], 1, 80, 0.6, 5, 'paper', '종이 한 장', 0.09),
   event('drain', 'false', [2, 3], 12, [0, 50], 'front', [3, 6], 1.6, 62, 0.71, 1.4, 'metal', '배관의 울림', 0.08),
-  event('pass', 'near', rooms, 0, [0, 100], 'entity', [0, 4], 0, 30, 0, 1.1, 'breath', '바로 곁의 숨소리', 0.65),
+  event('pass', 'near', rooms, 0, [0, 100], 'entity', [0, 4], 0, 30, 0, 1.1, 'breath', '바로 곁의 숨소리', 0.14),
 ];
 export const byId = Object.fromEntries(events.map((e) => [e.id, e]));

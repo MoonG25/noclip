@@ -9,10 +9,11 @@ const MIC_EVERY = 0.4;
 
 // 엔티티에게 일어난 일이 게임에 미치는 영향
 const REACTIONS = {
-  awake({ lights, audio, fx, hud, entity }) {
-    lights.flash(1.4);
-    audio.sfx.stinger();
-    fx.glitch = 0.7;
+  awake({ lights, fx, hud, entity }) {
+    if (entity.observed || entity.chasing) return;
+    // 먼 곳에서 깨어난 적은 조명 한 번으로 예고한다.
+    if (entity.cfg.kind !== 'doll') lights.flash(.32);
+    fx.glitch = .22;
     hud.message(entity.awakeMessage, 4);
   },
   relay({ audio, entity, recording }) {
@@ -37,13 +38,14 @@ const REACTIONS = {
     audio.voice.chase();
   },
   chase({ audio, fx, entity }) {
+    if (entity.observed) return;
     if (entity.cfg.kind === 'hound' && entity.launch > 0) {
       fx.glitch = 0.45;
       return;
     }
     audio.sfx.stinger();
     audio.voice.chase();
-    fx.glitch = 0.9;
+    fx.glitch = .38;
   },
   surface({ audio, entity, hud }) {
     audio.cue('gasp', entity.pos.x, entity.pos.z);
@@ -52,26 +54,30 @@ const REACTIONS = {
     hud.message(entity.phase ? '역류가 깨어났다. 물 밖까지 따라온다!' : '물살이 다가온다. 마른 타일로 올라가!', 3);
   },
   bank({ hud }) {
-    hud.message('수조 끝에 손이 보인다. 거리를 벌려!', 3);
+    hud.message('물살이 타일 앞에서 멈추지 않는다.', 2.5);
   },
   surge({ hud }) {
     hud.message('손 짚는 소리가 빨라진다. 빛까지 뛰어!', 3);
   },
   climb({ audio, hud, entity }) {
-    audio.cue('gasp', entity.pos.x, entity.pos.z);
+    // 짧은 물방울만 먼저 남겨 두 손이 타일을 짚는 두 박자를 비운다.
+    audio.cue('drip', entity.pos.x, entity.pos.z, .5);
     if (!entity.warned) {
-      hud.message('역류가 물 밖으로 올라온다!', 3);
+      hud.message('타일 위까지 올라온다. 거리를 벌려!', 2.5);
       entity.warned = true;
     }
   },
   wakeTrail({ audio, entity }) {
-    audio.cue('step', entity.pos.x, entity.pos.z, .8);
+    audio.cue('step', entity.pos.x, entity.pos.z, .65);
   },
   palm({ audio, entity }) {
     audio.cue('palm', entity.pos.x, entity.pos.z, .65);
   },
-  stall({ hud }) {
-    hud.message('허물이 멈췄다. 지금 비상구로 뛰어!', 3);
+  peel({ hud }) {
+    hud.message('두 손이 얼굴에 닿았다. 손이 내려가면 뛰어.', 2.35);
+  },
+  stall({ hud, recording }) {
+    hud.message('멈췄다 · 비상구 ' + recording.exitDirection(), 2.25);
   },
   pursuit({ audio, hud, goal }) {
     audio.voice.chase();
@@ -136,8 +142,9 @@ export class Simulation {
   // 한 걸음의 결과를 소리와 화면에 옮긴다. hiss: 더해지는 테이프 잡음 (null 이면 잡음은 그대로 둔다)
   present(dt, hiss = 0) {
     const { player, lights, entity, audio, fx, hud, camera, tape } = this.game;
-    const proximity = entity.proximity();
-    audio.update(dt, camera.position, lights, player, entity);
+    const escaped = this.game.mode === 'transition';
+    const proximity = escaped ? 0 : entity.proximity();
+    audio.update(dt, camera.position, lights, player, entity, this.game.recording.quiet, escaped);
     if (hiss !== null) audio.beds.setStatic(fx.glitch * 0.5 + proximity * 0.06 + hiss);
     fx.stress = proximity * 0.85 + (1 - player.sanity) * 0.5;
     fx.show();
@@ -167,6 +174,12 @@ export class Simulation {
     const { player, level, audio } = this.game;
     const { x, z } = player.pos;
     this.noise = Math.max(this.noise, loud);
+    // 마지막 걸음보다 한 발 뒤, 실제로 밟았던 장판 위에서만 잔향이 난다.
+    if (this.game.levelIndex === 0) {
+      const d = this.game.recording;
+      d.lastPrint = d.print;
+      d.print = { x, z };
+    }
     audio.sfx.footstep(level.surfaceAt(x, z), loud);
     level.ripple(x, z, 0.5 + loud, 0.2 + loud * 0.4);
     this.game.entity.hear(x, z, loud * 17, level, 'step');

@@ -1,7 +1,7 @@
 // 형광등 수백 개를 다 광원으로 만들 수는 없으니, 카메라 근처 몇 개에만 PointLight 를 붙인다.
 import * as THREE from 'three';
 import { hash1 } from '../core/rng.js';
-import { BROKEN, FLICKER } from './fixtures.js';
+import { BROKEN, FLICKER, STEADY } from './fixtures.js';
 
 const POOL = 8;
 const REACH = 14; // 이보다 먼 등에는 광원을 붙이지 않는다 (m)
@@ -63,6 +63,9 @@ export class LightRig {
         const d = grid.distance(entity.pos.x, entity.pos.z, fixtures.x[i], fixtures.z[i]);
         if (d < radius && hash1(slot * 1.7 + phase[i]) < (1 - d / radius) * chance) b = 0.05;
       }
+      // 이미 고정한 인형을 비추는 정상 등은 인형 자신의 교란으로 꺼지지 않는다.
+      if (entity.observed && state[i] === STEADY &&
+          grid.distance(entity.pos.x, entity.pos.z, fixtures.x[i], fixtures.z[i]) < 3.2) b = Math.max(b, .55);
       if (this.reduceFlash && state[i] !== BROKEN) b = Math.max(b, .78);
       b *= 1 - (fixtures.lamps[i].dip || 0) * (this.reduceFlash ? .22 : 1);
       if (Math.abs(b - brightness[i]) > 0.01) fixtures.set(i, b);

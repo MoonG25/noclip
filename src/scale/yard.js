@@ -649,7 +649,9 @@ export function yard(lv) {
         t = w.now / 60;
       const q = h.state;
       tube.visible = w.now < 58 || lv.game.settings.reduceFlash;
-      hand(h, t, capture);
+      // 첫 버스의 출발을 기준으로 그림자가 먼저 지나가고 핀이 내려온다.
+      const reveal = w.departure == null ? 0 : T.MathUtils.smoothstep(w.now - w.departure, 48, 108);
+      hand(h, t, capture, reveal);
       broad.position.set(h.x, 0.095, h.z);
       broad.scale.setScalar(0.73 + 0.055 * h.y);
       mark.visible = q === 'aim' || q === 'fall';

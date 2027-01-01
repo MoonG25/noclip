@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { State } from '../game/states/state.js';
+import { aimPriority } from '../game/interaction.js';
 import { LEVELS } from '../data/levels/index.js';
 import { $ } from '../core/dom.js';
 import { Works, dist, clamp } from './works.js';
@@ -124,7 +125,7 @@ export class Scale {
     if (
       g.settings.captions &&
       captions[id] &&
-      (w.now >= this.until || id === 'lock' || id === 'tear' || id === 'fix')
+      (w.now >= this.until || id === 'lock' || (id === 'aim' && w.hand.target === 'player') || id === 'tear' || id === 'fix')
     ) {
       $('cue').textContent = arrow(g.player, q) + ' · ' + captions[id];
       this.until = w.now + 73;
@@ -151,12 +152,16 @@ export class Scale {
     )
       return w.sight;
     let best,
+      bestAim = 0,
       score = Infinity;
     for (const k of w.controls) {
       if (!w.available(k)) continue;
       const d = dist(k, p.pos),
         cos = ((p.pos.x - k.x) * Math.sin(p.yaw) + (p.pos.z - k.z) * Math.cos(p.yaw)) / d;
-      if (d > 1.95 || cos < 0.28 || score <= d - 0.55 * cos) continue;
+      if (d > 1.95 || cos < 0.28) continue;
+      const aim = aimPriority(cos);
+      const candidate = d - 0.55 * cos;
+      if (aim < bestAim || (aim === bestAim && score <= candidate)) continue;
       let clear = true;
       for (let i = 0.15; i < d - 0.51; i += 0.1)
         if (
@@ -165,7 +170,8 @@ export class Scale {
           clear = false;
       if (clear) {
         best = k;
-        score = d - 0.55 * cos;
+        bestAim = aim;
+        score = candidate;
       }
     }
     return best;
@@ -291,10 +297,11 @@ export class Scale {
     }
     if (w.hook && !w.done.F) help = '지붕을 쥔 동안 핀을 놓는다';
     if (k) help = '[E] ' + k.name + (k.kind === 'shim' ? (w.weights.has(k.i) ? ' 빼기' : ' 걸기') : '');
-    if (h.state === 'aim' && h.target === 'player') help = '◌ 조준 중 · 멈추면 놓친다';
+    if (w.pending) help = safe ? '태엽 감김 · 차양 안에 머물러라' : '태엽 감김 · 차양으로';
+    if (h.state === 'aim' && h.target === 'player') help = '◌ 따라온다 · 멈추면 조준이 풀린다';
     if (h.state === 'fall') {
       const r = dist(p.pos, h.lock);
-      if (r < 1.45) {
+      if (!safe && r < 1.45) {
         let best = -1,
           q;
         for (let i = 0; i < 8; i++) {
@@ -313,7 +320,6 @@ export class Scale {
         help = '⊗ 확정   ' + (q ? arrow(p, q) : '') + '  피하라';
       } else if (!k) help = '⊗ ' + arrow(p, h.lock) + ' · 지점 확정';
     }
-    if (w.pending) help = '태엽 감김 · 차양 안에 머물러라';
     if (w.now > this.until) $('cue').textContent = '';
     g.hud.prompt(help);
   }
@@ -362,7 +368,9 @@ export class ModelState extends TapeState {
     if (g.state !== this) return;
     l.view.update();
     g.fx.fade = Math.min(1, g.fx.fade + dt * 1.6);
-    g.fx.stress = l.w.hand.state === 'fall' ? 0.19 : 0;
+    const h = l.w.hand;
+    g.fx.stress = h.state === 'fall' && !l.w.shelter(g.player.pos)
+      ? .19 * clamp((2.2 - dist(g.player.pos, h.lock)) / 1.45) : 0;
     g.fx.show();
     g.hud.update(dt, g.player, g.tape.elapsed, l.noise);
   }
