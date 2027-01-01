@@ -17,7 +17,7 @@ const REACTIONS = {
   relay({ audio, entity, recording }) {
     const at = entity.relaySource;
     audio.cue('relay', at.x, at.z);
-    recording.caption(at === entity.level.exit ? '비상구 잠금쇠가 튀는 소리' : '멀리서 울리는 계전기', at, 2);
+    recording.caption(at === entity.level.exit ? '비상구 틈으로 새는 바람' : '멀리서 공기가 빠진다', at, 2);
   },
   claw({ audio, entity }) {
     audio.cue('claw', entity.pos.x, entity.pos.z);
@@ -47,12 +47,6 @@ const REACTIONS = {
   climb({ audio, entity }) {
     audio.cue('drip', entity.pos.x, entity.pos.z, .5);
   },
-  wakeTrail({ audio, entity }) {
-    audio.cue('step', entity.pos.x, entity.pos.z, .65);
-  },
-  palm({ audio, entity }) {
-    audio.cue('palm', entity.pos.x, entity.pos.z, .65);
-  },
   stall({ recording }) {
     recording.exitHint('멈췄다', 2.25);
   },
@@ -61,9 +55,6 @@ const REACTIONS = {
   },
   listen({ audio }) {
     audio.voice.listen();
-  },
-  step({ audio }) {
-    audio.voice.step();
   },
   flee({ audio, fx }) {
     audio.voice.flee();
@@ -132,7 +123,8 @@ export class Simulation {
     world.level = game.level;
     world.comfort = game.settings.comfort;
     for (const event of game.entity.update(dt, world)) {
-      game.recording.signal(event);
+      // Captions and Foley share the rendered support phase. AI events remain intact.
+      if (!['step', 'palm', 'wakeTrail'].includes(event)) game.recording.signal(event);
       REACTIONS[event]?.(game);
     }
   }
@@ -153,7 +145,7 @@ export class Simulation {
       d.lastPrint = d.print;
       d.print = { x, z };
     }
-    audio.sfx.footstep(level.surfaceAt(x, z), loud);
+    if (!player.frozen) audio.sfx.footstep(level.surfaceAt(x, z), loud);
     level.ripple(x, z, 0.5 + loud, 0.2 + loud * 0.4);
     if (this.game.entity.hear(x, z, loud * 17, level, 'step')) this.game.monitor?.heard('걸음');
   }

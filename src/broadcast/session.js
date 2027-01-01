@@ -59,7 +59,6 @@ export class Broadcast {
     player.update(0, 0, this);
     g.roster.enter(this);
     audio.hush();
-    audio.beds.drone.fade(0, 0.04);
     audio.setTension(0);
     fx.stress = fx.hold = 0;
     hud.levelCode('LEVEL 4');
@@ -118,6 +117,7 @@ export class Broadcast {
   scan() {
     const { game: g, plan } = this;
     const hint = guide(this, g.player, [plan.finish], '비상구');
+    g.audio.guide(hint?.at);
     g.hud.message(hint?.read ?? '녹색 유도선을 따라가세요', 1.7);
   }
   hints() {

@@ -214,7 +214,7 @@ export class Game {
   // ---------- 소리와 설정 ----------
   wakeAudio() {
     if (!this.audio) {
-      this.audio = new AudioEngine({ onBell: () => this.hud.message('…종이 울린다', 3) });
+      this.audio = new AudioEngine({ onContact: key => this.recording?.signal?.(key), onBell: () => this.hud.message('…출석부가 넘어간다', 3) });
       this.audio.configure(this.settings);
       this.recording.audio = this.audio;
       this.audio.enter(this.level);

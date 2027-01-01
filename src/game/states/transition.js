@@ -7,7 +7,7 @@ const DRIFT = 0.6; // 빛 속으로 끌려 들어가는 속도 (m/s)
 
 const door = {
   length: 1.8,
-  start: ({ audio }) => audio.beds.setStatic(0.16, 0.4),
+  start: ({ audio }) => audio.sfx.unlock(),
   update({ fx }, t) {
     fx.fade = Math.max(0, 1 - t / 1.4);
   },

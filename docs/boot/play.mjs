@@ -53,6 +53,11 @@ export async function play(page) {
       const n = window.__noclip;
       n.game._frame = () => {};
       n.startGame(index, 1996);
+      await n.audio.mixer.ready;
+      const { bank } = n.audio;
+      const missing = [...bank.samples].filter(([, entry]) => !entry.buffer?.length);
+      if (bank.errors.length || missing.length || !bank.samples.size)
+        throw Error('Foley decode failed in level ' + index + ' ' + [...bank.errors, ...missing.map(([key]) => key)]);
       if (index === 4) {
         await n.level.audio.voiceReady;
         if (!n.level.audio.voice) throw Error('Missing decoded voice');
@@ -69,7 +74,7 @@ export async function play(page) {
       return {
         level: n.game.levelIndex, mode: n.game.mode, entity: n.level.theme.entity.kind,
         position: n.player.pos.toArray(), battery: n.player.flashlight.battery, meshes,
-        objective: document.querySelector('#objective').textContent,
+        objective: document.querySelector('#objective').textContent, foley: bank.samples.size,
       };
     }, index);
     assert.equal(state.level, index);

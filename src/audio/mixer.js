@@ -1,112 +1,121 @@
-// 믹서: 소리가 모이는 버스들(전체·잔향·엔티티)과 듣는 귀, 그리고 위치가 있는 소리의 입구.
-import { Channel } from './channel.js';
 import { roomImpulse } from './rooms.js';
-import { Synth } from './synth.js';
 
-const MASTER = 0.9;
-const DEFAULT_VOLUME = 0.8;
-const SPOT_LIFE = 8; // 한 번 나는 소리는 길어도 이 안에 끝난다 (초)
+// 보통 크기의 충격은 그대로 통과한다. 드물게 한꺼번에 들어오는 큰 피크는
+// 완만한 곡선으로 포화시킨다. 보간 후 피크 여유를 위해 끝값을 0.72로 둔다.
+const ceiling = Float32Array.from({ length: 8193 }, (_, i) => {
+  const x = i / 4096 - 1;
+  const above = Math.abs(x) - .51;
+  return above <= 0 ? x : Math.sign(x) * (.51 + .21 * Math.tanh(above / .21));
+});
+
+function hold(param, t) {
+  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+  else {
+    const current = param.value;
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(current, t);
+  }
+}
 
 export class Mixer {
-  constructor() {
-    const ctx = (this.ctx = new AudioContext());
-    this.synth = new Synth(ctx);
-    const compressor = this.compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -12;
-    compressor.connect(ctx.destination);
-    this.master = this.synth.gain(MASTER);
-    this.master.connect(compressor);
-    this.direct = this.synth.gain(1);
-    this.direct.connect(this.master);
-    this.bed = this.synth.gain(1);
-    this.bed.connect(this.master);
-    // 공간 울림으로 보내는 버스. 레벨마다 양이 다르다 (풀룸이 가장 크게 울린다)
-    this.reverb = this.synth.gain(0);
-    this.sfx = this.synth.gain(1);
-    this.sfx.connect(this.master);
-    this.sfx.connect(this.reverb);
-    this.rooms = new Map();
-    this.room = null;
-    this.channels = [];
-    this.chores = []; // 나중에 할 뒷정리 { at, run }
+  constructor(ctx = new AudioContext()) {
+    this.ctx = ctx;
     this.ear = { x: Infinity, y: 0, z: 0, fx: 0, fy: 0, fz: 0 };
+    this.direct = ctx.createGain();  // 정위된 직접음
+    this.sfx = ctx.createGain();     // 플레이어·UI
+    this.reverb = ctx.createGain();  // 정위 이후의 잔향 전송
+    this.bed = ctx.createGain();     // 디렉터가 설정하는 배경 레벨
+    this.ducker = ctx.createGain();
+    this.master = ctx.createGain();
+    this.direct.connect(this.master);
+    this.sfx.connect(this.master);
+    this.bed.connect(this.ducker).connect(this.master);
+    // 두 음량 설정은 잔향 및 처리 지연을 지난 뒤 한 번만 적용한다.
+    this.output = ctx.createGain();
+    this.output.connect(ctx.destination);
+    this._dynamics();
+    this.configure({ volume: .8, sfx: 1, compress: false });
+  }
+
+  _dynamics() {
+    const ctx = this.ctx;
+    this.master.disconnect();
+    this.limiter?.disconnect();
+    const rumble = ctx.createBiquadFilter();
+    rumble.type = 'highpass';
+    rumble.frequency.value = 32;
+    rumble.Q.value = -3;
+    this.compressor = ctx.createDynamicsCompressor();
+    this.compressor.knee.value = 9;
+    this.compressor.attack.value = .005;
+    this.compressor.release.value = .19;
+    const limiter = this.limiter = ctx.createWaveShaper();
+    limiter.oversample = '4x';
+    limiter.curve = ceiling;
+    this.master.connect(rumble).connect(this.compressor).connect(limiter).connect(this.output);
+    this.compressor.threshold.value = this.compress ? -23 : -12;
+    this.compressor.ratio.value = this.compress ? 16 : 9;
   }
 
   get now() {
     return this.ctx.currentTime;
   }
 
-  setVolume(volume) {
-    this.master.gain.setTargetAtTime(MASTER * volume, this.now, 0.05);
-
-  }
-
-  setRoom(space, amount) {
-    this.reverb.gain.setTargetAtTime(amount, this.now, 0.5);
-    if (!this.rooms.has(space)) {
-      const convolver = this.ctx.createConvolver();
-      convolver.buffer = roomImpulse(this.ctx, space);
-      this.rooms.set(space, convolver);
+  configure({ volume = this.volume, sfx = this.effects, compress = this.compress }) {
+    this.effects = sfx;
+    this.compress = !!compress;
+    const t = this.now;
+    // DynamicsCompressor의 자동 메이크업 이득을 고려하여 큰 소리 완화 시 입력을 더 낮춘다.
+    for (const [param, value] of [
+      [this.master.gain, compress ? .52 : .72],
+      [this.compressor.threshold, compress ? -23 : -12],
+      [this.compressor.ratio, compress ? 16 : 9],
+    ]) {
+      if (!t) param.value = value;
+      else param.setTargetAtTime(value, t, .025);
     }
-    const next = this.rooms.get(space);
-    const last = this.room;
-    if (next === last) return;
-    this.room = next;
+    this.setVolume(volume);
+  }
+
+  setVolume(volume) {
+    this.volume = volume;
+    const gain = this.output.gain;
+    const target = Math.max(0, Math.min(1, volume * this.effects * (this.compress ? .73 : 1)));
+    const t = this.now;
+    hold(gain, t);
+    if (!target || !t) gain.setValueAtTime(target, t);
+    else gain.linearRampToValueAtTime(target, t + .024);
+  }
+
+  setRoom(space, amount = .15) {
+    this.space = space;
+    // 재시도 시 같은 공간으로 돌아와도 이전 컨볼루션의 꼬리를 재생하지 않는다.
     this.reverb.disconnect();
-    this.reverb.connect(next).connect(this.master);
-    if (last) this.later(0.2, () => last !== this.room && last.disconnect());
+    if (this.room) {
+      this.room.disconnect();
+      this._dynamics(); // 필터의 이력과 압축기의 선행 읽기까지 비운다.
+    }
+    const t = this.now;
+    this.ducker.gain.cancelScheduledValues(t);
+    this.ducker.gain.setValueAtTime(1, t);
+    this.reverb.gain.value = amount;
+    this.room = this.ctx.createConvolver();
+    this.room.buffer = roomImpulse(this.ctx, space);
+    this.reverb.connect(this.room).connect(this.master);
   }
 
-  // ---------- 이어지는 소리 ----------
-  channel(source, ...sinks) {
-    return this._register(new Channel(this.ctx, source, sinks.length ? sinks : [this.bed]));
+  flush() {
+    if (this.room) this.setRoom(this.space, this.reverb.gain.value);
   }
 
-  // 제자리에서 나는 소리. send: 잔향으로 보내는 양
-  emitter(source, { ref, rolloff, send }) {
-    const wet = this.synth.gain(send);
-    wet.connect(this.reverb);
-    return this._register(new Channel(this.ctx, source, [this.master, wet], this._panner(ref, rolloff)));
+  duck() {
+    const t = this.now;
+    const gain = this.ducker.gain;
+    hold(gain, t);
+    gain.setTargetAtTime(.79, t, .054);
+    gain.setTargetAtTime(1, t + .22, .36);
   }
 
-  // 엔티티의 소리: 울림 없이 곧장 들린다
-  directEmitter(source, { ref, rolloff }) {
-    return this._register(new Channel(this.ctx, source, [this.direct], this._panner(ref, rolloff)));
-  }
-
-  _register(channel) {
-    this.channels.push(channel);
-    return channel;
-  }
-
-  _panner(refDistance, rolloffFactor) {
-    return new PannerNode(this.ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance, rolloffFactor });
-  }
-
-  // ---------- 한 번 나는 소리 ----------
-  // 정위된 일회성 소리의 입구. 가려져 있으면 먹먹하게, send 만큼 잔향을 보낸다
-  spot(x, y, z, { occluded = false, send = 0.6 } = {}) {
-    const input = this.synth.filter('lowpass', occluded ? 420 : 9000);
-    const panner = this._panner(2, 1);
-    panner.positionX.value = x;
-    panner.positionY.value = y;
-    panner.positionZ.value = z;
-    const wet = this.synth.gain(send);
-    input.connect(panner).connect(this.master);
-    panner.connect(wet).connect(this.reverb);
-    this.later(SPOT_LIFE, () => {
-      panner.disconnect();
-      wet.disconnect();
-    });
-    return input;
-  }
-
-  later(seconds, run) {
-    this.chores.push({ at: this.now + seconds, run });
-  }
-
-  // ---------- 매 프레임 ----------
-  // 귀를 카메라에 둔다. 눈에 띄게 움직였을 때만 옮긴다 (위치가 바뀌는 동안에는 모든 정위 계산이 비싸진다)
   listen(camera) {
     const m = camera.matrixWorld.elements;
     const { ear } = this;
@@ -122,12 +131,6 @@ export class Mixer {
   }
 
   tidy() {
-    const { now, channels, chores } = this;
-    for (const channel of channels) channel.rest(now);
-    for (let i = chores.length - 1; i >= 0; i--) {
-      if (chores[i].at > now) continue;
-      chores[i].run();
-      chores.splice(i, 1);
-    }
+    this.bank?.tidy();
   }
 }

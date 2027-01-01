@@ -131,7 +131,7 @@ export class Director {
     if (key === 'ratchet') {
       this.hush = .85;
       this.audio.cue('ratchet', e.pos.x, e.pos.z);
-      this.caption('또각 · 관절이 멎는다', e.pos, 4, .85);
+      this.caption('치맛자락이 스치고 멎는다', e.pos, 4, .85);
       this.stopCaption = true;
       return;
     }
@@ -140,7 +140,7 @@ export class Director {
       return this.caption(second ? '철썩 · 두 번째 손이 닿았다' : '타일에 손을 짚는다', e.pos, 4, second ? 1.15 : .3);
     }
     if (source === 'reacquire') return this.caption('거친 콧김', e.pos, 3, 1);
-    if (source === 'pursuit') return this.caption('턱이 맞물리고 웃음이 터진다', e.pos, 4, 1.35);
+    if (source === 'pursuit') return this.caption('거친 숨이 터져 나온다', e.pos, 4, 1.35);
     if (source === 'surface') return this.caption('수면을 찢는 들숨', e.pos, 3, 1);
     if (key === 'stall') return this.caption('발소리가 끊겼다', e.pos, 4, 1.6);
     if (key === 'climb') this.hush = .92;
@@ -152,19 +152,19 @@ export class Director {
       this.audio.cue(key, e.pos.x, e.pos.z);
     }
     const label = {
-      chase: { hound: '날카로운 울음', doll: '오르골 대신 웃음소리', molt: '웃음소리' }[e.cfg.kind],
-      listen: '딸깍 · 숨소리가 멎는다',
+      chase: { hound: '거친 콧김', doll: '얕은 숨이 끊긴다', molt: '거친 숨소리' }[e.cfg.kind],
+      listen: '걸음이 멎고 코로 숨을 들이켠다',
       claw: '손톱이 두 번 긁힌다',
       brace: '숨을 들이켜는 소리',
-      spring: '낮게 덮쳐 오는 비명',
+      spring: '덮쳐 오는 숨소리',
       wakeTrail: '수면을 가르는 물살',
       palm: '젖은 손바닥이 타일을 짚는 소리',
       climb: '물가에 떨어지는 물방울',
-      lurk: '억누른 웃음',
-      edgeLaugh: '다른 쪽에서 새는 웃음',
+      lurk: '억누른 숨소리',
+      edgeLaugh: '다른 쪽에서 새는 숨소리',
       peel: '천천히 찢어지는 소리',
       flee: '멀어지는 마찰음',
-      step: { hound: '손바닥이 바닥을 짚는 소리', doll: '도자기 발소리', molt: '이빨 부딪치는 소리' }[e.cfg.kind],
+      step: { hound: '손바닥이 바닥을 짚는 소리', doll: '도자기 발소리', molt: '발바닥이 쓸리는 소리' }[e.cfg.kind],
     }[key];
     if (label && e.dist < 25) this.caption(label, e.pos, ['step','wakeTrail','palm'].includes(key) ? 2 : 3);
   }
@@ -409,7 +409,7 @@ export class Director {
       !this.game.sim.restoring.length &&
       !this.game.target
     ) {
-      // 확률 검사를 시간에 대해 정규화. 멈춘 직후에는 한 걸음의 잔향을 우선한다.
+      // 확률 검사를 시간에 대해 정규화. 멈춘 직후에는 옷깃 마찰음을 우선한다.
       const stopped = this.still > .05 && this.still <= .05 + dt && this.travel > 2;
       if (this.game.levelIndex === 0 && stopped && !this.seatReady && this.tension <= 48 &&
           this.time - (this.recent.lastStep ?? -99) >= 32 && !this.quiet && Math.random() < .72) {

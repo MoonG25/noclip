@@ -102,7 +102,7 @@ export class Recording extends Director {
     const { lv, player: p, game: g } = this;
     const leaving = lv.exit.unlocked;
     const goals = leaving ? [lv.exit] : lv.items.filter(it => !it.taken && it.type === lv.theme.goal.item);
-    const name = lv.wrap ? '음악 쪽 출구' : leaving ? '비상구' : lv.theme.goal.name;
+    const name = lv.wrap ? '바람이 새는 출구' : leaving ? '비상구' : lv.theme.goal.name;
     // 이미 손에 닿는 목표를 두고 다른 칸으로 유도하지 않는다.
     const hint = guide(lv, p, goals.includes(g.target) ? [g.target] : goals, name, (goal, dir) => {
       if (lv.wrap) return '빛 속으로  ·  ' + dir;
@@ -127,7 +127,7 @@ export class Recording extends Director {
     this.scanAt = this.time + (lv.wrap ? 5 : 6);
     if (lv.wrap) return;
     this.audio.cue('rewind', p.pos.x, p.pos.z, 0.57);
-    if (hint) this.audio.cue(lv.exit.unlocked ? 'slam' : ['tick', 'metal', '', 'hiss'][g.levelIndex], hint.at.x, hint.at.z);
+    if (hint) this.audio.cue('guide', hint.at.x, hint.at.z);
     g.sim.noise = Math.max(g.sim.noise, 0.61);
     this.entity.hear(p.pos.x, p.pos.z, 11, lv);
     this.pickup();
@@ -137,9 +137,9 @@ export class Recording extends Director {
     const { game: g, player: p, lv } = this;
     if (!this.hinted && !this.quiet && this.time > 32 && !this.entity.chasing && !this.current && !g.target && this.hud.messageT <= 0) {
       this.hinted = true;
-      this.hud.message(lv.wrap ? '[V] 녹음된 음악의 방향 확인' : '[V] 목표 방향 확인', 4.5);
+      this.hud.message(lv.wrap ? '[V] 바람이 새는 출구 방향 확인' : '[V] 목표 방향 확인', 4.5);
     }
-    if (lv.wrap && this.settings.captions && this.time >= this.captionUntil) this.caption('물속 음악', lv.exit, 0, 1);
+    if (lv.wrap && this.settings.captions && this.time >= this.captionUntil) this.caption('출구에서 새는 바람', lv.exit, 0, 1);
     if (g.levelIndex === 1 && p.flashOn && this.time > this.resonance) {
       for (const it of lv.items) {
         if (it.taken || it.type !== 'key') continue;
@@ -155,7 +155,7 @@ export class Recording extends Director {
         this.resonance = this.time + 6;
         this.audio.cue('metal', it.x, it.z, 0.62);
         this.entity.hear(it.x, it.z, 9, lv);
-        this.caption('열쇠가 울린다', it);
+        this.caption('열쇠의 종이표가 바스락댄다', it);
         if (it.glow) it.glow.material.opacity = 1;
         break;
       }

@@ -52,7 +52,7 @@ export class Dead extends Stopped {
   enter() {
     const { input, audio, level, tape } = this.game;
     input.unlock();
-    audio.beds.setStatic(0.15, 0.2);
+    audio.hush();
     audio.voice.setMood(false, false);
     audio.beds.setBreath(0);
     audio.setTension(0, 0);
@@ -95,7 +95,8 @@ export class Ending extends Stopped {
     }
     const { input, audio, tape } = this.game;
     input.unlock();
-    audio.beds.setStatic(0.08, 0.5);
+    audio.hush();
+    audio.sfx.tapeInsert();
     audio.beds.setHum(0);
     audio.voice.setMood(false, false);
     $('screen-end').querySelector('h2').textContent = '■ STOP';

@@ -57,7 +57,6 @@ export class House {
     if (g.entity) g.stage.scene.remove(g.entity.mesh);
     g.roster.current = this.enemy;
     audio.hush();
-    audio.beds.drone.fade(0, 0.05);
     audio.setTension(0);
     this.sound = new HouseSound(this);
     g.fx.stress = g.fx.hold = 0;
@@ -95,6 +94,7 @@ export class House {
       if (this.now - last >= 8) {
         const path = this.map.nav.path(p.pos, this.map.exit);
         next = path.find((n) => D(n, p.pos) > 0.52) || this.map.exit;
+        if (last === -Infinity) g.audio.guide(next, floorAt(next) + 1.3);
         last = this.now;
       }
       return '열린 현관  ·  ' + bearing(this.grid, p, next);

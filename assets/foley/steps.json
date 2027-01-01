@@ -1,0 +1,1906 @@
+{
+  "source": "OpenAI Sound · 이 작업에서 생성한 독창적인 폴리 효과음",
+  "usage": "생성 당시 계정에 적용되는 OpenAI 이용 조건에 따라 프로젝트에 포함. 타사 폴리 라이브러리나 사용자 녹음 없음.",
+  "processing": "qa/steps.py · 모노 합산, 리샘플링, 저역 정리, 수동 구간 및 자동 첫 접점 조정, 페이드, 일부 보조 재료 혼합과 레벨 보정. 발끝은 원본 방 소음 감산.",
+  "format": "mono PCM16 WAV",
+  "sample_rate": 24000,
+  "slot_s": 0.6,
+  "max_play_s": 0.55,
+  "side": "-1 left / 1 right. Performed contacts allocated to side banks, not recorded stereo positions.",
+  "sources": {
+    "palmb": {
+      "path": "raw/palmb.wav",
+      "rate": 48000,
+      "sha256": "fadd3dd9f24c71b3654958223f0c2cb82803346a38c2eeb326048a5faabb4d70"
+    },
+    "palm": {
+      "path": "raw/palm.wav",
+      "rate": 48000,
+      "sha256": "7d883ea655ff3d778cc9afd3cec33c0f4738992dc4df1ef57e22a21587852b4d"
+    },
+    "hind": {
+      "path": "raw/hind.wav",
+      "rate": 48000,
+      "sha256": "f9759392a5bad751f4c2e8531c4e0ea8a646ef9f46ca78081ef017fce75a76b4"
+    },
+    "china": {
+      "path": "raw/china.wav",
+      "rate": 48000,
+      "sha256": "62b95ce5c0d84a8e0d110c42931258ac254b6705076ed608ce6ab4680e964821"
+    },
+    "swimb": {
+      "path": "raw/swimb.wav",
+      "rate": 48000,
+      "sha256": "aba8dc11ea830060fdb4073bf582224fdfe3eb193183d89b7ea41b6cdabca7fc"
+    },
+    "tileb": {
+      "path": "raw/tileb.wav",
+      "rate": 48000,
+      "sha256": "67257451095e506bd6dfbf2788c331d1e3b4281f3d17bc01209dc06330ee7c75"
+    },
+    "tile": {
+      "path": "raw/tile.wav",
+      "rate": 48000,
+      "sha256": "41ba260de22c932903a789b8066e0916adaca2d1531db209572b0e52a49030c2"
+    },
+    "swim": {
+      "path": "raw/swim.wav",
+      "rate": 48000,
+      "sha256": "7841be498cd794d1fb8033a68d1a1bd838e8bd913d69beb6a67882406f451b99"
+    },
+    "toe": {
+      "path": "raw/toe.wav",
+      "rate": 48000,
+      "sha256": "61216935975f3442bba89c3a4a7593595202fbd8e8dd962a395cd55af4a65a8c"
+    },
+    "heavyb": {
+      "path": "raw/heavyb.wav",
+      "rate": 48000,
+      "sha256": "aa80683a1f042ad450b9974d941a43dfb2e3c1f2a0e48f3a15873c1e62f81769"
+    },
+    "heavy": {
+      "path": "raw/heavy.wav",
+      "rate": 48000,
+      "sha256": "95bb97b19026e703eeb306ec6f5eb19b0c8bca695ca340870961ae67a1cb4fc1"
+    },
+    "shoe": {
+      "path": "raw/shoe.wav",
+      "rate": 48000,
+      "sha256": "36b78da9c4bae16622c5fe73593b3d5db57ca4534adb480dc49c1bb993c024c1"
+    },
+    "sock": {
+      "path": "raw/sock.wav",
+      "rate": 48000,
+      "sha256": "d28f43a08ff4f4dffd54d9dfaf6f1fc7044cf2cf3f17e8d1374ddef9abb3d14a"
+    },
+    "player": {
+      "path": "raw/player.wav",
+      "rate": 48000,
+      "sha256": "14b45048d6332388079ef8627becc4e349ed919f95855c6a35c4992d52c11d57"
+    }
+  },
+  "banks": {
+    "palm": {
+      "path": "assets/foley/palm.wav",
+      "purpose": "하운드 · 장판 손바닥과 점착 이탈",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 0.178875,
+              "length_s": 0.22,
+              "delay_s": 0.075,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 0.364833,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.75,
+          "active_rms": 0.10561,
+          "peak": 0.72341
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 1.268,
+              "length_s": 0.22,
+              "delay_s": 0.092,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 1.832083,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 1.08,
+          "active_rms": 0.11108,
+          "peak": 0.59541
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 1.755083,
+              "length_s": 0.22,
+              "delay_s": 0.105,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 3.23225,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.96,
+          "active_rms": 0.10391,
+          "peak": 0.69717
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 3.04325,
+              "length_s": 0.22,
+              "delay_s": 0.078,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 4.860125,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.96,
+          "active_rms": 0.11706,
+          "peak": 0.65636
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 4.24375,
+              "length_s": 0.22,
+              "delay_s": 0.097,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 6.492792,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.83,
+          "active_rms": 0.11593,
+          "peak": 0.5501
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 5.713958,
+              "length_s": 0.22,
+              "delay_s": 0.071,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 0.364833,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.75,
+          "active_rms": 0.10937,
+          "peak": 0.72168
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 7.315833,
+              "length_s": 0.22,
+              "delay_s": 0.087,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 1.832083,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.54,
+          "active_rms": 0.11495,
+          "peak": 0.66678
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "palmb",
+              "start_s": 9.917125,
+              "length_s": 0.22,
+              "delay_s": 0.102,
+              "highpass_hz": 65
+            },
+            {
+              "source": "palm",
+              "start_s": 3.23225,
+              "length_s": 0.145,
+              "delay_s": 0,
+              "highpass_hz": 62,
+              "relative_level": 0.82
+            }
+          ],
+          "attack_ms": 0.96,
+          "active_rms": 0.11174,
+          "peak": 0.59744
+        }
+      ],
+      "sha256": "007a1bf5ea9d5666d5e27bfe7723e30263679103d118af34ef33fc953a22f9a9"
+    },
+    "hind": {
+      "path": "assets/foley/hind.wav",
+      "purpose": "하운드 · 반대 뒷발 하중",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 0.1045,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 0.88,
+          "active_rms": 0.1229,
+          "peak": 0.35834
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 1.890833,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 0.67,
+          "active_rms": 0.12068,
+          "peak": 0.47461
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 3.343083,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 1.17,
+          "active_rms": 0.12381,
+          "peak": 0.376
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 3.977,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 0.58,
+          "active_rms": 0.12279,
+          "peak": 0.34428
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 4.656958,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 0.71,
+          "active_rms": 0.1242,
+          "peak": 0.40452
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 5.288167,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 0.5,
+          "active_rms": 0.12126,
+          "peak": 0.34685
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 6.608042,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 1.12,
+          "active_rms": 0.12341,
+          "peak": 0.3232
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "hind",
+              "start_s": 8.07475,
+              "length_s": 0.32,
+              "delay_s": 0,
+              "highpass_hz": 45
+            }
+          ],
+          "attack_ms": 0.96,
+          "active_rms": 0.1239,
+          "peak": 0.33434
+        }
+      ],
+      "sha256": "e69b99036d752d2ab624e818e9c42747d267931140a43d8597cc13a088af0723"
+    },
+    "china": {
+      "path": "assets/foley/china.wav",
+      "purpose": "인형 · 리놀륨 위 무광 도기",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 0.163667,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 0.71,
+          "active_rms": 0.11047,
+          "peak": 0.38214
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 0.952708,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 1.5,
+          "active_rms": 0.11215,
+          "peak": 0.49888
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 1.623667,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 0.75,
+          "active_rms": 0.1202,
+          "peak": 0.56785
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 2.574542,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 1.04,
+          "active_rms": 0.12014,
+          "peak": 0.51547
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 3.401,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 0.67,
+          "active_rms": 0.11539,
+          "peak": 0.57586
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 4.343,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 0.83,
+          "active_rms": 0.11144,
+          "peak": 0.49634
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 5.184708,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 0.79,
+          "active_rms": 0.11886,
+          "peak": 0.47901
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "china",
+              "start_s": 6.443333,
+              "length_s": 0.25,
+              "delay_s": 0,
+              "highpass_hz": 115
+            }
+          ],
+          "attack_ms": 1.08,
+          "active_rms": 0.11957,
+          "peak": 0.56906
+        }
+      ],
+      "sha256": "ef7046cf4adc959af2f9837221a48bbaa8405068f84546541a07c420f111cda7"
+    },
+    "swim": {
+      "path": "assets/foley/swim.wav",
+      "purpose": "역류 · 좁은 수면을 밀어내는 손",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 0.126125,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 1.71,
+          "active_rms": 0.10752,
+          "peak": 0.75637
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 0.927292,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 0.92,
+          "active_rms": 0.11639,
+          "peak": 0.75466
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 1.740333,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 0.79,
+          "active_rms": 0.11577,
+          "peak": 0.71969
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 2.543542,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 1.5,
+          "active_rms": 0.11393,
+          "peak": 0.71724
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 3.358042,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 1.21,
+          "active_rms": 0.11932,
+          "peak": 0.70429
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 4.147167,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 1.75,
+          "active_rms": 0.12013,
+          "peak": 0.71477
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 4.972333,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 0.58,
+          "active_rms": 0.12096,
+          "peak": 0.6524
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "swimb",
+              "start_s": 5.80775,
+              "length_s": 0.54,
+              "delay_s": 0,
+              "highpass_hz": 100
+            }
+          ],
+          "attack_ms": 1.5,
+          "active_rms": 0.12182,
+          "peak": 0.49001
+        }
+      ],
+      "sha256": "3b90b1a59a90a6b2e88c0cbe0b3882fe0b27628d701b11eec0c06df3a8e167fd"
+    },
+    "tile": {
+      "path": "assets/foley/tile.wav",
+      "purpose": "역류 · 젖은 타일 압착과 물방울",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 1.754208,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 0.14325,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 0.825292,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.5,
+          "active_rms": 0.08403,
+          "peak": 0.76881
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 2.096333,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 1.983167,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 1.0,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.79,
+          "active_rms": 0.09856,
+          "peak": 0.75634
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 2.406792,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 4.013167,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 1.34,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.92,
+          "active_rms": 0.10001,
+          "peak": 0.75584
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 5.44875,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 6.056542,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 1.45,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.58,
+          "active_rms": 0.11738,
+          "peak": 0.66302
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 6.492917,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 8.055833,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 6.45,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.54,
+          "active_rms": 0.11948,
+          "peak": 0.58564
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 7.521,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 0.14325,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 6.55,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.71,
+          "active_rms": 0.09672,
+          "peak": 0.76028
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 7.87875,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 1.983167,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 6.66,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 0.92,
+          "active_rms": 0.1099,
+          "peak": 0.72464
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "tileb",
+              "start_s": 8.900625,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "tile",
+              "start_s": 4.013167,
+              "length_s": 0.135,
+              "delay_s": 0,
+              "highpass_hz": 80,
+              "relative_level": 0.55
+            },
+            {
+              "source": "swim",
+              "start_s": 6.74,
+              "length_s": 0.18,
+              "delay_s": 0.115,
+              "highpass_hz": 330,
+              "relative_level": 0.26
+            }
+          ],
+          "attack_ms": 1.29,
+          "active_rms": 0.10726,
+          "peak": 0.59294
+        }
+      ],
+      "sha256": "f24d0cc6272c5dffd9999e95c33bcbfebe32e2a73d7e0ab1f8e380863d9c1a67"
+    },
+    "toe": {
+      "path": "assets/foley/toe.wav",
+      "purpose": "허물 · 탈피 전 피부와 발끝",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 1.039667,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.46,
+          "active_rms": 0.11198,
+          "peak": 0.68027
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 1.692958,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.5,
+          "active_rms": 0.12289,
+          "peak": 0.52756
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 2.625792,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.42,
+          "active_rms": 0.12281,
+          "peak": 0.55397
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 3.602292,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.67,
+          "active_rms": 0.12169,
+          "peak": 0.61124
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 4.633958,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.5,
+          "active_rms": 0.1215,
+          "peak": 0.63644
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 5.613542,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.54,
+          "active_rms": 0.11114,
+          "peak": 0.67013
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 6.727042,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.38,
+          "active_rms": 0.1102,
+          "peak": 0.7087
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "toe",
+              "start_s": 7.642792,
+              "length_s": 0.42,
+              "delay_s": 0,
+              "highpass_hz": 140
+            }
+          ],
+          "attack_ms": 0.42,
+          "active_rms": 0.11601,
+          "peak": 0.67068
+        }
+      ],
+      "sha256": "62cb94b30373adc2d0763443c37035867524a88762eef204b3df4339e92a00f2"
+    },
+    "heavy": {
+      "path": "assets/foley/heavy.wav",
+      "purpose": "허물 · 탈피 후 발바닥 하중",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 0.05775,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 0.230958,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 0.79,
+          "active_rms": 0.11901,
+          "peak": 0.41042
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 0.670833,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 2.629,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 1.75,
+          "active_rms": 0.11572,
+          "peak": 0.49601
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 1.276417,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 5.077292,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 1.79,
+          "active_rms": 0.12394,
+          "peak": 0.31571
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 3.288667,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 7.448542,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 1.79,
+          "active_rms": 0.12275,
+          "peak": 0.38279
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 6.486667,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 0.230958,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 1.71,
+          "active_rms": 0.12255,
+          "peak": 0.4356
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 7.419583,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 2.629,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 0.96,
+          "active_rms": 0.1183,
+          "peak": 0.44633
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 7.722625,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 5.077292,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 1.79,
+          "active_rms": 0.12263,
+          "peak": 0.37308
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "heavyb",
+              "start_s": 8.372708,
+              "length_s": 0.27,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "heavy",
+              "start_s": 7.448542,
+              "length_s": 0.3,
+              "delay_s": 0.007,
+              "highpass_hz": 55,
+              "relative_level": 0.63
+            }
+          ],
+          "attack_ms": 1.79,
+          "active_rms": 0.12449,
+          "peak": 0.25991
+        }
+      ],
+      "sha256": "fec8dcea8934b18129963624b79a00cb8e52a91150a63ba1b3851d3a335fa966"
+    },
+    "shoe": {
+      "path": "assets/foley/shoe.wav",
+      "purpose": "큐맨 · 합판 위 구두 굽과 앞창",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 0.654,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 5.142917,
+              "length_s": 0.105,
+              "delay_s": 0.084,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 0.79,
+          "active_rms": 0.1205,
+          "peak": 0.5216
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 1.305208,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 5.963375,
+              "length_s": 0.105,
+              "delay_s": 0.105,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 1.12,
+          "active_rms": 0.10849,
+          "peak": 0.4678
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 2.034083,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 6.723292,
+              "length_s": 0.105,
+              "delay_s": 0.093,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 0.67,
+          "active_rms": 0.11853,
+          "peak": 0.53316
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 2.843292,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 4.411333,
+              "length_s": 0.105,
+              "delay_s": 0.081,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 0.83,
+          "active_rms": 0.12059,
+          "peak": 0.52367
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 4.353708,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 5.142917,
+              "length_s": 0.105,
+              "delay_s": 0.098,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 1.29,
+          "active_rms": 0.12037,
+          "peak": 0.51154
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 5.08325,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 5.963375,
+              "length_s": 0.105,
+              "delay_s": 0.086,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 1.38,
+          "active_rms": 0.10466,
+          "peak": 0.48207
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 7.420958,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 6.723292,
+              "length_s": 0.105,
+              "delay_s": 0.09,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 1.0,
+          "active_rms": 0.11631,
+          "peak": 0.56985
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "shoe",
+              "start_s": 8.185458,
+              "length_s": 0.3,
+              "delay_s": 0,
+              "highpass_hz": 75
+            },
+            {
+              "source": "shoe",
+              "start_s": 4.411333,
+              "length_s": 0.105,
+              "delay_s": 0.112,
+              "highpass_hz": 120,
+              "relative_level": 0.64
+            }
+          ],
+          "attack_ms": 0.71,
+          "active_rms": 0.1128,
+          "peak": 0.6238
+        }
+      ],
+      "sha256": "b967a8ca6bfc8d5412f2e7b7a8fac01a938b8e8bd358e25631911116cf7e2922"
+    },
+    "sock": {
+      "path": "assets/foley/sock.wav",
+      "purpose": "옆집 사람 · 양말 뒤꿈치와 섬유",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 0.715,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 1.424708,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 0.42,
+          "active_rms": 0.1195,
+          "peak": 0.39539
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 1.359875,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 5.540083,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 0.42,
+          "active_rms": 0.10024,
+          "peak": 0.68088
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 2.148583,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 7.551167,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 1.75,
+          "active_rms": 0.12382,
+          "peak": 0.29713
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 3.436167,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 8.15,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 1.5,
+          "active_rms": 0.1209,
+          "peak": 0.3701
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 4.677083,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 1.424708,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 1.21,
+          "active_rms": 0.11584,
+          "peak": 0.44806
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 6.166333,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 5.540083,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 1.5,
+          "active_rms": 0.11981,
+          "peak": 0.49067
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 7.4385,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 7.551167,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 1.5,
+          "active_rms": 0.12338,
+          "peak": 0.40947
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "sock",
+              "start_s": 8.111792,
+              "length_s": 0.29,
+              "delay_s": 0,
+              "highpass_hz": 48
+            },
+            {
+              "source": "sock",
+              "start_s": 8.15,
+              "length_s": 0.145,
+              "delay_s": 0.052,
+              "highpass_hz": 350,
+              "lowpass_hz": 4700,
+              "relative_level": 0.29
+            }
+          ],
+          "attack_ms": 0.33,
+          "active_rms": 0.10659,
+          "peak": 0.58873
+        }
+      ],
+      "sha256": "fb0298359ca0175cc317bb05773e0fb7d9d190762e0be0dec69689ac826ed8bf"
+    },
+    "player": {
+      "path": "assets/foley/player.wav",
+      "purpose": "플레이어 · 고무창",
+      "takes": [
+        {
+          "slot": 0,
+          "side": -1,
+          "offset_s": 0.0,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 0.305542,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 1.54,
+          "active_rms": 0.12144,
+          "peak": 0.38524
+        },
+        {
+          "slot": 1,
+          "side": -1,
+          "offset_s": 0.6,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 1.27625,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 1.12,
+          "active_rms": 0.1184,
+          "peak": 0.53169
+        },
+        {
+          "slot": 2,
+          "side": -1,
+          "offset_s": 1.2,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 2.54475,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 0.67,
+          "active_rms": 0.11995,
+          "peak": 0.45503
+        },
+        {
+          "slot": 3,
+          "side": -1,
+          "offset_s": 1.8,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 3.63025,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 1.58,
+          "active_rms": 0.11501,
+          "peak": 0.43854
+        },
+        {
+          "slot": 4,
+          "side": 1,
+          "offset_s": 2.4,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 4.737208,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 1.33,
+          "active_rms": 0.11095,
+          "peak": 0.56425
+        },
+        {
+          "slot": 5,
+          "side": 1,
+          "offset_s": 3.0,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 6.032917,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 0.67,
+          "active_rms": 0.12035,
+          "peak": 0.43109
+        },
+        {
+          "slot": 6,
+          "side": 1,
+          "offset_s": 3.6,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 7.183125,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 1.71,
+          "active_rms": 0.12262,
+          "peak": 0.36969
+        },
+        {
+          "slot": 7,
+          "side": 1,
+          "offset_s": 4.2,
+          "layers": [
+            {
+              "source": "player",
+              "start_s": 8.255083,
+              "length_s": 0.28,
+              "delay_s": 0,
+              "highpass_hz": 72
+            }
+          ],
+          "attack_ms": 1.04,
+          "active_rms": 0.12169,
+          "peak": 0.43444
+        }
+      ],
+      "sha256": "3ac07226d251e2b7f1b77cf03357c1f4571dfc63c4a0db78cf75ca31b9a7a16d"
+    }
+  }
+}

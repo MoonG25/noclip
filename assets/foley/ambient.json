@@ -1,0 +1,434 @@
+{
+  "origin": "OpenAI Sound · 프로젝트용 생성 효과음. 실제 사용자 녹음 없음.",
+  "use": "NOCLIP 게임 및 비교 청취 자료. 사용은 생성 계정에 적용되는 OpenAI 약관에 따름. 별도 외부 음원 없음.",
+  "processing": "모노 24kHz PCM16. 원샷은 독립 구간 선택, 저역 정리, 시작·끝 페이드, 활성 구간 레벨 조정. 루프는 등전력 교차 편집. 단위는 초.",
+  "files": {
+    "lining": {
+      "usage": "인형 안감과 양말 섬유",
+      "count": 5,
+      "slotSeconds": 1.2,
+      "slots": [
+        {
+          "index": 0,
+          "sourceStart": 0.38729,
+          "sourceEnd": 1.28,
+          "offset": 0.0,
+          "duration": 0.89271,
+          "activeRms": 0.102
+        },
+        {
+          "index": 1,
+          "sourceStart": 1.92033,
+          "sourceEnd": 2.67,
+          "offset": 1.2,
+          "duration": 0.74967,
+          "activeRms": 0.102
+        },
+        {
+          "index": 2,
+          "sourceStart": 3.40721,
+          "sourceEnd": 4.17,
+          "offset": 2.4,
+          "duration": 0.76279,
+          "activeRms": 0.10199
+        },
+        {
+          "index": 3,
+          "sourceStart": 5.80742,
+          "sourceEnd": 6.16,
+          "offset": 3.6,
+          "duration": 0.35258,
+          "activeRms": 0.102
+        },
+        {
+          "index": 4,
+          "sourceStart": 7.73929,
+          "sourceEnd": 8.2,
+          "offset": 4.8,
+          "duration": 0.46071,
+          "activeRms": 0.102
+        }
+      ],
+      "source": "raw/lining.wav",
+      "path": "assets/foley/lining.wav",
+      "seconds": 6.0,
+      "peak": 0.66357,
+      "rms": 0.06296,
+      "sha256": "bba0edafd3c48d9e98a45c9e1d05c6eed7fa748d76870fefa26c7466bb9e713b"
+    },
+    "cloth": {
+      "usage": "옷깃·안감·장갑 마찰",
+      "count": 7,
+      "slotSeconds": 1.2,
+      "slots": [
+        {
+          "index": 0,
+          "sourceStart": 0.48033,
+          "sourceEnd": 0.953,
+          "offset": 0.0,
+          "duration": 0.47267,
+          "activeRms": 0.10178
+        },
+        {
+          "index": 1,
+          "sourceStart": 1.193,
+          "sourceEnd": 1.568,
+          "offset": 1.2,
+          "duration": 0.375,
+          "activeRms": 0.102
+        },
+        {
+          "index": 2,
+          "sourceStart": 1.585,
+          "sourceEnd": 1.93,
+          "offset": 2.4,
+          "duration": 0.345,
+          "activeRms": 0.10085
+        },
+        {
+          "index": 3,
+          "sourceStart": 2.76512,
+          "sourceEnd": 3.225,
+          "offset": 3.6,
+          "duration": 0.45987,
+          "activeRms": 0.09613
+        },
+        {
+          "index": 4,
+          "sourceStart": 4.37975,
+          "sourceEnd": 4.978,
+          "offset": 4.8,
+          "duration": 0.59825,
+          "activeRms": 0.10172
+        },
+        {
+          "index": 5,
+          "sourceStart": 5.74321,
+          "sourceEnd": 5.998,
+          "offset": 6.0,
+          "duration": 0.25479,
+          "activeRms": 0.10019
+        },
+        {
+          "index": 6,
+          "sourceStart": 7.06379,
+          "sourceEnd": 7.672,
+          "offset": 7.2,
+          "duration": 0.60821,
+          "activeRms": 0.10138
+        }
+      ],
+      "source": "raw/cloth.wav",
+      "path": "assets/foley/cloth.wav",
+      "seconds": 8.4,
+      "peak": 0.76959,
+      "rms": 0.04816,
+      "sha256": "c9c79453c44d6707d9e2513e2bb7b1357013725a1963ca4c63d6169dde6917bc"
+    },
+    "breath": {
+      "usage": "코로 들이쉬기·가쁜 호흡·마지막 두 슬롯은 날숨",
+      "count": 10,
+      "slotSeconds": 1.2,
+      "slots": [
+        {
+          "index": 0,
+          "sourceStart": 0.23638,
+          "sourceEnd": 0.588,
+          "offset": 0.0,
+          "duration": 0.35163,
+          "activeRms": 0.102
+        },
+        {
+          "index": 1,
+          "sourceStart": 0.62133,
+          "sourceEnd": 0.932,
+          "offset": 1.2,
+          "duration": 0.31067,
+          "activeRms": 0.102
+        },
+        {
+          "index": 2,
+          "sourceStart": 1.85292,
+          "sourceEnd": 2.16,
+          "offset": 2.4,
+          "duration": 0.30708,
+          "activeRms": 0.10072
+        },
+        {
+          "index": 3,
+          "sourceStart": 2.27025,
+          "sourceEnd": 2.65,
+          "offset": 3.6,
+          "duration": 0.37975,
+          "activeRms": 0.10102
+        },
+        {
+          "index": 4,
+          "sourceStart": 3.82587,
+          "sourceEnd": 4.254,
+          "offset": 4.8,
+          "duration": 0.42812,
+          "activeRms": 0.102
+        },
+        {
+          "index": 5,
+          "sourceStart": 6.0395,
+          "sourceEnd": 6.38,
+          "offset": 6.0,
+          "duration": 0.3405,
+          "activeRms": 0.102
+        },
+        {
+          "index": 6,
+          "sourceStart": 6.41512,
+          "sourceEnd": 6.82,
+          "offset": 7.2,
+          "duration": 0.40487,
+          "activeRms": 0.10169
+        },
+        {
+          "index": 7,
+          "sourceStart": 7.80237,
+          "sourceEnd": 8.073,
+          "offset": 8.4,
+          "duration": 0.27063,
+          "activeRms": 0.102
+        },
+        {
+          "index": 8,
+          "sourceStart": 8.25046,
+          "sourceEnd": 8.721,
+          "offset": 9.6,
+          "duration": 0.47054,
+          "activeRms": 0.102
+        },
+        {
+          "index": 9,
+          "sourceStart": 9.90204,
+          "sourceEnd": 10.319,
+          "offset": 10.8,
+          "duration": 0.41696,
+          "activeRms": 0.102
+        }
+      ],
+      "source": "raw/breath.wav",
+      "path": "assets/foley/breath.wav",
+      "seconds": 12.0,
+      "peak": 0.76471,
+      "rms": 0.04494,
+      "sha256": "caf6f8aeba1cdd5b80a8142e5f80e848d585f5f83a96f7b7f36db05e92d464f5"
+    },
+    "paper": {
+      "usage": "쪽지·큐시트·종이 넘기기",
+      "count": 5,
+      "slotSeconds": 1.2,
+      "slots": [
+        {
+          "index": 0,
+          "sourceStart": 0.03575,
+          "sourceEnd": 0.871,
+          "offset": 0.0,
+          "duration": 0.83525,
+          "activeRms": 0.09636
+        },
+        {
+          "index": 1,
+          "sourceStart": 2.10796,
+          "sourceEnd": 2.838,
+          "offset": 1.2,
+          "duration": 0.73004,
+          "activeRms": 0.10075
+        },
+        {
+          "index": 2,
+          "sourceStart": 4.611,
+          "sourceEnd": 5.184,
+          "offset": 2.4,
+          "duration": 0.573,
+          "activeRms": 0.09848
+        },
+        {
+          "index": 3,
+          "sourceStart": 5.35817,
+          "sourceEnd": 5.991,
+          "offset": 3.6,
+          "duration": 0.63283,
+          "activeRms": 0.09614
+        },
+        {
+          "index": 4,
+          "sourceStart": 7.90233,
+          "sourceEnd": 8.695,
+          "offset": 4.8,
+          "duration": 0.79267,
+          "activeRms": 0.09962
+        }
+      ],
+      "source": "raw/paper.wav",
+      "path": "assets/foley/paper.wav",
+      "seconds": 6.0,
+      "peak": 0.77496,
+      "rms": 0.05515,
+      "sha256": "23d1869ae54646d40b600ac5f8c76f40d62703fd9e9b45dee899330326616bc2"
+    },
+    "wood": {
+      "usage": "목재 하중·난간 접촉. 0,1,4는 삐걱임, 2,3은 짧은 나무 타격",
+      "count": 5,
+      "slotSeconds": 1.2,
+      "slots": [
+        {
+          "index": 0,
+          "sourceStart": 0.92358,
+          "sourceEnd": 1.427,
+          "offset": 0.0,
+          "duration": 0.50342,
+          "activeRms": 0.102
+        },
+        {
+          "index": 1,
+          "sourceStart": 3.29058,
+          "sourceEnd": 3.815,
+          "offset": 1.2,
+          "duration": 0.52442,
+          "activeRms": 0.102
+        },
+        {
+          "index": 2,
+          "sourceStart": 3.84967,
+          "sourceEnd": 4.023,
+          "offset": 2.4,
+          "duration": 0.17333,
+          "activeRms": 0.102
+        },
+        {
+          "index": 3,
+          "sourceStart": 4.06033,
+          "sourceEnd": 4.306,
+          "offset": 3.6,
+          "duration": 0.24567,
+          "activeRms": 0.102
+        },
+        {
+          "index": 4,
+          "sourceStart": 6.73467,
+          "sourceEnd": 7.322,
+          "offset": 4.8,
+          "duration": 0.58733,
+          "activeRms": 0.102
+        }
+      ],
+      "source": "raw/wood.wav",
+      "path": "assets/foley/wood.wav",
+      "seconds": 6.0,
+      "peak": 0.57874,
+      "rms": 0.04395,
+      "sha256": "779b185162652357ce9c2e77282b6a2162de854f89285f818a86ec4c125ef1f7"
+    },
+    "rip": {
+      "usage": "막의 마찰·장력 해소·탈피",
+      "count": 6,
+      "slotSeconds": 1.2,
+      "slots": [
+        {
+          "index": 0,
+          "sourceStart": 0.233,
+          "sourceEnd": 0.923,
+          "offset": 0.0,
+          "duration": 0.69,
+          "activeRms": 0.09662
+        },
+        {
+          "index": 1,
+          "sourceStart": 1.3015,
+          "sourceEnd": 1.963,
+          "offset": 1.2,
+          "duration": 0.6615,
+          "activeRms": 0.07652
+        },
+        {
+          "index": 2,
+          "sourceStart": 2.23333,
+          "sourceEnd": 3.171,
+          "offset": 2.4,
+          "duration": 0.93767,
+          "activeRms": 0.0918
+        },
+        {
+          "index": 3,
+          "sourceStart": 3.19433,
+          "sourceEnd": 4.327,
+          "offset": 3.6,
+          "duration": 1.13267,
+          "activeRms": 0.09773
+        },
+        {
+          "index": 4,
+          "sourceStart": 4.40062,
+          "sourceEnd": 4.976,
+          "offset": 4.8,
+          "duration": 0.57537,
+          "activeRms": 0.08951
+        },
+        {
+          "index": 5,
+          "sourceStart": 5.40833,
+          "sourceEnd": 6.19,
+          "offset": 6.0,
+          "duration": 0.78167,
+          "activeRms": 0.0875
+        }
+      ],
+      "source": "raw/rip.wav",
+      "path": "assets/foley/rip.wav",
+      "seconds": 7.2,
+      "peak": 0.77496,
+      "rms": 0.05796,
+      "sha256": "6c2919f69d4542e9aa6cf314b70b856c1943869e095f8bf48126b968c64f2506"
+    },
+    "wind": {
+      "usage": "출구 틈새 바람·길안내",
+      "count": 1,
+      "sourceStart": 6.17,
+      "sourceEnd": 11.92,
+      "equalPowerOverlap": 0.76,
+      "wrapDelta": 0.037913,
+      "edit": "초반 휘파람과 고정 주파수 제거, 125Hz 아래 감쇠",
+      "source": "raw/wind.wav",
+      "path": "assets/foley/wind.wav",
+      "seconds": 4.99,
+      "peak": 0.42279,
+      "rms": 0.09,
+      "sha256": "8bc70db5130e3030f338e4daaf733e54cf4db5729bfb44ccc8ab4491f2a47815"
+    },
+    "fall": {
+      "usage": "멀리 흐르는 낙수막",
+      "count": 1,
+      "sourceStart": 0.26,
+      "sourceEnd": 9.77,
+      "equalPowerOverlap": 1.03,
+      "wrapDelta": 0.05703,
+      "edit": "얇은 낙수의 고역을 부드럽게 감쇠",
+      "source": "raw/fall.wav",
+      "path": "assets/foley/fall.wav",
+      "seconds": 8.48,
+      "peak": 0.56873,
+      "rms": 0.09,
+      "sha256": "94f02e30acb3aa8a822989623877633c98cf26ab376a9b65dbff7d86d1ca8d1d"
+    },
+    "air": {
+      "usage": "창틈과 실내 공기",
+      "count": 1,
+      "sourceStart": 0.37,
+      "sourceEnd": 7.69,
+      "equalPowerOverlap": 1.11,
+      "wrapDelta": 0.004937,
+      "edit": "60/120Hz 및 연관 주파수 제거, 215Hz 아래 감쇠, 여백",
+      "source": "raw/air.wav",
+      "path": "assets/foley/air.wav",
+      "seconds": 6.21,
+      "peak": 0.71698,
+      "rms": 0.09,
+      "sha256": "bc914f936f0358fabf3cfe1cfc2c1ee6dcca3e628a374ffc4ecb4d6c4bffe37a"
+    }
+  }
+}
