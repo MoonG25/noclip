@@ -64,7 +64,11 @@ async function test(scenario) {
       const expected = failures[scenario];
       if (expected) {
         assert.ok(diagnostic.includes(expected), diagnostic);
-        assert.ok(diagnostic.includes(scenario === 'css' ? site.css : expected === 'BOOT-003' ? 'game-old.js' : site.js));
+        // 문서 로드 직후 연결을 끊으면 병렬로 요청한 JS와 CSS 중 어느 쪽이 먼저 실패해도 정상이다.
+        const files = scenario === 'offline' ? [site.js, site.css] :
+          scenario === 'css' ? [site.css] : expected === 'BOOT-003' ? ['/static/game-old.js'] : [site.js];
+        const detail = await page.locator('#loading code').textContent();
+        assert.ok(files.includes(detail.split(' · ').at(-1)), detail);
         assert.ok(await page.getByRole('button', { name: '다시 시도', exact: true }).isVisible());
       } else {
         assert.ok(await page.evaluate(() => window.__booted), diagnostic);
