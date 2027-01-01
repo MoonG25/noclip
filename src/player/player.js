@@ -8,7 +8,7 @@ const WALK = 2.6;
 const SPRINT = 5.0;
 const CROUCH = 1.3;
 const WADE = 0.62; // 물속에서는 이만큼 느려진다
-const RADIUS = 0.32;
+export const PLAYER_RADIUS = 0.32;
 const EYE = 1.62;
 const PITCH_LIMIT = 1.45;
 
@@ -32,7 +32,6 @@ export class Player {
     this.crouch = 0;
     this.bob = 0;
     this.stepDist = 0;
-    this.sprinting = false;
     this.frozen = false;
     this.lit = 1;
     this.grip = createHand(camera);
@@ -58,6 +57,8 @@ export class Player {
 
   reset(x, z, yaw) {
     this.focused = this.inWater = false;
+    this.sprinting = false;
+    this.lookBack = null;
     this.crouch = this.bob = this.stepDist = 0;
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
@@ -79,7 +80,26 @@ export class Player {
   look(dx, dy, sensitivity) {
     if (this.frozen || this.focused) return;
     this.yaw -= dx * sensitivity;
+    if (this.lookBack) {
+      const rear = this.lookBack.yaw + Math.PI;
+      this.yaw = clamp(this.yaw, rear - Math.PI / 2, rear + Math.PI / 2);
+    }
     this.pitch = clamp(this.pitch - dy * sensitivity, -PITCH_LIMIT, PITCH_LIMIT);
+  }
+
+  // 이동 기준만 보관하고 시야, 조명, 소리와 탐색은 실제로 바라보는 방향을 쓴다.
+  _updateLookBack() {
+    if (this.focused || this.frozen) {
+      this.lookBack = null;
+    } else if (this.keys.has('KeyQ')) {
+      if (this.lookBack) return;
+      this.lookBack = { yaw: this.yaw, pitch: this.pitch };
+      this.yaw += Math.PI;
+    } else if (this.lookBack) {
+      this.yaw = this.lookBack.yaw;
+      this.pitch = this.lookBack.pitch;
+      this.lookBack = null;
+    }
   }
 
   held(action) {
@@ -89,12 +109,13 @@ export class Player {
 
   // 이번 프레임에 난 발소리의 크기를 돌려준다 (내딛지 않았으면 0). 엔티티에게 들리는 소음이기도 하다
   update(dt, time, level) {
+    this._updateLookBack();
     const forward = this.held('forward') - this.held('back');
     const strafe = this.held('right') - this.held('left');
     const crouching = this.held('crouch');
     const moving = forward !== 0 || strafe !== 0;
     if (!this.focused) this.crouch = approach(this.crouch, crouching ? 1 : 0, dt, 10);
-    this.sprinting = this.held('sprint') && forward > 0 && !this.exhausted && !crouching;
+    this.sprinting = this.held('sprint') && forward !== 0 && !this.exhausted && !crouching;
 
     const moved = this._walk(dt, level, forward, strafe, crouching, moving);
     this._tire(dt);
@@ -115,8 +136,9 @@ export class Player {
   _walk(dt, level, forward, strafe, crouching, moving) {
     const wade = level.isWaterAt(this.pos.x, this.pos.z) ? WADE : 1;
     const speed = (crouching ? CROUCH : this.sprinting ? SPRINT : WALK) * wade;
-    const sin = Math.sin(this.yaw);
-    const cos = Math.cos(this.yaw);
+    const heading = this.lookBack?.yaw ?? this.yaw;
+    const sin = Math.sin(heading);
+    const cos = Math.cos(heading);
     const k = moving ? speed / Math.hypot(forward, strafe) : 0;
     const grip = moving ? 10 : 8;
     this.vel.x = approach(this.vel.x, (-sin * forward + cos * strafe) * k, dt, grip);
@@ -125,7 +147,7 @@ export class Player {
     const { x, z } = this.pos;
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.y * dt;
-    level.colliders.resolve(this.pos, RADIUS);
+    level.colliders.resolve(this.pos, PLAYER_RADIUS);
     return level.grid.distance(x, z, this.pos.x, this.pos.z);
   }
 

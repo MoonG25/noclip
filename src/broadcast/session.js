@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { State } from '../game/states/state.js';
+import { guide } from '../game/guidance.js';
 import { $ } from '../core/dom.js';
 import { createPlan, distance } from './plan.js';
 import { Link, timing, ticks } from './link.js';
@@ -117,8 +118,8 @@ export class Broadcast {
   }
   scan() {
     const { game: g, plan } = this;
-    const q = plan.path(g.player.pos, plan.finish, 0.255).find((p) => distance(g.player.pos, p) > 0.8);
-    if (q) g.hud.message('비상구  ·  ' + direction(g.player, q), 1.7);
+    const hint = guide(this, g.player, [plan.finish], '비상구');
+    g.hud.message(hint?.read ?? '녹색 유도선을 따라가세요', 1.7);
   }
   hints() {
     const { link: l, game: g } = this,

@@ -123,7 +123,7 @@ function collect({ goal, audio, hud, recording, entity }) {
   goal.collect();
   if (goal.complete) {
     if (!entity.chasing && goal.item !== 'breaker') audio.sfx.unlock();
-    hud.message('잠금 해제 · 비상구 ' + recording.exitDirection(), 3);
+    recording.exitHint('잠금 해제', 3);
   } else if (goal.item === 'breaker' && goal.have === 2) {
     hud.message('차단기 2/3  ·  허물이 불빛 안으로 들어온다', 3);
   } else hud.message(goal.collected);

@@ -40,11 +40,19 @@ export class Hud {
     this._meter(Math.ceil(Math.min(1, noise) * METER - 0.001));
     if (this.messageT <= 0) return;
     this.messageT -= dt;
-    if (this.messageT <= 0) this.messageEl.style.opacity = 0;
+    if (this.messageT <= 0) {
+      this.messageEl.style.opacity = 0;
+      this.follow = null;
+    } else if (this.follow) {
+      const text = this.follow();
+      if (text !== this.messageEl.textContent) this.messageEl.textContent = text;
+    }
   }
 
   message(text, seconds = 3.5) {
-    this.messageEl.textContent = text;
+    // 방향은 화면에 남아 있는 동안만 갱신한다. 다음 경고가 뜨면 추적도 끝난다.
+    this.follow = typeof text === 'function' ? text : null;
+    this.messageEl.textContent = this.follow ? this.follow() : text;
     this.messageEl.style.opacity = 1;
     this.messageT = seconds;
   }

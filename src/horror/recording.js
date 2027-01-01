@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { Director, direction } from './director/index.js';
+import { Director } from './director/index.js';
+import { guide } from '../game/guidance.js';
 import { contactPose } from './creatures/contact.js';
 
 export const fragments = [
@@ -97,36 +98,36 @@ export class Recording extends Director {
     const replay = progress.clears[3] > 1 ? '\n재생할 때마다 승강기가 한 층 더 내려간다.' : '';
     return '복구한 채널 ' + count + '/4\n\n' + cuts[count] + replay;
   }
-  exitDirection() {
-    const { lv, player: p } = this;
-    const path = lv.findPath(...lv.cellAt(p.pos.x, p.pos.z), ...lv.cellAt(lv.exit.x, lv.exit.z));
-    return direction(p, lv, path.length ? lv.center(...path[0]) : lv.exit);
+  guidance() {
+    const { lv, player: p, game: g } = this;
+    const leaving = lv.exit.unlocked;
+    const goals = leaving ? [lv.exit] : lv.items.filter(it => !it.taken && it.type === lv.theme.goal.item);
+    const name = lv.wrap ? '음악 쪽 출구' : leaving ? '비상구' : lv.theme.goal.name;
+    // 이미 손에 닿는 목표를 두고 다른 칸으로 유도하지 않는다.
+    const hint = guide(lv, p, goals.includes(g.target) ? [g.target] : goals, name, (goal, dir) => {
+      if (lv.wrap) return '빛 속으로  ·  ' + dir;
+      if (goal.y < .6 && Math.hypot(p.pos.x - goal.x, p.pos.z - goal.z) < .6) return name + '  ·  발밑을 보세요';
+      return name + '  ·  ' + dir + (goal.y < .6 ? ' 아래' : '');
+    });
+    if (!hint || lv.wrap) return hint;
+    const action = leaving ? '열기' : hint.goal.type === 'breaker' ? '올리기' : '줍기';
+    const read = () => g.target === hint.goal ? name + '  ·  [E] ' + action : hint.read();
+    return { goal: hint.goal, read, get at() { return g.target === hint.goal ? hint.goal : hint.at; } };
+  }
+  exitHint(prefix, seconds) {
+    const hint = this.guidance();
+    this.hud.message(hint ? () => prefix + ' · ' + hint.read() : prefix + ' · 비상구로', seconds);
   }
   // 현재 칸에서 가장 가까운 목표까지 꺾이는 첫 통로에서 대답이 들린다.
   scan() {
     const { lv, player: p, game: g } = this;
     if (this.time < this.scanAt) return;
-    if (lv.wrap) {
-      this.hud.message('음악 소리  ·  ' + direction(p, lv, lv.exit), 2);
-      this.scanAt = this.time + 5;
-      return;
-    }
-    const cell = lv.cellAt(p.pos.x, p.pos.z);
-    const targets = lv.exit.unlocked ? [lv.exit] : lv.items.filter((it) => !it.taken && it.type === lv.theme.goal.item);
-    const [{ o, path }] = targets
-      .map((o) => ({ o, path: lv.findPath(...cell, ...lv.cellAt(o.x, o.z)) }))
-      .sort((a, b) => a.path.length - b.path.length);
-    const at = path.length ? lv.center(...path[0]) : o;
-    this.scanAt = this.time + 6;
+    const hint = this.guidance();
+    this.hud.message(hint?.read ?? '통로를 찾지 못했다', lv.wrap ? 2 : 2.4);
+    this.scanAt = this.time + (lv.wrap ? 5 : 6);
+    if (lv.wrap) return;
     this.audio.cue('rewind', p.pos.x, p.pos.z, 0.57);
-    this.audio.cue(lv.exit.unlocked ? 'slam' : ['tick', 'metal', '', 'hiss'][g.levelIndex], at.x, at.z);
-    this.hud.message(
-      (lv.exit.unlocked ? '비상구' : lv.theme.goal.name) + '  /  ' +
-        direction(p, lv, at) +
-        '  ·  ' +
-        (path.length > 9 ? '멀다' : path.length > 3 ? '가깝다' : '바로 근처다'),
-      2.4,
-    );
+    if (hint) this.audio.cue(lv.exit.unlocked ? 'slam' : ['tick', 'metal', '', 'hiss'][g.levelIndex], hint.at.x, hint.at.z);
     g.sim.noise = Math.max(g.sim.noise, 0.61);
     this.entity.hear(p.pos.x, p.pos.z, 11, lv);
     this.pickup();

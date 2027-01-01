@@ -76,8 +76,8 @@ const REACTIONS = {
   peel({ hud }) {
     hud.message('두 손이 얼굴에 닿았다. 손이 내려가면 뛰어.', 2.35);
   },
-  stall({ hud, recording }) {
-    hud.message('멈췄다 · 비상구 ' + recording.exitDirection(), 2.25);
+  stall({ recording }) {
+    recording.exitHint('멈췄다', 2.25);
   },
   pursuit({ audio, hud, goal }) {
     audio.voice.chase();

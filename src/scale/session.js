@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { State } from '../game/states/state.js';
 import { aimPriority } from '../game/interaction.js';
+import { guide } from '../game/guidance.js';
 import { LEVELS } from '../data/levels/index.js';
 import { $ } from '../core/dom.js';
 import { Works, dist, clamp } from './works.js';
@@ -33,6 +34,33 @@ const goalNames = {
   G: '서랍 멈춤쇠',
   H: '서랍 안쪽',
 };
+// 거리가 아니라 조작 순서로 먼저 후보를 좁힌다.
+export function nextControls(w) {
+  if (w.goal === 'A') return [{ x: 42, z: 95, name: goalNames.A }];
+  if (w.goal === 'H') return [{ x: 42, z: 7, name: goalNames.H }];
+  if (w.goal === 'F' && w.release) return w.hook ? [] : [w.sight];
+  const controls = w.controls.filter(k => w.available(k));
+  if (w.goal === 'C' && !w.taut) {
+    const first = w.dials.findIndex((v, i) => v !== w.marks[i]);
+    return controls.filter(k => k.kind === 'dial' && k.i === first);
+  }
+  if (w.goal === 'G' && w.mass !== 50) {
+    // 다섯 분동의 조합 중 현재 상태에서 가장 적게 바꿔 50g이 되는 것만 안내한다.
+    let changes = [];
+    for (let mask = 1; mask < 1 << w.shims.length; mask++) {
+      const mass = w.shims.reduce((sum, v, i) => sum + (mask & (1 << i) ? v : 0), 0);
+      if (mass !== 50) continue;
+      const diff = controls.filter(k => k.kind === 'shim' && w.weights.has(k.i) !== !!(mask & (1 << k.i)));
+      if (!changes.length || diff.length < changes.length) changes = diff;
+    }
+    return changes;
+  }
+  if (w.goal === 'F') return controls.filter(k => k.kind === 'hook');
+  if (!w.socket) return controls.filter(k => k.kind === 'set');
+  const kind = w.armed ? 'wind' : w.goal === 'G' ? 'pull' : 'set';
+  return controls.filter(k => k.id === w.select && k.kind === kind);
+}
+
 const msgs = {
   fix: '고정됨  /  통로 개방',
   miss: '핀이 원을 벗어났다',
@@ -183,64 +211,27 @@ export class Scale {
     this.game.player.reach();
     if (msg) this.game.hud.message(msg, 2);
   }
-  // Half-metre breadth-first search, including the live gate and pin colliders.
   scan() {
-    const { game: g, w } = this,
-      p = g.player;
-    const goals =
-      w.release && !w.hook
-        ? [w.sight]
-        : w.goal === 'H'
-          ? [{ x: 42, z: 7 }]
-          : w.goal === 'A'
-            ? [{ x: 42, z: 95 }]
-            : w.controls.filter(
-                (k) =>
-                  w.available(k) &&
-                  k.kind !== 'decoy' &&
-                  (w.goal === 'C' && !w.taut
-                    ? k.kind === 'dial' && w.dials[k.i] !== w.marks[k.i]
-                    : w.goal === 'G' && w.mass !== 50
-                      ? k.kind === 'shim'
-                      : w.goal === 'F' ||
-                        (!w.socket
-                          ? k.kind === 'set'
-                          : k.id === w.select &&
-                            k.kind === (w.goal === 'G' && !w.armed ? 'pull' : w.armed ? 'wind' : 'set'))),
-              );
-    const queue = [{ x: p.pos.x, z: p.pos.z, d: 0 }],
-      seen = new Set();
-    for (let i = 0; i < queue.length; i++) {
-      const a = queue[i],
-        k = goals.find((k) => dist(k, a) < 1.18);
-      if (k) {
-        let b = a;
-        while (b.d > 1.6) b = b.prev;
-        const text =
-          (k.name || goalNames[w.goal]) +
-          '  ' +
-          arrow(p, a.d > 1.4 ? b : k) +
-          '  ' +
-          Math.ceil(a.d + dist(a, k)) +
-          'm';
-        g.hud.message(text, 2.7);
-        return;
+    const { game: g, w } = this, p = g.player;
+    const say = text => g.hud.message(text, 2.7);
+    const wait = '차양 안에서 버스가 핀을 유도할 때까지 기다리세요';
+    if (w.goal === 'F' && w.hook) return say('지붕이 들릴 때까지 기다리세요');
+    if (w.goal !== 'A' && w.socket && w.armed && (w.pending || (w.bus.speed && !w.bus.route)))
+      return say('발진 중  ·  차양 아래에서 핀을 기다리세요');
+
+    const goals = nextControls(w);
+    const hint = guide(this, p, goals, null, (k, dir) => k.name + '  ·  ' + dir);
+    if (!hint) return say('통로가 열리는지 확인하세요');
+    const k = hint.goal;
+    say(() => {
+      if (w.goal === 'A' && w.started && w.shelter(p.pos)) return wait;
+      if (k.kind === 'sight' && w.aligned(p.pos)) {
+        return this.nearest()?.kind === 'sight' ? '[E] 지붕 고리 세우기' :
+          '중앙 걸쇠를 보세요  ·  ' + arrow(p, { x: 42, z: 31.5 });
       }
-      for (const [dx, dz] of [
-        [0.5, 0],
-        [-0.5, 0],
-        [0, 0.5],
-        [0, -0.5],
-      ]) {
-        const x = a.x + dx,
-          z = a.z + dz,
-          key = Math.round(2 * x) + Math.round(2 * z) * 200;
-        if (x < 15 || x > 69 || z < 2 || z > 100 || seen.has(key) || this.colliders.hits(x, z, 0.36))
-          continue;
-        seen.add(key);
-        queue.push({ x, z, d: a.d + 0.5, prev: a });
-      }
-    }
+      const text = this.nearest() === k ? '[E] ' + k.name : hint.read();
+      return k.kind === 'shim' ? text + (w.weights.has(k.i) ? ' · 빼기' : ' · 걸기') : text;
+    });
   }
   hints() {
     const { game: g, w } = this,
