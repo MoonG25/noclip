@@ -217,8 +217,8 @@ export class Doll extends Entity {
     // 고개 각도는 몇 초마다 갑자기 꺾인다
     this.tiltT -= dt;
     if (this.tiltT <= 0) {
-      this.tiltT = 1.5 + Math.random() * 4;
-      this.tilt = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.6);
+      this.tiltT = 1.5 + this.patrol.pose.next() * 4;
+      this.tilt = (this.patrol.pose.next() < 0.5 ? -1 : 1) * (0.35 + this.patrol.pose.next() * 0.6);
     }
     // 스톱모션: 자세와 위치를 초당 8~14번만 갱신한다
     this.poseT -= dt;
@@ -257,7 +257,7 @@ export class Doll extends Entity {
         this.forearms[i].rotation.set(-.15, 0, 0);
         this.wrists[i].rotation.set(.12*Math.cos(w), 0, s*.12);
       }
-      if (!moving && Math.random() < 0.04) this.forearms[Math.random() < 0.5 ? 0 : 1].rotation.x = -1.4;
+      if (!moving && this.patrol.pose.next() < 0.04) this.forearms[this.patrol.pose.next() < 0.5 ? 0 : 1].rotation.x = -1.4;
       this.body.position.x = 0;
     }
     // 몸이 어느 쪽을 보든 머리는 항상 플레이어를 본다

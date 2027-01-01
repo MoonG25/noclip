@@ -69,6 +69,7 @@ export class Tracker {
     this.yaw = Math.atan2(12 - this.pos.x, 42 - this.pos.z);
     this.route = [];
     this.samples = [];
+    this.checked = null;
     this.lastAt = this.lastSprint = -Infinity;
     this.pending = this.target = this.next = this.strike = null;
     this.timer =
@@ -133,6 +134,7 @@ export class Tracker {
       this.pending = null;
     }
     this.searches = 0;
+    this.checked = null;
     if (!this.active) {
       this.active = true;
       this.route = [];
@@ -220,13 +222,19 @@ export class Tracker {
                 [0, 3],
                 [-4, 0],
               ];
-        const q = options
+        const paths = options
           .map(([x, z]) => ({ x: this.pos.x + x * this.plan.side, z: this.pos.z + z }))
-          .find((b) => this.plan.clear(this.pos, b, 0.27));
+          .filter((b) => this.plan.clear(this.pos, b, 0.27));
+        // 송출 단서가 끊긴 뒤, 방금 확인한 구간으로 곧바로 되돌아가지 않는다.
+        const q = paths.find(b => !this.checked || distance(b, this.checked) > 1);
+        this.checked = { x: this.pos.x, z: this.pos.z };
         if (q) {
           this.go('수색');
           this.walk(q);
-        } else this.timer = 30;
+        } else {
+          this.go('복귀');
+          this.walk(this.plan.home);
+        }
       }
     }
   }

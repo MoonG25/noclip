@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { visible } from './creatures/navigation.js';
 import { events } from './director/events.js';
 
 export function createMonitor(n) {
@@ -13,6 +14,36 @@ export function createMonitor(n) {
   el.id = 'debug';
   el.hidden = true;
   document.body.append(el);
+
+  // ?test 전용. 플레이어 화면 판정과 개체의 추격 상태는 따로 표시한다.
+  const screen = new T.Vector3();
+  let clue, previous, seenAt, lastFrame, trace = [];
+  function inspect(e) {
+    const t = g.levelT;
+    const note = text => {
+      trace.unshift(t.toFixed(1) + ' ' + text);
+      trace.length = Math.min(trace.length, 5);
+    };
+    if (e.state !== previous) {
+      previous = e.state;
+      note(previous);
+    }
+    if (e.cfg.kind === 'doll' && e.los && e.dist < e.cfg.sight) clue = { at: t, type: '목격' };
+    if (e.events.includes('relay')) clue = { at: t, type: '계전기' };
+    if (e.events.includes('step') && e.dist < 12 && lastFrame !== t) note('발');
+    lastFrame = t;
+    const body = e.mesh.position;
+    screen.set(body.x, e.cfg.kind === 'doll' ? 1 : .65, body.z).project(n.camera);
+    const gap = Math.hypot(body.x-p.pos.x, body.z-p.pos.z);
+    if (e.active && gap < (e.cfg.kind === 'doll' ? 19 : 22) && screen.z > 0 && screen.z < 1 &&
+        Math.abs(screen.x) < .88 && Math.abs(screen.y) < .86 && visible(g.level,p.pos,body,gap)) {
+      if (seenAt == null) seenAt = t;
+      if (t - seenAt >= .25) {
+        note('화면 진입');
+        seenAt = Infinity;
+      }
+    } else seenAt = null;
+  }
 
   function spawn(distance = 5) {
     const e = n.entity,
@@ -84,7 +115,12 @@ export function createMonitor(n) {
     if (e.code === 'F4') n.photo(!document.body.classList.contains('photo'));
   });
   return {
+    heard(source) {
+      clue = { at: g.levelT, type: source };
+    },
     reset() {
+      clue = previous = lastFrame = seenAt = null;
+      trace = [];
       boxes?.dispose();
       boxes = null;
     },
@@ -93,6 +129,8 @@ export function createMonitor(n) {
       if (document.body.classList.contains('photo')) p.hand.visible = false;
     },
     after() {
+      const actor = n.entity;
+      if (actor?.patrol && !el.hidden && g.mode === 'playing') inspect(actor);
       frames++;
       const now = performance.now();
       if (now - last < 600) return;
@@ -106,6 +144,13 @@ export function createMonitor(n) {
           g.level.seed + '  /  ' + JSON.stringify(n.stats()),
           e.cfg.kind + '  ' + (e.active ? e.state : 'off') + '  ' + e.dist.toFixed(1) + 'm  LOS ' + e.los,
           'sight ' + (e.cfg.lightSight || e.cfg.sight || 0) + 'm   hearing ×' + (e.cfg.hearing || 0),
+          ...(e.patrol ? [
+            '단서 ' + (clue ? clue.type + ' ' + (g.levelT-clue.at).toFixed(1) + '초 전' : '없음'),
+            e.patrol.reason + ' / 후보 ' + (e.patrol.options?.join(' ') || '-') + ' / 회복 ' + e.patrol.rest.toFixed(1),
+            e.patrol.rejected || '',
+            '경로 ' + e.path.map(c => g.level.grid.index(...c)).join(' → '),
+            trace.join(' · '),
+          ] : []),
           d.band + '  ' + Math.round(d.tension) + '  ' + (d.current?.spec.id || '-'),
         ].join('\n');
       }

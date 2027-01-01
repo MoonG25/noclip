@@ -270,8 +270,8 @@ export class Hound extends Entity {
       }
     } else {
       // 배회하다 가끔 멈춰 귀를 기울인다
-      if (this.state === WANDER && this.pauseT <= 0 && Math.random() < dt * 0.12) {
-        this.pauseT = 2 + Math.random() * 2;
+      if (this.state === WANDER && this.pauseT <= 0 && !this.patrol.crossing(this.path) && this.patrol.listening.next() < dt * 0.12) {
+        this.pauseT = 2 + this.patrol.listening.next() * 2;
         this._listen(this.pos.x + Math.sin(this.yaw + 1), this.pos.z + Math.cos(this.yaw + 1), this.pauseT, ev);
       }
       if (this.state === SEARCH) {

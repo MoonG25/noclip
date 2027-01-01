@@ -45,6 +45,12 @@ export class Resident {
     this.block = 0;
     this.table = 0;
     this.swings = 0;
+    this.patrolIndex = 0;
+    // 수색의 visit과 분리한다. 보이지 않는 플레이어의 집이나 층은 사용하지 않는다.
+    this.round = [
+      pt(11.8, 36), pt(14.7, 27), pt(18.5, 16.3, 1),
+      pt(14.7, 19, 1), this.map.home, pt(17.3, 29),
+    ];
   }
   go(s) {
     this.state = s;
@@ -375,6 +381,7 @@ export class Resident {
       this.replan = 0;
     }
     if (this.state === '수색' && this.age === 152) this.replan = 0;
+    if (this.state === '순찰' && !this.path.length) this.replan = 0;
     if (this.replan <= 0) {
       if (this.state === '수색') {
         const near = this.map.nav
@@ -385,8 +392,8 @@ export class Resident {
         this.prevSearch = this.goal;
         this.replan = 180;
       } else if (this.state === '순찰') {
-        this.goal = [this.map.home, pt(14.7, 27), pt(18.5, 16.3, 1), pt(11.8, 36)][this.visit++ % 4];
-        this.replan = 360;
+        this.goal = this.round[this.patrolIndex++ % this.round.length];
+        this.replan = 1200; // 도착이 우선이며 20초는 비정상 경로의 상한이다.
       } else this.replan = 8;
       this.path = this.map.nav.path(a, this.goal);
       if (this.path.length > 1 && D(a, this.path[0]) < 0.09) this.path.shift();

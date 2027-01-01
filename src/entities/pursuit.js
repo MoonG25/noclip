@@ -1,3 +1,4 @@
+import { clear, openCenter } from '../horror/creatures/navigation.js';
 import { STEADY } from '../world/fixtures.js';
 import { DX, DY, WALL } from '../world/grid.js';
 
@@ -57,8 +58,15 @@ export function watchEdge(e, level, target, dt) {
   })) return;
   const path = grid.findPath(from,to,dark,[]);
   if (path.length !== 2 || path.includes(exit)) return;
-  if (path.some(i => level.hitsCollider(grid.centerX(i),grid.centerZ(i),.27))) return;
-  return {cell, path, left: 3.4};
+  if (level.items?.some(o => o.type === 'breaker' && path.includes(o.cell))) return;
+  // 중앙에 설비가 있는 경우에도 같은 두 칸 안에서 이어지는 어두운 옆길만 허용한다.
+  const points = path.map(i => {
+    const center = { x: grid.centerX(i), z: grid.centerZ(i) };
+    return level.hitsCollider(center.x, center.z, .245) ? openCenter(level, level.xy(i)) : center;
+  });
+  if (points.some(p => !p)) return;
+  if (!clear(level, e.pos, points[1]) || !clear(level, points[1], points[0])) return;
+  return {cell, path, points, left: 3.4};
 }
 
 export function edgeWaypoint(e, level, target, dt) {
@@ -66,9 +74,8 @@ export function edgeWaypoint(e, level, target, dt) {
   if (!route) return;
   if (route.cell === grid.cellAt(target.x,target.z) && level.isLit(...level.xy(route.cell)) &&
       (route.left -= dt) > 0) {
-    const i = route.path.at(-1);
-    if (!level.isLit(...level.xy(i))) {
-      const point = level.center(...level.xy(i));
+    if (route.path.every(n => !level.isLit(...level.xy(n)))) {
+      const point = route.points[route.path.length - 1];
       if (Math.hypot(e.pos.x-point.x,e.pos.z-point.z) > .32) return point;
       // 새 가장자리의 중앙에서 소리를 낸다. 빛에서 발을 떼는 순간을 막지 않는다.
       if (route.path.length === 1) return point;

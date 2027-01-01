@@ -151,12 +151,12 @@ export class Grid {
   }
 
   // from 에서 minD~maxD 칸 떨어진 무작위 칸. 없으면 제자리
-  randomCellAround(from, minD, maxD, pass) {
+  randomCellAround(from, minD, maxD, pass, random = Math.random) {
     const dist = this._flood(from, -1, pass);
     let count = 0;
     for (let i = 0; i < dist.length; i++) if (dist[i] >= minD && dist[i] <= maxD) count++;
     if (!count) return from;
-    let k = Math.floor(Math.random() * count);
+    let k = Math.floor(random() * count);
     for (let i = 0; ; i++) if (dist[i] >= minD && dist[i] <= maxD && k-- === 0) return i;
   }
 

@@ -155,7 +155,7 @@ export class Simulation {
     }
     audio.sfx.footstep(level.surfaceAt(x, z), loud);
     level.ripple(x, z, 0.5 + loud, 0.2 + loud * 0.4);
-    this.game.entity.hear(x, z, loud * 17, level, 'step');
+    if (this.game.entity.hear(x, z, loud * 17, level, 'step')) this.game.monitor?.heard('걸음');
   }
 
   // ---------- 전원 ----------

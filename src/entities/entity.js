@@ -1,3 +1,4 @@
+import { Patrol } from './patrol.js';
 // 엔티티 공통: 경로 이동, 끼임 처리, 소리 듣기, 조사·수색·배회 루틴.
 // 조형은 bodies, 행동은 각 엔티티의 _think에서 처리한다.
 import * as THREE from 'three';
@@ -51,6 +52,7 @@ export class Entity {
     this.pos.set(c.x, 0, c.z);
     this.mesh.position.copy(this.pos);
     this.cfg = theme.entity;
+    this.patrol = ['hound', 'doll'].includes(this.cfg.kind) ? new Patrol(level) : null;
     this.active = false;
     this.grace = theme.entity.grace;
     this.learning = false;
@@ -97,6 +99,7 @@ export class Entity {
     this._prepare?.(world);
     if (this._sleeping(dt, events, world.player)) return events;
     this._sense(world.player, this.level);
+    this.patrol?.tick(dt, this);
     this._think(dt, world, events);
     for (const event of pending) events.push(event);
     pending.length = 0;
@@ -170,32 +173,31 @@ export class Entity {
       speed = this.cfg.wander * 1.2;
       this.searchT -= dt;
       if (!this.path.length && this.pauseT <= 0) {
-        const pick = level.randomCellAround(...this.searchCenter, 0, 2, this.passable(level));
+        const pick = this.patrol
+          ? level.xy(level.grid.randomCellAround(level.grid.index(...this.searchCenter), 0, 2, null, this.patrol.random))
+          : level.randomCellAround(...this.searchCenter, 0, 2, this.passable(level));
         const c = this._firstSearch?.(pick) ?? pick;
         this.path = level.findPath(ex, ey, ...c, this.passable(level));
-        this.pauseT = Math.random() * 1.5;
+        this.pauseT = (this.patrol?.random ?? Math.random)() * 1.5;
       }
       if (this.searchT <= 0) this.state = WANDER;
+    } else if (this.patrol) {
+      if (!this.path.length && this.pauseT <= 0 && !this.observed && !(this.listenT > 0)) {
+        this.path = this.patrol.next(level, level.grid.index(ex, ey));
+        if (!this.path.length) this.pauseT = 1.5;
+      }
     } else {
       if (!this.path.length && this.pauseT <= 0) {
         const c = level.randomCellAround(ex, ey, 3, 10, this.passable(level));
         this.path = level.findPath(ex, ey, ...c, this.passable(level));
         if (Math.random() < 0.35) this.pauseT = 1.5 + Math.random() * 3.5;
       }
-      // 하운드와 인형은 플레이어 위치 대신 통로 거리로 순찰이 외졌는지 판단한다.
-      const patrol = this.cfg.kind === 'hound' || this.cfg.kind === 'doll';
-      if (patrol || this.dist > 34) {
+      if (this.dist > 34) {
         this.farT += dt;
-        if (this.farT > (patrol ? 10 : 17)) {
+        if (this.farT > 17) {
           this.farT = 0;
           const items = level.items.filter(it => !it.taken && it.type === level.theme.goal.item);
-          let dest;
-          if (patrol) {
-            const dist = level.grid.distances(level.grid.index(ex, ey));
-            const steps = o => dist[level.grid.cellAt(o.x, o.z)];
-            dest = items.sort((a, b) => steps(a) - steps(b))[0] || level.exit;
-            if (steps(dest) <= 7) return { target, speed };
-          } else dest = items[Math.floor(Math.random() * items.length)] || level.exit;
+          const dest = items[Math.floor(Math.random() * items.length)] || level.exit;
           const near = level.randomCellAround(...level.cellAt(dest.x, dest.z), 1, 3, this.passable(level));
           this.path = level.findPath(ex, ey, ...near, this.passable(level));
         }
@@ -257,9 +259,15 @@ export class Entity {
     }
 
     // 끼임 감지: 막힌 경로만 버리고 위치는 그대로 유지한다
-    this.stuckT += dt;
+    // 귀를 기울이거나 관찰로 멈춘 시간은 배회 정체에 넣지 않는다.
+    if (this.patrol && this.state === WANDER && !trying) {
+      this.stuckT = 0;
+      this.stuckRef.x = this.pos.x;
+      this.stuckRef.z = this.pos.z;
+    } else this.stuckT += dt;
     if (this.stuckT > 1.2) {
       if (trying && Math.hypot(this.pos.x - this.stuckRef.x, this.pos.z - this.stuckRef.z) < 0.25) {
+        if (this.patrol && this.state === WANDER) this.patrol.blocked();
         this.bypass = null;
         this.path = [];
       }

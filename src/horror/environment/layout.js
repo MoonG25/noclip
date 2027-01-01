@@ -76,7 +76,8 @@ function patrolOrigin(lv, safe) {
   if (!goals.length) return;
   const fields = [...goals, layout.exitFace >> 2].map(cell => grid.distances(cell));
   const nearest = Math.min(...fields.map(d => d[layout.entityCell]));
-  if (nearest >= 3 && nearest <= 8) return;
+  const classroom = theme.entity.kind === 'doll';
+  if (!classroom && nearest >= 3 && nearest <= 8) return;
   let best = Infinity;
   for (let i = 0; i < grid.size; i++) {
     if (lv.spawnDist[i] < lv.maxDist * .55) continue;
@@ -85,7 +86,9 @@ function patrolOrigin(lv, safe) {
     let exits = 0;
     for (let d = 0; d < 4; d++) if (grid.edge(i, d) !== WALL) exits++;
     if (exits < 2) continue;
-    const score = distances[1] + Math.abs(distances[0] - 4) + (exits === 2 ? 3 : 0);
+    // 교실의 외딴 시작점은 여러 교실을 잇는 쪽으로 옮긴다. 출발점의 하한은 그대로 둔다.
+    const detour = classroom ? .5 * (distances[2] ?? 0) + lv.spawnDist[i] * .7 : 0;
+    const score = detour + distances[1] + Math.abs(distances[0] - 4) + (exits === 2 ? 3 : 0);
     if (score < best && safe(lv.center(...lv.xy(i)))) {
       layout.entityCell = i;
       best = score;
