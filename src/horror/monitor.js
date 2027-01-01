@@ -129,7 +129,7 @@ export function createMonitor(n) {
       if (document.body.classList.contains('photo')) p.hand.visible = false;
     },
     after() {
-      const actor = n.entity;
+      const actor = g.entity; // 테스트 API의 entity 접근은 타이틀 준비를 즉시 완료한다.
       if (actor?.patrol && !el.hidden && g.mode === 'playing') inspect(actor);
       frames++;
       const now = performance.now();
@@ -137,8 +137,8 @@ export function createMonitor(n) {
       fps = Math.round((frames * 10000) / (now - last)) / 10;
       frames = 0;
       last = now;
-      if (!el.hidden) {
-        const e = n.entity,
+      if (!el.hidden && actor) {
+        const e = actor,
           d = n.recording;
         el.textContent = [
           g.level.seed + '  /  ' + JSON.stringify(n.stats()),
