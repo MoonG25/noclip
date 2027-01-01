@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three';
 import { PEEL_SECONDS, RIP_AT } from './smilerGrip.js';
-import { contactCheck } from './navigation.js';
-import { MoltShortcut, roundCorner } from './moltShortcut.js';
+import { clear, contactCheck } from './navigation.js';
+import { MoltShortcut, preferDarkBend, roundCorner } from './moltShortcut.js';
 
 const aim = new Vector3();
 const arc = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -91,9 +91,22 @@ export function hunt(e, dt, { level, player, time, camera, have, comfort }, ev) 
   const [x, y] = level.cellAt(e.pos.x, e.pos.z);
   const canTurn = e.peel === 1 && e.reaction <= 0 && !e.tripped;
   const turn = canTurn ? e.shortcut.follow(e, level, player.pos, dt) : null;
-  let target = turn ?? e._chaseTarget(dt, level, x, y, player.pos, e.los && e.dist < 6);
+  const direct = e.los && (e.dist < 6 || (e.peel === 1 && e.dist < 14 && clear(level, e.pos, player.pos, .28)));
+  let target = turn ?? e._chaseTarget(dt, level, x, y, player.pos, direct);
   const lit = level.isLit(x, y);
-  if (canTurn && !target && !lit) target = roundCorner(e, level);
+  if (e.peel === 1 && e.reaction <= 0 && !target) {
+    preferDarkBend(e, level, x, y);
+    // 꺾이는 통로에서는 가장 멀리 열려 있는 지점까지만 경로를 줄인다.
+    // 조명 아래를 횡단하는 동안에는 아래의 감속을 그대로 적용한다.
+    for (let i = Math.min(3, e.path.length - 1); i > 0; i--) {
+      const point = level.center(...e.path[i]);
+      if (!clear(level, e.pos, point, .3)) continue;
+      e.path.splice(0, i);
+      target = point;
+      break;
+    }
+    if (!target && !lit) target = roundCorner(e, level);
+  }
   e.charge = e.los && !lit && e.reaction <= 0 ? Math.min(1, e.charge + dt / 2.4) : 0;
   // 코너를 꺾으면 가속을 잃는다. 밝은 곳에서도 계속 쫓아온다.
   const pace = lerp(3.05, e.tripped ? 4.85 : 4.6, Math.max(e.charge, smoothstep(e.dist, 8, 16)));

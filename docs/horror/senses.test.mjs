@@ -11,6 +11,7 @@ import { Hound } from '../../src/entities/hound.js';
 import { HoundTrail, runningStep } from '../../src/entities/houndTrail.js';
 import { Backflow } from '../../src/entities/backflow.js';
 import { waterFlank } from '../../src/entities/waterTrail.js';
+import { freeEntitySpawn } from '../../src/horror/environment/layout.js';
 
 const tex = new Proxy({}, { get: (o, k) => (o[k] ??= new THREE.Texture()) });
 const materials = new MaterialLibrary({ get: k => tex[k] });
@@ -25,6 +26,40 @@ function field(pool = false) {
     theme: LEVELS[pool ? 2 : 0],
   });
 }
+
+test('로비와 교실 순찰은 먼 구석에서 시작하지 않고 목표와 출구 앞을 비운다', () => {
+  for (const theme of [LEVELS[0], LEVELS[1]]) {
+    const grid = new Grid({ W: 18, H: 8, cell: 4, doorW: 1.3 });
+    grid.edges.fill(OPEN, 0, -1);
+    const spawnDist = grid.distances(0);
+    const lv = Object.assign(Object.create(Level.prototype), {
+      grid, theme, S: grid.S, W: grid.W, H: grid.H, colliders: new ColliderGrid(grid),
+      spawnDist, maxDist: Math.max(...spawnDist), layout: { spawn: 0, entityCell: 17, exitFace: 130 * 4 },
+      items: [{ x: 26, z: 30, type: theme.goal.item }],
+    });
+    freeEntitySpawn(lv);
+    const origin = lv.layout.entityCell;
+    const dist = grid.distances(origin);
+    assert.ok(spawnDist[origin] >= lv.maxDist * .55);
+    assert.ok(dist[130] >= 3 && dist[132] >= 3 && Math.min(dist[130], dist[132]) <= 7);
+    assert.ok(!lv.hitsCollider(grid.centerX(origin), grid.centerZ(origin), .43));
+    freeEntitySpawn(lv);
+    assert.equal(lv.layout.entityCell, origin);
+  }
+});
+
+test('역류는 경계를 이은 수면에서 직진하되 마른 칸과 기둥을 가로지르지 않는다', () => {
+  const lv = field(true), e = new Backflow(materials);
+  e.reset(lv);
+  e.pos.set(22, 0, 10);
+  const goal = { x: 6, z: 10 };
+  assert.ok(e._openWater(goal));
+  lv.layout.water[lv.grid.cellAt(2, 10)] = 0;
+  assert.ok(!e._openWater(goal));
+  lv.layout.water.fill(1);
+  lv.colliders.addBox(2, 10, .8, .8);
+  assert.ok(!e._openWater(goal));
+});
 
 test('하운드는 세 번의 일관된 질주만 짧게 예측하고 벽 너머나 역방향으로 앞서지 않는다', () => {
   const l = field();

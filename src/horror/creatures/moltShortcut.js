@@ -99,6 +99,22 @@ function sidePassage(level, pos, cell, dir) {
   }
 }
 
+// 같은 거리의 길이 두 개라면 불이 켜진 모퉁이 대신 어두운 쪽을 택한다.
+// 격자상으로 붙어 있어도 문틀이나 장비가 막고 있으면 원래 경로를 보존한다.
+export function preferDarkBend(e, level, x, y) {
+  const [bend, next] = e.path;
+  if (!next || !level.isLit(...bend)) return;
+  const dx = next[0] - x, dy = next[1] - y;
+  if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1) return;
+  const alt = bend[0] === x ? [next[0], y] : [x, next[1]];
+  if (level.isLit(...alt)) return;
+  const point = level.center(...alt);
+  if (clear(level, e.pos, point, .3) && clear(level, point, level.center(...next), .3)) {
+    e.path[0] = alt;
+    e.bypass = null;
+  }
+}
+
 // 좁은 복도에서는 원래 추격 경로를 따른다. 모퉁이 양쪽이 실제로
 // 트여 있을 때만 중앙보다 조금 안쪽을 돈다. 벽 너머의 좌표는 쓰지 않는다.
 export function roundCorner(e, level) {

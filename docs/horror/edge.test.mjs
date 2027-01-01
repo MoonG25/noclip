@@ -12,7 +12,7 @@ import { classrooms } from '../../src/data/levels/classrooms.js';
 import { Molt } from '../../src/entities/smiler.js';
 import { Doll } from '../../src/entities/doll.js';
 import { startHunt } from '../../src/horror/creatures/moltHunt.js';
-import { MoltShortcut, roundCorner } from '../../src/horror/creatures/moltShortcut.js';
+import { MoltShortcut, preferDarkBend, roundCorner } from '../../src/horror/creatures/moltShortcut.js';
 
 function floor(theme = station) {
   const grid = new Grid({ W: 7, H: 7, cell: 4, doorW: 1.2 });
@@ -177,6 +177,17 @@ test('같은 방향에서 본 회전만 기억하고, 탈피가 끝나기 전이
   assert.ok(ev.includes('stall') && e.reaction >= 2.3 && !m.route && !e.travel);
   e.reset(l);
   assert.equal(e.shortcut, null);
+});
+
+test('허물은 같은 거리에서 어두운 통로를 고르되 변압기가 막으면 원래 길로 간다', () => {
+  const l = floor(), e = { pos: { x: 6, z: 6 }, path: [[2,1],[2,2]] };
+  l.fixtures.restore(l.grid.index(2, 1));
+  preferDarkBend(e, l, 1, 1);
+  assert.deepEqual(e.path[0], [1,2]);
+  l.colliders.addBox(6, 8, .6, .6);
+  e.path[0] = [2,1];
+  preferDarkBend(e, l, 1, 1);
+  assert.deepEqual(e.path[0], [2,1]);
 });
 
 test('모퉁이 양쪽이 열렸을 때만 안쪽으로 돈다', () => {

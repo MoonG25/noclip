@@ -1,5 +1,6 @@
 // 미로의 표면 장식과 별도로, 실제로 통과할 수 있는 동선을 먼저 정한다.
 import { RNG } from '../../core/rng.js';
+import { WALL } from '../../world/grid.js';
 
 export function shapeRoutes(layout, theme, seed) {
   const { grid, rooms } = layout;
@@ -66,10 +67,37 @@ export function shapeRoutes(layout, theme, seed) {
   }
 }
 
+// 멀리 떨어진 막다른 방 대신 여러 목표 사이를 순찰할 수 있는 갈림길에서 시작한다.
+// 맵을 만들 때 한 번만 고른다. 플레이 도중의 위치나 수집 순서는 사용하지 않는다.
+function patrolOrigin(lv, safe) {
+  const { grid, layout, theme } = lv;
+  if (!['hound', 'doll'].includes(theme.entity.kind)) return;
+  const goals = lv.items.filter(o => o.type === theme.goal.item).map(o => grid.cellAt(o.x, o.z));
+  if (!goals.length) return;
+  const fields = [...goals, layout.exitFace >> 2].map(cell => grid.distances(cell));
+  const nearest = Math.min(...fields.map(d => d[layout.entityCell]));
+  if (nearest >= 3 && nearest <= 8) return;
+  let best = Infinity;
+  for (let i = 0; i < grid.size; i++) {
+    if (lv.spawnDist[i] < lv.maxDist * .55) continue;
+    const distances = fields.map(d => d[i]).sort((a, b) => a - b);
+    if (distances[0] < 3 || distances[0] > 7) continue;
+    let exits = 0;
+    for (let d = 0; d < 4; d++) if (grid.edge(i, d) !== WALL) exits++;
+    if (exits < 2) continue;
+    const score = distances[1] + Math.abs(distances[0] - 4) + (exits === 2 ? 3 : 0);
+    if (score < best && safe(lv.center(...lv.xy(i)))) {
+      layout.entityCell = i;
+      best = score;
+    }
+  }
+}
+
 export function freeEntitySpawn(lv) {
   if (lv.wrap) return;
   const start = lv.center(...lv.spawnCell);
   const safe = (p) => !lv.hitsCollider(p.x, p.z, 0.43) && Math.hypot(p.x - start.x, p.z - start.z) >= 12;
+  patrolOrigin(lv, safe);
   const c = lv.center(...lv.entityCell);
   if (safe(c)) return;
   for (let i = 0; i < lv.spawnDist.length; i++) {

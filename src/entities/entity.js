@@ -180,13 +180,20 @@ export class Entity {
         this.path = level.findPath(ex, ey, ...c, this.passable(level));
         if (Math.random() < 0.35) this.pauseT = 1.5 + Math.random() * 3.5;
       }
-      // 먼 구역에서는 수집품이나 출구 쪽으로 순찰한다. 플레이어의 좌표를 목표로 쓰지 않는다.
-      if (this.dist > 34) {
+      // 하운드와 인형은 플레이어 위치 대신 통로 거리로 순찰이 외졌는지 판단한다.
+      const patrol = this.cfg.kind === 'hound' || this.cfg.kind === 'doll';
+      if (patrol || this.dist > 34) {
         this.farT += dt;
-        if (this.farT > 17) {
+        if (this.farT > (patrol ? 10 : 17)) {
           this.farT = 0;
-          const patrol = level.items.filter(it => !it.taken && it.type === level.theme.goal.item);
-          const dest = patrol[Math.floor(Math.random() * patrol.length)] || level.exit;
+          const items = level.items.filter(it => !it.taken && it.type === level.theme.goal.item);
+          let dest;
+          if (patrol) {
+            const dist = level.grid.distances(level.grid.index(ex, ey));
+            const steps = o => dist[level.grid.cellAt(o.x, o.z)];
+            dest = items.sort((a, b) => steps(a) - steps(b))[0] || level.exit;
+            if (steps(dest) <= 7) return { target, speed };
+          } else dest = items[Math.floor(Math.random() * items.length)] || level.exit;
           const near = level.randomCellAround(...level.cellAt(dest.x, dest.z), 1, 3, this.passable(level));
           this.path = level.findPath(ex, ey, ...near, this.passable(level));
         }

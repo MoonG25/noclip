@@ -84,7 +84,8 @@ export class Backflow extends Entity {
       const forward = headingX*grid.deltaX(x-player.pos.x) + headingZ*grid.deltaZ(z-player.pos.z);
       // 꺾이는 수로 바로 앞에 나타나 달릴 길을 막지 않는다.
       if (forward > d*.4 || this.remaining[i] < this.remaining[cell]) continue;
-      const cost = Math.abs(d-6.5) + .75*dist[i] + .4*forward;
+      // 긴 막다른 수로보다 옆 수면을 우선한다. 출구 쪽이나 진행 전방은 위에서 제외한다.
+      const cost = Math.abs(d-4.5) + dist[i] + .45*Math.abs(forward);
       if (cost < score) { best = i; score = cost; }
     }
     this.pos.set(grid.centerX(best),0,grid.centerZ(best));
@@ -123,6 +124,24 @@ export class Backflow extends Entity {
     if (this.disturbed) events.push(phase === 1 ? 'bank' : 'surge');
   }
 
+  // 같은 수면에서 벽과 기둥을 피해 직선으로 닿을 때만 칸 중앙을 생략한다.
+  // 작은 섬도 뛰어넘지 않는다. 기슭에서는 기존 상륙 동작을 끝내야 한다.
+  _openWater(goal) {
+    const { level, pos } = this, { grid } = level;
+    const dx = grid.deltaX(goal.x - pos.x), dz = grid.deltaZ(goal.z - pos.z);
+    const distance = Math.hypot(dx, dz);
+    if (distance > 3 * grid.S || !grid.lineOfSight(pos.x, pos.z, goal.x, goal.z)) return false;
+    const steps = Math.ceil(distance / .16);
+    const point = { x: 0, z: 0 };
+    for (let i = 1; i <= steps; i++) {
+      point.x = pos.x + dx * i / steps;
+      point.z = pos.z + dz * i / steps;
+      if (grid.wrap) grid.wrapPosition(point);
+      if (!level.isWaterAt(point.x, point.z) || level.hitsCollider(point.x, point.z, RADIUS + .02)) return false;
+    }
+    return true;
+  }
+
   // 경계가 이어지는 수영장에서는 가장 가까운 복제본을 향해 이동해야 한다.
   _pursue(dt, player, cell, events) {
     const { level, pos, route, phase } = this;
@@ -139,6 +158,10 @@ export class Backflow extends Entity {
       }
       trail.flank = null;
       this.goalCell = -1;
+    }
+    if (this.swim && this.wet(cell) && this._openWater(player.pos)) {
+      this.goalCell = -1;
+      return this._advance(dt, player.pos.x, player.pos.z, events);
     }
     if (cell !== this.goalCell || (this.repath -= dt) <= 0) {
       grid.findPath(from, cell, phase ? null : this.wet, route);
