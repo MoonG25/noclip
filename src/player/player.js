@@ -11,6 +11,8 @@ const WADE = 0.62; // 물속에서는 이만큼 느려진다
 export const PLAYER_RADIUS = 0.32;
 const EYE = 1.62;
 const PITCH_LIMIT = 1.45;
+const TURN_OUT = 0.22;
+const TURN_HOME = 0.17;
 
 const KEYS = {
   forward: ['KeyW', 'ArrowUp'],
@@ -79,27 +81,34 @@ export class Player {
 
   look(dx, dy, sensitivity) {
     if (this.frozen || this.focused) return;
-    this.yaw -= dx * sensitivity;
-    if (this.lookBack) {
-      const rear = this.lookBack.yaw + Math.PI;
-      this.yaw = clamp(this.yaw, rear - Math.PI / 2, rear + Math.PI / 2);
+    const q = this.lookBack;
+    if (q && this.keys.has('KeyQ')) {
+      q.pan = clamp(q.pan - dx * sensitivity, -Math.PI / 2, Math.PI / 2);
+      q.tilt = clamp(q.tilt - dy * sensitivity, -PITCH_LIMIT - q.pitch, PITCH_LIMIT - q.pitch);
+      return;
     }
-    this.pitch = clamp(this.pitch - dy * sensitivity, -PITCH_LIMIT, PITCH_LIMIT);
+    // 키를 놓은 순간부터 복귀가 끝나기 전에도 코너를 돌 수 있다.
+    const body = q ?? this;
+    body.yaw -= dx * sensitivity;
+    body.pitch = clamp(body.pitch - dy * sensitivity, -PITCH_LIMIT, PITCH_LIMIT);
   }
 
   // 이동 기준만 보관하고 시야, 조명, 소리와 탐색은 실제로 바라보는 방향을 쓴다.
-  _updateLookBack() {
+  _updateLookBack(dt) {
     if (this.focused || this.frozen) {
       this.lookBack = null;
-    } else if (this.keys.has('KeyQ')) {
-      if (this.lookBack) return;
-      this.lookBack = { yaw: this.yaw, pitch: this.pitch };
-      this.yaw += Math.PI;
-    } else if (this.lookBack) {
-      this.yaw = this.lookBack.yaw;
-      this.pitch = this.lookBack.pitch;
-      this.lookBack = null;
+      return;
     }
+    const held = this.keys.has('KeyQ');
+    if (!held && !this.lookBack) return;
+    const q = this.lookBack ??= { yaw: this.yaw, pitch: this.pitch, pan: 0, tilt: 0, t: 0 };
+    // 짧게 탭하거나 복귀 도중 다시 눌러도 현재 각도에서 바로 방향을 바꾼다.
+    q.t = clamp(q.t + (held ? dt / TURN_OUT : -dt / TURN_HOME), 0, 1);
+    const f = q.t * q.t * (3 - 2 * q.t);
+    this.yaw = q.yaw + (Math.PI + q.pan) * f;
+    const dip = this.motion * 0.1 * f * (1 - f);
+    this.pitch = clamp(q.pitch + q.tilt * f - dip, -PITCH_LIMIT, PITCH_LIMIT);
+    if (!q.t) this.lookBack = null;
   }
 
   held(action) {
@@ -109,7 +118,7 @@ export class Player {
 
   // 이번 프레임에 난 발소리의 크기를 돌려준다 (내딛지 않았으면 0). 엔티티에게 들리는 소음이기도 하다
   update(dt, time, level) {
-    this._updateLookBack();
+    this._updateLookBack(dt);
     const forward = this.held('forward') - this.held('back');
     const strafe = this.held('right') - this.held('left');
     const crouching = this.held('crouch');

@@ -7,8 +7,10 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const at = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
 
 // 공개된 세트의 주 동선 위에서 과거 움직임을 투영한다. 가지의 선택을 틀릴 수 있다.
-export function forecast(plan, p, velocity) {
+export function forecast(plan, p, velocity, sprintSeen = false) {
   const row = plan.spine;
+  const pace = Math.hypot(velocity.x, velocity.z);
+  if (pace < 0.9) return p;
   let best = Infinity,
     segment = 0,
     origin;
@@ -18,7 +20,9 @@ export function forecast(plan, p, velocity) {
       dx = b.x - a.x,
       dz = b.z - a.z;
     const q = at(a, b, clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1));
-    const d = distance(p, q);
+    // 코너의 같은 점이라도 방금 지나온 방향에 가까운 구간을 택한다.
+    const alignment = Math.abs(dx * velocity.x + dz * velocity.z) / (pace * distance(a, b));
+    const d = distance(p, q) + (1 - alignment) * 2;
     if (d < best) {
       best = d;
       origin = q;
@@ -31,7 +35,9 @@ export function forecast(plan, p, velocity) {
   if (Math.abs(speed) < 0.9) return p;
   const sign = Math.sign(speed);
   let i = sign > 0 ? segment : segment - 1;
-  let remaining = Math.min(32, Math.hypot(velocity.x, velocity.z) * timing.delay + 0.8);
+  // 전력 질주와 숨 고르기가 교차한다. 속도 변화 하나로 예측점이 15m씩 튀지 않게 한다.
+  const travel = sprintSeen && pace > 2 ? 3.9 + (pace - 3.9) * 0.5 : pace;
+  let remaining = Math.min(32, travel * timing.delay + 0.8);
   while (row[i]) {
     const d = distance(row[i], origin);
     if (remaining < d) {
@@ -46,11 +52,10 @@ export function forecast(plan, p, velocity) {
   const q = { ...origin };
   if (p.z > 7 && p.z < 22 && q.z >= 8 && q.z <= 22 && plan.X(p.x) < 7 && q.x < 22) q.x = plan.X(4.8);
   if (p.z > 7 && p.z < 12 && p.x > 25 && q.z < 6 && q.x < 55) q.z = 9.3;
-  if (p.z > 13 && p.z < 29 && p.x > 37 && q.x >= 37 && q.z > 16 && q.z < 24) q.z = p.z < 20 ? 16 : 25;
-  if (p.z > 29 && p.x > 32 && q.z > 34) q.z = p.z < 34 ? 30.9 : p.z > 41 ? 44 : 38;
-  if (!plan.colliders.hits(q.x, q.z, 0.38)) return q;
-  if (!plan.colliders.hits(origin.x, origin.z, 0.38)) return origin;
-  return row[clamp(i, 0, row.length - 1)];
+  if (p.z > 20 && p.z < 29 && p.x > 39 && q.x >= 39 && q.z === 16) q.z = 25;
+  if (p.z > 29 && p.z < 34 && p.x > 34 && q.z === 38 && q.x < 56) q.z = 31;
+  if (p.z > 46 && p.z < 49.5 && p.x < 66 && q.z === 51.3) q.z = 47.7;
+  return plan.colliders.hits(q.x, q.z, 0.38) ? origin : q;
 }
 
 export class Tracker {
@@ -64,7 +69,7 @@ export class Tracker {
     this.yaw = Math.atan2(12 - this.pos.x, 42 - this.pos.z);
     this.route = [];
     this.samples = [];
-    this.lastAt = -Infinity;
+    this.lastAt = this.lastSprint = -Infinity;
     this.pending = this.target = this.next = this.strike = null;
     this.timer =
       this.contact =
@@ -110,11 +115,14 @@ export class Tracker {
     list.push(p);
     while (now - list[0].t > ticks(0.64)) list.shift();
     const elapsed = (now - list[0].t) / timing.hz;
+    if (this.active && elapsed < 0.16) return;
     // 한 프레임의 방향 전환으로 이미 지나온 카메라까지 되돌아가지 않는다.
-    const sample =
-      elapsed < 0.16
-        ? p
-        : forecast(this.plan, p, { x: (p.x - list[0].x) / elapsed, z: (p.z - list[0].z) / elapsed });
+    let sample = p;
+    if (elapsed >= 0.16) {
+      const velocity = { x: (p.x - list[0].x) / elapsed, z: (p.z - list[0].z) / elapsed };
+      if (Math.hypot(velocity.x, velocity.z) > 4) this.lastSprint = now;
+      sample = forecast(this.plan, p, velocity, now - this.lastSprint < ticks(4));
+    }
     if (!this.target || distance(this.target, sample) < 8 || !this.active) {
       this.target = sample;
       this.pending = null;

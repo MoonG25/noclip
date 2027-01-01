@@ -31,7 +31,8 @@ export default async function ({ run, press, out }) {
       let i = 0,
         fast = true;
       const start = performance.now();
-      for (let f = 0; f < 2100; f++) {
+      const glance = win ? [10.7, 16.9, 29.8, 41.55, 57.9, 68] : [7.98, 11.5];
+      for (let f = 0; f < 3000; f++) {
         for (let t = 0; t < 2; t++) {
           if (g.mode === 'air') {
             const [x, z] = rows[i];
@@ -40,24 +41,15 @@ export default async function ({ run, press, out }) {
             if (p.stamina > 0.77) fast = true;
             if (win && fast) p.keys.add('ShiftLeft');
             else p.keys.delete('ShiftLeft');
-            aim(x, z);
+            if (glance.some((at) => g.levelT >= at && g.levelT < at + .55)) p.keys.add('KeyQ');
+            else p.keys.delete('KeyQ');
+            if (!p.keys.has('KeyQ')) {
+              const body = p.lookBack ?? p;
+              p.look(body.yaw - Math.atan2(p.pos.x - x, p.pos.z - z), body.pitch, 1);
+            }
             tick();
             if (Math.hypot(p.pos.x - x, p.pos.z - z) < 0.45) i++;
           } else tick();
-        }
-        // 짧게 뒤를 확인하는 동안에도 이동 입력과 시뮬레이션은 유지한다.
-        if (g.mode === 'air') {
-          const sec = g.levelT,
-            yaw = p.yaw;
-          const glance = win ? [10.7, 16.9, 28.4, 41.55] : [7.98, 11.5];
-          for (const at of glance) {
-            const u = sec - at;
-            if (u >= 0 && u < 1.77) {
-              const k = Math.min(1, u / 0.35, (1.77 - u) / 0.35);
-              p.yaw = yaw + Math.PI * k * k * (3 - 2 * k);
-              p.camera.rotation.y = p.yaw;
-            }
-          }
         }
         n.render();
         if (g.mode === 'dead' || (g.mode === 'signOff' && !g.state.live)) break;

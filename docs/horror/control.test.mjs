@@ -20,6 +20,7 @@ function play(plan, lane, hz, tracker) {
   const l = new Link(),
     e = new Tracker();
   e.start(plan);
+  l.record({ p: plan.spawn }, plan.visible(l.camera, plan.spawn));
   const nodes = course(plan, lane);
   let i = 0,
     fast = true,
@@ -28,9 +29,9 @@ function play(plan, lane, hz, tracker) {
   const sound = (id) => {
     if (id === 'warning' || id === 'miss') trace.push([l.now, id]);
   };
-  while (l.now < 6000 && p.pos.x < 67.25) {
+  while (l.now < 6000 && !plan.escaped(p.pos)) {
     acc += 60 / hz;
-    while (acc >= 1 && p.pos.x < 67.25) {
+    while (acc >= 1 && !plan.escaped(p.pos)) {
       acc--;
       const [x, z] = nodes[i];
       p.yaw = Math.atan2(p.pos.x - x, p.pos.z - z);
@@ -51,7 +52,7 @@ function play(plan, lane, hz, tracker) {
       }
     }
   }
-  assert.ok(p.pos.x >= 67.25 && p.pos.z > 36 && p.pos.z < 40, JSON.stringify([p.pos, lane, i]));
+  assert.ok(plan.escaped(p.pos), JSON.stringify([p.pos, lane, i]));
   return { end: l.now, trace };
 }
 test('128개 시드 양방향 배치의 도주로를 실제 Player와 충돌체로 검사', () => {

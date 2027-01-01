@@ -96,8 +96,17 @@ export class Plan {
     wall(24, 66, 46, 6);
     box(66, 18.5, 0.32, 35, 6);
     box(66, 43, 0.32, 6, 6);
-    for (const z of [36, 40]) wall(66, 71, z);
-    box(71, 38, 0.3, 4, 5);
+    // 공개홀 뒤 반납 통로. 보관대 사이로 갈아타거나 바깥쪽으로 크게 돌 수 있다.
+    wall(66, 71, 36, 6);
+    box(71, 48, 0.3, 24, 6);
+    box(29, 53, 0.32, 14, 6);
+    wall(29, 71, 60, 6);
+    wall(36, 71, 53, 6);
+    for (const x of [43, 55]) box(x, 49.5, 6, 0.7, 4.2, 'reel');
+    box(42, 54.6, 3, 3.2, 4, 'booth');
+    box(53, 58.4, 3, 3.2, 4, 'booth');
+    box(66, 54, 0.32, 2, 6);
+    box(66, 59.5, 0.32, 1, 6);
     const seam = rng.range(5.9, 7);
     for (const x of [33, 47]) box(x, seam, 8, 0.54, 4.6, 'reel');
     box(59, 10.5, 1.5, 6, 4.4, 'reel');
@@ -112,7 +121,7 @@ export class Plan {
     }
     box(59, 38, 3.5, 3.2, 3.8, 'reel');
     this.seam = seam;
-    this.finish = point(68, 38);
+    this.finish = point(68, 57);
     this.curtain = { x: X(13.56), z: 31.4, w: 4.38, d: 0.22, h: 4.9, kind: 'slider' };
     this.spawn = point(12, 58.9);
     this.home = point(X(rng.pick([9.25, 14.75])), 36.6);
@@ -123,16 +132,29 @@ export class Plan {
       [12, 27],
       [X(13), 22],
       [X(13), 8],
-      [X(10), 3],
+      [X(10.45), 8],
+      [X(10.45), 3],
       [25, 3],
       [55, 3],
-      [62, 6],
-      [62, 20],
-      [37, 21],
-      [32, 22],
-      [32, 32],
-      [34, 38],
-      [66, 38],
+      [62, 3],
+      [62, 16],
+      [39, 16],
+      [39, 21.8],
+      [32, 21.8],
+      [32, 38],
+      [56, 38],
+      [56, 41.7],
+      [63, 41.7],
+      [63, 38],
+      [68.5, 38],
+      [68.5, 51.3],
+      [32.5, 51.3],
+      [32.5, 57.9],
+      [46, 57.9],
+      [49, 55.1],
+      [57, 55.1],
+      [62, 57],
+      [69, 57],
     ].map(([x, z]) => point(x, z));
     this.cameras = [
       camera(12, 3.25, 41.65, X(rng.range(11.8, 12.65)), 0.55, 31, 49, 40),
@@ -155,6 +177,12 @@ export class Plan {
       camera(34, 4, 37.9, 48, 1, 38, 50, 25),
       camera(31, 4, 42, 32, 1, 26, 44, 20),
       camera(19, 4, 37, 10, 1, 36, 68, 20),
+      camera(68.5, 4, 52, 68.5, 1, 40, 48, 19),
+      camera(35, 4, 51.4, 51, 1, 51.4, 46, 34),
+      camera(63, 4, 47.6, 48, 1, 47.6, 46, 32),
+      camera(31, 4, 59, 34, 1, 49, 58, 17),
+      camera(49, 4, 59, 37, 1, 58, 52, 20),
+      camera(65, 4, 55, 50, 1, 55, 47, 25),
     ];
     // 독립 후일담의 바닥 카메라. 송출 판정에 쓰지 않는다.
     this.insert = camera(X(10.7), 0.36, 34.46, X(9.95), 0.32, 32.45, 33, 7);
@@ -166,6 +194,9 @@ export class Plan {
     const fold = { ...c, x: c.x + this.side * c.w * 0.475, w: c.w * 0.05 };
     this.walls.push(fold);
     this.colliders.addBox(fold.x, fold.z, fold.w, fold.d);
+  }
+  escaped(p) {
+    return p.x >= this.finish.x - 0.75 && Math.abs(p.z - this.finish.z) < 2;
   }
   channel(p, last) {
     if (this.visible(last, p)) return last;

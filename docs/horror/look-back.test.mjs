@@ -55,10 +55,54 @@ test('Q와 마우스로 뒤를 둘러봐도 달리던 방향을 유지하고 V�
   p.look(300, 50, .002);
   run(15, 'KeyQ', 'KeyW', 'ShiftLeft');
   assert.ok(p.sprinting && p.vel.y < -4.9 && p.pos.x === 32);
-  run(1, 'KeyW', 'ShiftLeft');
+  run(11, 'KeyW', 'ShiftLeft');
   assert.equal(p.yaw, 0);
   assert.equal(p.pitch, .12);
   assert.match(hint.read(), /↑ 앞/);
+});
+
+test('Q는 프레임률과 무관하게 연속 회전하며 달리는 거리와 체력이 같다', () => {
+  for (const hz of [20, 30, 60, 144]) {
+    const a = rig(), b = rig();
+    for (const { p } of [a, b]) {
+      p.keys.add('KeyW');
+      p.keys.add('ShiftLeft');
+    }
+    for (const held of [true, false]) {
+      if (held) a.p.keys.add('KeyQ');
+      else a.p.keys.delete('KeyQ');
+      for (let i = 1; i <= Math.ceil(hz * (held ? .22 : .17)); i++) {
+        const prev = a.p.yaw;
+        for (const { p, level } of [a, b]) p.update(1 / hz, i / hz, level);
+        const turn = (a.p.yaw - prev) * (held ? 1 : -1);
+        assert.ok(turn > 0 && turn < Math.PI / 2);
+        assert.deepEqual(a.p.pos, b.p.pos);
+        assert.equal(a.p.stamina, b.p.stamina);
+      }
+      assert.equal(a.p.yaw, held ? Math.PI : 0);
+    }
+  }
+});
+
+test('전환 도중 재입력과 복귀 중 조향을 기다리지 않는다', () => {
+  const { p, run } = rig();
+  p.configure({ comfort: true });
+  run(6, 'KeyQ');
+  const halfway = p.yaw;
+  assert.equal(p.pitch, 0);
+  run(1);
+  assert.ok(p.yaw > 0 && p.yaw < halfway);
+  const back = p.yaw;
+  run(1, 'KeyQ');
+  assert.ok(p.yaw > back && p.yaw < Math.PI);
+  p.keys.delete('KeyQ');
+  p.look(1, -.2, 1);
+  run(1, 'KeyW', 'ShiftLeft');
+  assert.ok(p.vel.x > 0 && p.sprinting);
+  run(10, 'KeyW', 'ShiftLeft');
+  assert.equal(p.yaw, -1);
+  assert.equal(p.pitch, .2);
+  assert.equal(p.lookBack, null);
 });
 
 test('후진 중에도 웅크리기, 정지, 탈진, 벽 충돌과 시점 잠금을 지킨다', () => {

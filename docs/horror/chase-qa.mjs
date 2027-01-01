@@ -20,14 +20,19 @@ export default async function ({ page, run, press, out, shot }) {
         target = path[idx];
       if (!target) throw Error('path ended');
       let [x, z] = target;
-      if (window.pace === 1) {
+      if (window.pace === 1 || pace === 3) {
         if (p.stamina < 0.08) fast = false;
-        if (p.stamina > 0.77) fast = true;
+        const restart = lane === 2 || lane === 6 ? 0.75 : 0.77;
+        if (p.stamina > restart) fast = true;
       }
-      if (pace === 2 || (pace === 1 && fast)) p.keys.add('ShiftLeft');
+      if (pace === 2 || (pace && fast)) p.keys.add('ShiftLeft');
       else p.keys.delete('ShiftLeft');
       p.keys.add('KeyW');
       aim(x, z);
+      // 방음 통로에서 합류한 뒤 장갑 경고 150ms 후 옆으로 꺾는다.
+      const contact = g.entity.contact;
+      if (pace === 3 && contact >= 9 && contact < 34 && p.pos.z < 5 && p.pos.x < 24)
+        aim(p.pos.x, p.pos.z - 2);
       tick();
       if (Math.hypot(p.pos.x - x, p.pos.z - z) < 0.45) idx++;
       const l = lv.link;
@@ -132,6 +137,8 @@ export default async function ({ page, run, press, out, shot }) {
     [4, 2, 1],
     [35, 6, 1],
     [73, 0, 1],
+    [1996, 7, 1],
+    [1996, 7, 3],
     [4, 1, 2],
     [1996, 0, 2],
   ]) {
@@ -140,7 +147,7 @@ export default async function ({ page, run, press, out, shot }) {
         Object.assign(window, { lv: g.level, idx: 0, fast: true, pace: 1, close: 0, onAir: 0 });
       });
     else await start(seed, lane, pace);
-    const snap = seed === 1996 && pace === 1;
+    const snap = seed === 1996 && lane === 0 && pace === 1;
     if (snap)
       for (const [t, id] of [
         [216, 'studio'],
@@ -152,7 +159,11 @@ export default async function ({ page, run, press, out, shot }) {
         [1840, 'news'],
         [2310, 'booth'],
         [2560, 'hall'],
-        [2990, 'exit'],
+        [2990, 'hall-return'],
+        [3160, 'bend'],
+        [3360, 'archive'],
+        [4020, 'dispatch'],
+        [4380, 'exit'],
       ]) {
         await run((t) => {
           while (g.mode === 'air' && lv.link.now < t) drive();
@@ -190,7 +201,11 @@ export default async function ({ page, run, press, out, shot }) {
     fs.writeFileSync(out + '/run-' + [seed, lane, pace].join('-') + '.json', JSON.stringify(info));
     console.log('route', brief.seed, lane, brief.mode, brief.time, brief.near, brief.attacks, brief.pos);
     assert.ok(info.attacks > 0);
-    assert.equal(info.mode, pace === 1 ? 'signOff' : 'cut');
+    assert.equal(info.mode, pace === 2 || (lane === 7 && pace !== 3) ? 'cut' : 'signOff');
+    if (snap) {
+      assert.ok(info.time > 70 && info.time < 85);
+      assert.ok(trace.some((v) => v[1] === '장갑' && v[3] > 46 && v[2] > 29));
+    }
     if (info.mode === 'signOff') {
       wins++;
       await run(() => tick(500));

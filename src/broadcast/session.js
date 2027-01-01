@@ -164,7 +164,7 @@ export class Broadcast {
       a.sound(id, where);
       if (plan.visible(l.camera, { ...where, crouch: 0 })) l.input.sound ??= id;
     });
-    const escaped = p.pos.x >= 67.25 && p.pos.z > 36 && p.pos.z < 40;
+    const escaped = plan.escaped(p.pos);
     const caught = e.touch(p.pos, escaped, a.sound);
     if (this.trace && (before !== e.state || caught || escaped || l.now % 30 === 0))
       this.trace.push([
