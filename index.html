@@ -21,28 +21,23 @@
     <meta name="twitter:title" content="NOCLIP · 브라우저 백룸 공포게임" />
     <meta name="twitter:description" content="1996년 10월 15일, 폐교 지하. 촬영팀이 발을 멈춘 뒤에도 한 걸음이 더 녹음됐다. 캠코더로 출구를 찾는 1인칭 생존 공포 게임." />
     <meta name="twitter:image" content="https://noclip1996.vercel.app/og.jpg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Oswald:wght@300;400;500&family=Nanum+Pen+Script&display=swap" rel="stylesheet" />
+    <!-- source:head -->
+    <link rel="stylesheet" href="/node_modules/@fontsource/vt323/400.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/oswald/300.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/oswald/400.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/oswald/500.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/nanum-pen-script/400.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="src/horror/monitor.css" />
     <script type="importmap">
       {
         "imports": {
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"
+          "three/addons/": "/node_modules/three/examples/jsm/",
+          "three": "/node_modules/three/build/three.module.min.js"
         }
       }
     </script>
-    <!-- 갈래마다 하나씩 미리 불러온다. import 를 한 단계씩 따라 내려가며 기다리지 않게 -->
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" />
-    <link rel="modulepreload" href="src/game/game.js" />
-    <link rel="modulepreload" href="src/game/states/index.js" />
-    <link rel="modulepreload" href="src/audio/index.js" />
-    <link rel="modulepreload" href="src/audio/soundscape.js" />
-    <link rel="modulepreload" href="src/entities/index.js" />
-    <link rel="modulepreload" href="src/render/textures/index.js" />
-    <link rel="modulepreload" href="src/world/level.js" />
+    <!-- /source:head -->
   </head>
   <body>
     <canvas id="game" aria-label="NOCLIP 게임 화면"></canvas>
@@ -205,24 +200,11 @@
     </section>
 
     <div id="loading"><span class="blink">LOADING TAPE...</span></div>
-    <script>
-      // three.js(CDN)나 게임 코드를 불러오지 못하면 버튼이 먹통이 되므로, 대신 안내를 띄운다
-      window.__bootFail = function (detail) {
-        if (window.__booted) return;
-        var el = document.getElementById('loading');
-        el.classList.remove('hidden');
-        el.innerHTML =
-          '<div>테이프를 재생할 수 없습니다</div>' +
-          '<small>페이지를 새로고침해 주세요. 계속 실패하면 파일과 연결 상태를 확인하세요.<br>WebGL을 지원하는 데스크톱 브라우저(Chrome · Edge · Firefox)가 필요합니다.</small>' +
-          (detail ? '<code>' + String(detail).replace(/[<>&]/g, '') + '</code>' : '');
-      };
-      window.addEventListener('error', function (e) {
-        window.__bootFail(e.message);
-      });
-      setTimeout(function () {
-        window.__bootFail('불러오는 데 시간이 오래 걸립니다.');
-      }, 20000);
+    <!-- source:boot -->
+    <script type="module">
+      import { start } from './src/main.js';
+      start();
     </script>
-    <script type="module" src="src/main.js" onerror="__bootFail('게임 파일을 불러오지 못했습니다.')"></script>
+    <!-- /source:boot -->
   </body>
 </html>

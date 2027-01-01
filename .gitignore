@@ -1,5 +1,7 @@
 .DS_Store
 node_modules/
+dist/
+.boot-test/
 .vercel/
 .env*
 _mockups/

@@ -132,13 +132,17 @@
 
 ## 이 버전 실행하기
 
-저장소 루트에서 Node.js로 서버를 실행한 뒤 [로컬 게임 열기](http://127.0.0.1:8765/)를 선택하세요.
+Node.js 22.12 이상을 설치하고 저장소 루트에서 다음 명령을 실행한 뒤 [로컬 게임 열기](http://127.0.0.1:4173/)를 선택하세요.
 
 ```sh
-node docs/horror/serve.mjs
+npm ci
+npm run build
+npm run preview
 ```
 
-별도 빌드가 없습니다. JavaScript 모듈, Three.js r160, WebGL과 Web Audio를 사용합니다. 기본 실행에는 Three.js를 불러올 인터넷 연결이 필요합니다. [로컬 엔진 사용법과 테스트 기록](docs/horror/REPORT.md)에는 결말에 관한 내용이 있습니다.
+배포 폴더는 `dist/`입니다. Three.js r160과 글꼴은 설치할 때 받아서 게임과 같은 서버에서 제공합니다. 플레이에는 WebGL과 Web Audio가 필요합니다. 소스를 직접 확인할 때는 `npm run dev` 또는 `node docs/horror/serve.mjs`를 사용하세요.
+
+[시작 오류와 배포 검증 방법](docs/boot/README.md) · [기존 플레이 테스트 기록](docs/horror/REPORT.md)에는 결말에 관한 내용이 있습니다.
 
 ### 제작 기록
 
