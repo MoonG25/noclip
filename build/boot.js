@@ -58,10 +58,12 @@ async function launch({ version, js, css }) {
   let module, styled = false;
   async function download(suffix) {
     let timer, link;
+    // import()는 취소할 수 없다. 끝난 시도의 응답은 다음 시도의 상태를 바꾸지 않는다.
+    let active = true;
     const pending = [];
     if (!module) {
       pending.push(import(js + suffix).then(
-        (result) => { module = result; },
+        (result) => { if (active) module = result; },
         (error) => { throw { file: js, error }; },
       ));
     }
@@ -83,6 +85,7 @@ async function launch({ version, js, css }) {
         }),
       ]);
     } finally {
+      active = false;
       clearTimeout(timer);
       if (link && !styled) {
         link.onload = link.onerror = null;

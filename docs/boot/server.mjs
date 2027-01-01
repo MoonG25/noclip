@@ -42,7 +42,9 @@ export async function serve(scenario) {
           scenario === 'down' || scenario === 'missing') return res.writeHead(503).end();
       if (scenario === 'init') return res.end('export function start(){ throw Error("init") }');
       if (scenario === 'slow') await delay(1200);
-      if (scenario === 'stall' || (scenario === 'late' && tries === 1)) await delay(1800);
+      // 첫 모듈이 두 번째 요청 도중 도착해도 시간 초과 파일은 JS여야 한다.
+      if (scenario === 'stall') await delay(tries === 1 ? 1250 : 1800);
+      if (scenario === 'late' && tries === 1) await delay(1800);
     }
     if (scenario === 'css' && path === css) return res.writeHead(404).end();
     if (scenario === 'down' && path === '/version.json') return res.writeHead(503).end();
