@@ -24,6 +24,27 @@ export const profile = {
 };
 
 export async function play(page) {
+  await page.waitForFunction(() => !window.__noclip.game.titlePrep);
+  const title = await page.evaluate(() => {
+    const n = window.__noclip;
+    const g = n.game;
+    const cache = g.materials.textures.cache;
+    const hound = g.entity;
+    n.scareNow();
+    for (let i = 0; i < 12; i++) n.update(0.05);
+    const visible = hound.mesh.visible;
+    window.dispatchEvent(new Event('pointermove'));
+    return {
+      houndReady: cache.has('houndScream'),
+      dollCreated: cache.has('dollScream'),
+      appeared: visible,
+      stopped: !hound.mesh.visible,
+      attached: g.recording.entity === hound && g.stage.scene.children.includes(hound.mesh),
+    };
+  });
+  assert.deepEqual(title, {
+    houndReady: true, dollCreated: false, appeared: true, stopped: true, attached: true,
+  });
   await page.locator('#btn-start').click();
   await page.waitForFunction(() => __noclip.game.mode === 'playing');
   const states = [];

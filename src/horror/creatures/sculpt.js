@@ -165,19 +165,30 @@ export function breastbone(torso, mat) {
 
 // 추격 첫 프레임에 셰이더 컴파일과 얼굴 업로드가 겹치지 않게 테이프를 넣을 때 준비한다.
 const prepared = new WeakSet();
-export function prepareCreature(renderer, scene, camera, target, entity, tex) {
+export function* prepareCreature(renderer, scene, camera, target, entity, tex) {
   if (!entity.tex || prepared.has(entity.mesh)) return;
   const previous = renderer.getRenderTarget();
+  let materials;
   try {
     renderer.setRenderTarget(target);
-    const materials = renderer.compile(entity.mesh, camera, scene);
-    for (const m of materials) if (m.map?.image) renderer.initTexture(m.map);
-    const attack = { hound: tex.houndScream, doll: tex.dollScream }[entity.cfg.kind];
-    if (attack) renderer.initTexture(attack);
-    prepared.add(entity.mesh);
+    materials = renderer.compile(entity.mesh, camera, scene);
   } finally {
     renderer.setRenderTarget(previous);
   }
+  yield;
+  for (const m of materials) {
+    if (!m.map?.image) continue;
+    renderer.initTexture(m.map);
+    yield;
+  }
+  // tex는 읽는 순간 캔버스를 그리는 프록시다. 현재 엔티티의 얼굴만 만든다.
+  const kind = entity.cfg.kind;
+  const attack = kind === 'hound' ? tex.houndScream : kind === 'doll' ? tex.dollScream : null;
+  if (attack) {
+    yield;
+    renderer.initTexture(attack);
+  }
+  prepared.add(entity.mesh);
 }
 
 // Merge rigid attachments under a joint only, never across the rig's pivots.

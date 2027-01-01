@@ -4,6 +4,7 @@ import { createMonitor } from '../horror/monitor.js';
 // 게임 전체를 엮는 곳: 무대·플레이어·엔티티·소리·화면을 만들고, 상태(states)를 바꿔 가며 매 프레임을 돌린다.
 import { showScreen } from '../core/dom.js';
 import { randomSeed } from '../core/rng.js';
+import { finish } from '../core/steps.js';
 import { Broadcast, AirState, CutState, SignOff } from '../broadcast/session.js';
 import { House, HouseState, HouseEnd } from '../house/session.js';
 import { LEVELS, TAPES, house, available } from '../data/levels/index.js';
@@ -58,12 +59,15 @@ export class Game {
       levels: TAPES,
       lastStory: LEVELS.length - 1,
       archive: this.archive,
-      onInsert: () => this.input.lock(),
+      onInsert: (index) => {
+        this.input.lock();
+        this.states.title.prepareTape(index);
+      },
       onArchive: () => this.go('ending', true),
       progress: this.progress,
       linkedTape: this.linkedTape,
       quick: test,
-      onStart: (index) => this.record(index),
+      onStart: (index) => this.states.title.startTape(index),
       onInput: () => this.wakeAudio(),
       // 소리는 첫 클릭·키 입력 뒤에만 낼 수 있다
       sound: (name) => this.audio?.sfx[name](),
@@ -104,21 +108,21 @@ export class Game {
 
   // ---------- 녹화 ----------
   // 새 테이프를 넣는다
-  record(index, seed = this.seed ?? randomSeed()) {
+  record(index, seed = this.seed ?? randomSeed(), preparedLevel) {
     if (!TAPES[index]) return;
     const linked = index === this.linkedTape;
     if (!this.test && !linked && !available(this.progress, TAPES[index])) return;
     this.wakeAudio();
     this.tape = { elapsed: 0, deaths: 0, notes: new Set() };
     this.player.flashlight.battery = 100;
-    this.begin(index, seed);
+    this.begin(index, seed, preparedLevel);
     // 바로가기에서는 플레이어가 캔버스를 직접 클릭할 때만 포인터를 잠근다.
     if (!linked) this.input.lock();
   }
 
   // 레벨을 처음부터 시작한다
-  begin(index, seed = randomSeed()) {
-    this.load(index, seed);
+  begin(index, seed = randomSeed(), preparedLevel) {
+    this.load(index, seed, { preparedLevel });
     this.levelT = 0;
     this.fx.fade = 0;
     this.fx.glitch = 0.8;
@@ -137,8 +141,12 @@ export class Game {
     this.go('playing');
   }
 
-  load(index, seed) {
+  load(index, seed, { title = false, preparedLevel } = {}) {
     const { stage, player } = this;
+    if (this.titlePrep) {
+      if (index === 0) this.finishTitle();
+      else this.titlePrep = null;
+    }
     this.postscript = null;
     document.getElementById('screen-end').classList.remove('recovered');
     this.monitor?.reset();
@@ -159,7 +167,7 @@ export class Game {
       this._applySettings();
       return;
     }
-    const level = new Level(theme, seed, this.materials);
+    const level = preparedLevel ?? new Level(theme, seed, this.materials);
     this.level = level;
     this.levelIndex = index;
     this.goal = new Goal(level);
@@ -171,7 +179,8 @@ export class Game {
     const { grid, layout } = level;
     const way = [0, 1, 2, 3].find((d) => grid.edge(layout.spawn, d) !== WALL);
     player.reset(grid.centerX(layout.spawn), grid.centerZ(layout.spawn), facingAngle(way));
-    this.roster.enter(level);
+    const defer = title && !this.entity;
+    if (!defer) this.roster.enter(level);
     this.audio?.enter(level);
     this.hud.levelCode(theme.code);
     this.hud.objective(this.goal.objective);
@@ -181,7 +190,21 @@ export class Game {
     this.recording = new Recording({ game: this, player, camera, entity, audio, tex, settings, vhs, hud, archive });
     this._applySettings();
     stage.precompile();
-    prepareCreature(renderer, scene, camera, vhs.rt, entity, tex);
+    if (defer) this.titlePrep = this._prepareTitle(level);
+    else finish(prepareCreature(renderer, scene, camera, vhs.rt, entity, tex));
+  }
+
+  *_prepareTitle(level) {
+    yield* this.roster.prepareHound(level);
+    this.recording.entity = this.entity;
+    yield;
+    const { renderer, scene, vhs } = this.stage;
+    yield* prepareCreature(renderer, scene, this.camera, vhs.rt, this.entity, this.materials.maps);
+  }
+
+  finishTitle() {
+    if (this.titlePrep) finish(this.titlePrep);
+    this.titlePrep = null;
   }
 
   // ---------- 소리와 설정 ----------
@@ -255,11 +278,11 @@ export class Game {
       camera: game.camera, renderer: game.stage.renderer, vhs: game.stage.vhs, menu: game.menu,
       get level() { return game.level; },
       get audio() { return game.audio; },
-      get entity() { return game.entity; },
+      get entity() { if (!game.entity) game.finishTitle(); return game.entity; },
       get recording() { return game.recording; },
       startGame: (i,seed) => game.record(i,seed), loadLevel: (i,seed) => game.load(i,seed),
       applySettings: () => game._applySettings(), update: dt => game.update(dt), render: () => game.render(),
-      caught: v => { if (game.entity.active && game.state.playable) game.go('caught', v); },
+      caught: v => { if (game.state.playable && game.entity.active) game.go('caught', v); },
       pause: () => game.state.pause(), resume: () => game.states.paused.resume(),
       retry: () => game.states.dead._retry(), toTitle: () => game.go('title'),
       interact: () => game.state.key('KeyE'), scareNow: () => { game.states.title.scare.idle = 1e9; },

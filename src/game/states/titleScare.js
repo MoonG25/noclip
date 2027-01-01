@@ -52,6 +52,7 @@ export class TitleScare {
     if (this.game.menu.current !== 'title' || document.hidden) this.idle = 0;
     this.idle += dt;
     if (this.idle <= this.patience) return;
+    this.game.finishTitle();
     this.t = 0;
     this.step = 0;
     this.visible = false;

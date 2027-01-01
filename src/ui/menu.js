@@ -34,7 +34,7 @@ const INSERT_MS = 1150; // 테이프가 들어가는 연출의 길이
 
 export class Menu {
   // levels, progress, linkedTape(주소로 지정한 레벨), quick(자동 테스트용),
-  // onStart(순번), onInput(메뉴를 건드릴 때마다), sound(이름), glitch(순간, 지속)
+  // onInsert(순번), onStart(순번), onInput(메뉴를 건드릴 때마다), sound(이름), glitch(순간, 지속)
   constructor(options) {
     Object.assign(this, options);
     this.shelf = new TapeShelf(this.levels);
@@ -173,7 +173,7 @@ export class Menu {
   }
 
   _insert() {
-    this.onInsert();
+    this.onInsert(this.pending);
     this.asking = false;
     this.busy = true;
     setHidden(this.dialog, true);

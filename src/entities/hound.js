@@ -5,6 +5,7 @@
 import { MathUtils } from 'three';
 import { Entity, WANDER, INVESTIGATE, CHASE, SEARCH } from './entity.js';
 import { buildHound, HIPS } from './bodies/hound.js';
+import { finish } from '../core/steps.js';
 import { contactCheck, clear } from '../horror/creatures/navigation.js';
 import { listenPose, release } from '../horror/creatures/houndAnatomy.js';
 
@@ -19,9 +20,8 @@ export class Hound extends Entity {
     return '장판을 긁는 소리가 난다.';
   }
 
-  constructor(materials) {
-    const tex = materials.maps;
-    super(tex, buildHound(tex));
+  constructor(materials, body = finish(buildHound(materials.maps))) {
+    super(materials.maps, body);
   }
 
   setScream(on) {

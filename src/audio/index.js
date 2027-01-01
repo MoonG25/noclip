@@ -82,7 +82,7 @@ export class AudioEngine {
   follow(camera, entity) {
     this.eye.copy(camera.position);
     this.mixer.listen(camera);
-    if (entity.active || this.voice.active) this.voice.follow(entity);
+    if (entity && (entity.active || this.voice.active)) this.voice.follow(entity);
     this.mixer.tidy();
   }
 

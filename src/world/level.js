@@ -3,6 +3,7 @@ import { freeEntitySpawn } from '../horror/environment/layout.js';
 // 레벨 하나: 배치(layout)를 만들고, 그 위에 지오메트리와 소품을 지은 뒤, 게임이 매 프레임 쓰는 것들을 모아 둔다.
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { finish } from '../core/steps.js';
 import { generateLayout } from './layout.js';
 import { BuildSite } from './build/site.js';
 import { buildCeiling, buildFloor, buildLights, buildWalls } from './build/shell.js';
@@ -21,22 +22,40 @@ export class Level {
   constructor(theme, seed, materials) {
     this.theme = theme;
     this.seed = seed;
+    if (materials) finish(this._build(materials));
+  }
+
+  static *prepare(theme, seed, materials) {
+    const level = new Level(theme, seed);
+    yield* level._build(materials);
+    return level;
+  }
+
+  *_build(materials) {
+    const { theme, seed } = this;
     const rng = new RNG(seed >>> 0);
     const layout = generateLayout(theme, rng, seed);
     const site = new BuildSite(theme, layout, rng, materials);
+    yield;
 
     // 여기부터의 순서도 난수를 나눠 쓰므로 맵의 일부다
     buildWalls(site); // 충돌은 등록한 순서로 푼다: 벽이 가구보다 먼저다
+    yield;
     if (theme.water) this.water = buildPool(site);
     else buildFloor(site);
     buildCeiling(site);
     buildLights(site);
+    yield;
     this.exit = buildExit(site);
     FURNISH[theme.furnish]?.(site);
+    yield;
     buildContactShadows(site);
+    yield;
     Object.assign(this, buildItems(site));
     buildDecor(site);
+    yield;
     site.batch.addTo(site.statics);
+    yield;
     if (site.spots.electricBoxes.length) this.sparks = new Sparks(materials);
 
     this.layout = layout; // 방, 시작 칸, 엔티티가 깨어날 칸, 물에 잠긴 칸
@@ -63,6 +82,7 @@ export class Level {
     if (this.water) this.root.add(this.water.group);
     if (this.sparks) this.root.add(this.sparks.group);
     dressLevel(this);
+    yield;
     freeEntitySpawn(this);
     // 움직이는 소품은 정적 복제본에 고정시키지 않는다.
     for (const prop of [this.motes, this.seat, ...(this.fans || [])]) if (prop) this.root.add(prop);

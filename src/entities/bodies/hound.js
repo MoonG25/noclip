@@ -70,24 +70,26 @@ function limb(profile) {
 
 
 
-export function buildHound(tex) {
+export function* buildHound(tex) {
   const rig = new HoundBody();
-  rig.root = rig._build(tex);
+  rig.root = yield* rig._build(tex);
   return rig;
 }
 
 class HoundBody {
-  _build(tex) {
+  *_build(tex) {
     const root = new THREE.Group();
     // 기준점(AI 위치·충돌 중심)이 어깨 근처에 오도록 몸 전체를 뒤로 민다. 머리가 먼저 닿는다
     const g = new THREE.Group();
     g.position.z = -0.45;
     root.add(g);
     const skin = new THREE.MeshPhongMaterial({ map: tex.houndSkin, color: 0xb6aaa0, side: THREE.DoubleSide, specular: 0x432f28, shininess: 27 });
+    yield;
     const nail = new THREE.MeshLambertMaterial({ color: 0x1a1212 });
     const hairMat = new THREE.MeshPhongMaterial({ color: 0x100d0e, specular: 0x14100e, shininess: 32 });
     // 인형처럼 얼굴은 약하게 스스로 빛나게 해서 어두운 곳에서도 읽히게 한다
     this.faceMat = new THREE.MeshPhongMaterial({ map: tex.houndFace, vertexColors:true, emissive: 0x0e0b0b, specular:0x191213 });
+    yield;
     const add = (parent, geo, mat, x = 0, y = 0, z = 0) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -137,7 +139,9 @@ class HoundBody {
     }
 
     rigidParts(hips);
+    yield;
     this.ribs = tendons(hips, skin);
+    yield;
     // 앞다리: 사람 팔. 팔꿈치가 뒤로 꺾여 손바닥으로 바닥을 짚는다
     this.arms = [];
     for (const s of [-1, 1]) {
@@ -155,6 +159,7 @@ class HoundBody {
       rigidParts(sh);
       rigidParts(el);
       this.arms.push({ sh, el, wr });
+      yield;
     }
 
     // 뒷다리: 엉덩이가 높이 들린 채 발바닥으로 선다 (엉덩이 축과 따로 움직인다)
@@ -172,6 +177,7 @@ class HoundBody {
       rigidParts(an);
       rigidParts(kn);
       this.legs.push({ hip, kn, an });
+      yield;
     }
 
     // 고개를 떨군 머리와 얼굴을 덮은 긴 머리카락
@@ -187,8 +193,10 @@ class HoundBody {
     const win = 1.2;
     add(face, new THREE.SphereGeometry(0.106, 20, 12, front + win / 2, Math.PI * 2 - win, 0, Math.PI * 0.62), hairMat).scale.copy(SC);
     add(face, new THREE.SphereGeometry(0.109, 28, 10, 0, Math.PI * 2, 0, Math.PI * 0.29), hairMat).scale.copy(SC);
-    this.hair = houndLocks(this, face, hairMat);
-    dressHound(this,root,face,skin,blobShadow,tex);
+    yield;
+    this.hair = yield* houndLocks(this, face, hairMat);
+    yield;
+    yield* dressHound(this,root,face,skin,blobShadow,tex);
     root.add(blobShadow(tex, 2.25, 2.95, -0.68));
     root.scale.setScalar(1.15);
     return root;

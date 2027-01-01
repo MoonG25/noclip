@@ -167,7 +167,7 @@ function mask(e, face, skin) {
 }
 
 // 머리카락을 정수리에서 관자놀이를 거쳐 턱 아래까지 가늘어지는 다발로 묶는다.
-export function houndLocks(e, head, hair) {
+export function* houndLocks(e, head, hair) {
   const rng = new RNG(410);
   const curtain = new T.Group();
   head.add(curtain);
@@ -192,6 +192,7 @@ export function houndLocks(e, head, hair) {
       [x*.115+drift,-end,z*.102+bend-.03],
     ];
     (fore?fringe[i%2]:behind).push(cord(path,width,.97,11));
+    if (i % 12 === 11) yield;
   }
   // 젖은 잔머리 일부가 갈라지는 앞머리 밑에 남아서 얼굴을 비스듬히 가린다.
   const loose = [];
@@ -204,6 +205,7 @@ export function houndLocks(e, head, hair) {
     loose.push(cord([[-.004,.113,.018],[x*.44,.092,.074],[x*.82+r,.057,z-.011],
       [x+r,.016,z],[x-r,-.043,z+.001],[x+.013,-fall*.68,z+.023],[x+r,-fall,z-.009]],
       rng.range(.00055,.0034),.96,9));
+    if (i % 12 === 11) yield;
   }
   e.loose=join(head,loose,hair);
   join(curtain,behind,hair);
@@ -230,8 +232,9 @@ function limb(node, factor, curve, tint) {
   }
 }
 
-export function dressHound(e, root, face, skin, shadow, tex) {
+export function* dressHound(e, root, face, skin, shadow, tex) {
   mask(e,face,skin);
+  yield;
   skin.onBeforeCompile = e.faceMat.onBeforeCompile = softLight;
   const muscles = skin.clone();
   muscles.vertexColors=true;
@@ -286,6 +289,7 @@ export function dressHound(e, root, face, skin, shadow, tex) {
     foot.material.opacity=.94;
     root.add(foot,palm);
     feet.push(foot); hands.push(palm);
+    yield;
   }
   join(e.hips,shoulders,skin);
   join(e.ribs,sinews,skin);
