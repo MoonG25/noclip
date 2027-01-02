@@ -3,7 +3,7 @@ import { spatial } from './spatial.js';
 const shared = ['air','wind','cloth','paper','breath','player','wood'];
 const local = {
   hound: ['palm','hind'], doll: ['china','lining'], backflow: ['swim','tile','fall'],
-  molt: ['toe','heavy','rip'], cue: ['shoe'], resident: ['sock','lining'],
+  molt: ['toe','heavy','rip'], cue: ['shoe'], resident: ['sock','lining','china','shoe'],
 };
 const long = new Set(['lining','paper','breath','cloth','rip','wood']);
 const loops = new Set(['air','wind','fall']);
@@ -64,7 +64,9 @@ export class Bank {
   play(key, options = {}) {
     const m = this.m, ctx = m.ctx;
     const {point, gain = .4, rate = 1, delay = 0, bus = 'sfx', side, duration, cutoff, loop = false} = options;
-    const entry = this.samples.get(key);
+    // A level can own a short synthesized effect. Use the same spatial
+    // routing and disposal as decoded clips, without consuming a slot draw.
+    const entry = options.buffer ? { buffer: options.buffer } : this.samples.get(key);
     if (!entry || gain <= 0) return;
     const epoch = this.epoch, suspension = this.suspension, requested = m.now;
     let dead = false, route, src, amp, filter;
@@ -101,8 +103,8 @@ export class Bank {
       handle.priority = options.priority;
       this.active.add(handle);
       this.highWater = Math.max(this.highWater, this.active.size);
-      const slot = loops.has(key) ? buffer.duration : long.has(key) ? 1.2 : .6;
-      const index = this.choose(key, Math.round(buffer.duration/slot), side);
+      const slot = options.buffer || loops.has(key) ? buffer.duration : long.has(key) ? 1.2 : .6;
+      const index = options.buffer ? 0 : options.take ?? this.choose(key, Math.round(buffer.duration/slot), side);
       const start = m.now + delay;
       const len = Math.min(duration ?? slot/rate, (slot-(options.offset??0))/rate);
       src = ctx.createBufferSource();
@@ -131,7 +133,13 @@ export class Bank {
           amp.gain.setValueAtTime(0, start);
           amp.gain.linearRampToValueAtTime(handle.gain, start + Math.min(attack,len*.35));
         } else amp.gain.setValueAtTime(handle.gain, start);
-        amp.gain.setValueAtTime(handle.gain, start + len*.76);
+        // Preserve the transient, then make room underneath other cues.
+        const tail = handle.gain * (options.tailGain ?? 1);
+        if (options.tailGain != null) {
+          amp.gain.setValueAtTime(handle.gain, start + Math.min(.024, len*.16));
+          amp.gain.linearRampToValueAtTime(tail, start + Math.min(.085, len*.46));
+        }
+        amp.gain.setValueAtTime(tail, start + len*.76);
         amp.gain.linearRampToValueAtTime(0, start+len);
       }
       src.onended = handle.stop;

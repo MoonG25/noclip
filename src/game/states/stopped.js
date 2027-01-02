@@ -56,7 +56,10 @@ export class Dead extends Stopped {
     audio.voice.setMood(false, false);
     audio.beds.setBreath(0);
     audio.setTension(0, 0);
-    $('dead-text').textContent = `${level.theme.code} · 중단 ${tape.deaths}회\n[R] 다시 시도`;
+    const clue = level.escape ? (level.killer
+      ? '밀랍 인형 · F로 빛을 비추고 Q로 뒤를 확인하라.'
+      : '옆집 사람 · 몸을 낮추고 창가를 피해라.') + '\n' : '';
+    $('dead-text').textContent = `${level.theme.code} · 중단 ${tape.deaths}회\n${clue}[R] 다시 시도`;
   }
 
   // 되감기: 같은 시드로 다시 시작한다

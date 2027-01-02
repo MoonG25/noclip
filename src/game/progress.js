@@ -32,7 +32,7 @@ export class Progress {
     writeJSON(KEY, this);
   }
   recordHouse(seconds = null) {
-    const h = this.houseV1 = { clears: 0, ...this.houseV1, seen: true };
+    const h = this.castleV1 = { clears: 0, ...this.castleV1, seen: true };
     if (seconds != null) {
       h.clears = (+h.clears || 0) + 1;
       h.best = Math.min(+h.best || Infinity, Math.round(seconds));

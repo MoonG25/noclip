@@ -1,12 +1,16 @@
 import * as T from 'three';
-import { strikePoint } from './hunt.js';
+import { strikePoint, turn } from './hunt.js';
 import { texture } from './studio.js';
-import { clamp, mix, floorAt, D, stairs } from './map.js';
+import { residentModel } from './residentModel.js';
+import { clamp, floorAt, D } from './map.js';
+import { stance } from './residentGait.js';
+import { rainExposure } from './rainExposure.js';
 const vec = (...args) => new T.Vector3(...args),
-  up = vec(0, 1, 0);
+  up = vec(0, 1, 0), axis = vec();
+const ease = n => (n=clamp(n),n*n*(3-2*n));
 // Two rigid links. Project the pole onto the plane perpendicular to the reach.
 function joint(a, b, pole, r, s) {
-  const dir = b.clone().sub(a),
+  const dir = axis.subVectors(b,a),
     d = clamp(dir.length(), Math.abs(r - s) + 0.001, r + s - 0.0001);
   dir.normalize();
   b.copy(a).addScaledVector(dir, d);
@@ -19,154 +23,91 @@ function joint(a, b, pole, r, s) {
     .add(a);
 }
 export function actor(e) {
-  const root = (e.mesh = new T.Group()),
-    mats = {},
-    sphere = new T.SphereGeometry(0.5, 16, 12),
-    cloth = texture('knit');
-  const knit = 0x67544b,
-    skin = 0xbca58b,
-    dull = 0x644840,
-    hair = 0x211e1b,
-    pants = 0x2d2d39;
-  const part = (parent, x, y, z, w, h, d, color, geometry = sphere) => {
-    const mat = (mats[color] ??= new T.MeshPhongMaterial({
-      color,
-      map: [knit, pants].includes(color) ? cloth : null,
-      shininess: color === 0x474952 ? 64 : 6,
-      specular: 0x191511,
-    }));
-    const m = new T.Mesh(geometry, mat);
-    m.position.set(x, y, z);
-    m.scale.set(w, h, d);
-    parent.add(m);
-    return m;
-  };
-  const node = (parent, x = 0, y = 0, z = 0) => {
-    const n = new T.Group();
-    parent.add(n);
-    n.position.set(x, y, z);
-    return n;
-  };
-  function limb(color, w, end) {
-    const bone = part(root, 0, 0, 0, w, 1, w, color, new T.CylinderGeometry((end / w) * 0.5, 0.5, 1, 14));
-    return (a, b) => {
-      bone.position.lerpVectors(a, b, 0.5);
-      bone.scale.y = D3(a, b) + 0.038;
-      bone.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
-    };
-  }
-  const D3 = (a, b) => a.distanceTo(b);
-  const pelvis = part(root, 0, 1, 0, 0.414, 0.32, 0.31, pants);
-  const torso = node(root),
-    skull = node(torso, 0, 0.82, 0.106);
-  part(torso, 0, 0.31, 0, 0.496, 0.85, 0.369, knit);
-  part(torso, 0, 0.571, 0, 0.641, 0.342, 0.335, knit);
-  part(torso, 0, 0.419, 0.077, 0.284, 0.653, 0.27, 0xddd2b9);
-  part(torso, 0, 0.747, 0.065, 0.186, 0.31, 0.17, skin);
-  for (let i = 0; i < 4; i++) part(torso, -0.013, 0.09 + 0.078 * i, 0.197, 0.028, 0.029, 0.015, 0x45342d);
-  part(skull, 0, 0.064, 0, 0.247, 0.346, 0.28, skin);
-  part(skull, 0, -0.033, 0.06, 0.204, 0.22, 0.181, skin);
-  part(skull, 0, 0.146, -0.024, 0.284, 0.251, 0.278, hair);
-  part(skull, 0.051, 0.17, 0.042, 0.178, 0.124, 0.138, hair).rotation.z = -0.43;
-  for (let i = -4; i <= 4; i++)
-    part(skull, 0.019 * i, 0.156 - 0.003 * i, 0.109, 0.008, 0.113 + i * 0.007, 0.014, hair).rotation.z =
-      -0.38;
-  for (let i = 0; i < 3; i++) part(skull, 0, 0.12 + 0.01 * i, 0.132 - 0.003 * i, 0.098, 0.003, 0.006, dull);
-  part(skull, 0.004, 0.025, 0.146, 0.043, 0.104, 0.067, skin).rotation.x = -0.18;
-  part(skull, 0.009, -0.052, 0.151, 0.104, 0.027, 0.015, 0x291914).rotation.z = 0.185;
-  part(skull, 0.01, -0.059, 0.145, 0.105, 0.015, 0.014, dull);
-  const limbs = [];
-  for (let side of [-1, 1]) {
-    const s = side,
-      h = 0.058 + s * 0.008;
-    part(torso, s * 0.105, 0.439, 0.172, 0.081, 0.581, 0.115, knit).rotation.z = -s * 0.266;
-    part(torso, s * 0.145, 0.225, 0.133, 0.162, 0.146, 0.048, knit);
-    part(skull, s * 0.087, -0.007, 0.09, 0.076, 0.104, 0.079, skin).rotation.y = s * 0.46;
-    part(skull, s * 0.032, -0.012, 0.156, 0.011, 0.007, 0.014, dull);
-    part(skull, s * 0.054, -0.033, 0.138, 0.004, 0.058, 0.009, dull).rotation.z = s * 0.32;
-    part(skull, s * 0.061, h + 0.022, 0.116, 0.094, 0.026, 0.038, skin).rotation.z = s * 0.08;
-    part(skull, s * 0.131, 0.024, -0.002, 0.046, 0.093, 0.045, skin);
-    part(skull, s * 0.118, 0.119, -0.022, 0.052, 0.171, 0.145, hair);
-
-    part(skull, s * 0.058, h, 0.12, 0.1, 0.074, 0.034, 0x443633);
-    part(skull, s * 0.057, h, 0.135, 0.052, s === 1 ? 0.012 : 0.022, 0.012, 0x826f5c);
-    part(skull, s * 0.055, h, 0.14, 0.02, 0.02, 0.01, 0x150f11);
-    part(skull, s * 0.057, h + 0.034, 0.129, 0.095, 0.013, 0.021, hair).rotation.z = s * 0.091;
-    for (let i = 0; i < 3; i++)
-      part(skull, 0.067, 0.003 - 0.012 * i, 0.125, 0.085, 0.005, 0.008, dull).rotation.set(0, 0.51, 0.28);
-    const hand = node(root),
-      foot = node(root);
-    const sock = s === 1 ? 0x474952 : skin;
-    part(foot, 0, 0.058, 0.049, 0.145, 0.118, 0.309, sock);
-    part(foot, 0, 0.11, -0.03, 0.13, 0.183, 0.151, sock);
-    part(hand, 0, 0, 0, 0.133, 0.174, 0.078, skin);
-    const fingers = [];
-    for (let i = 0; i < 5; i++) {
-      const thumb = i === 4;
-      const f = node(hand, s * (thumb ? 0.064 : (i - 1.5) * 0.032), thumb ? 0.019 : -0.059, 0);
-      f.rotation.z = thumb ? s * 0.68 : s * (i - 1.5) * 0.055;
-      const len = thumb ? 0.056 : 0.073 - 0.007 * Math.abs(i - 1);
-      part(f, 0, -len * 0.45, 0, 0.034, len + 0.019, 0.038, skin);
-      const tip = node(f, 0, -len, 0);
-      part(tip, 0, -0.029, 0, 0.03, 0.079, 0.032, skin);
-      part(tip, 0, -0.049, -0.014, 0.021, 0.028, 0.007, 0xd8bba1);
-      fingers.push(tip);
-    }
-    const knee = part(root, 0, 0, 0, 0.158, 0.16, 0.162, pants),
-      elbow = part(root, 0, 0, 0, 0.158, 0.178, 0.161, knit);
-    const shoulder = part(root, 0, 0, 0, 0.219, 0.23, 0.21, knit);
-    limbs.push({
-      s,
-      hand,
-      foot,
-      fingers,
-      thigh: limb(pants, 0.194, 0.152),
-      leg: limb(pants, 0.158, 0.132),
-      arm: limb(knit, 0.2, 0.15),
-      sleeve: limb(knit, 0.16, 0.122),
-      wrist: limb(skin, 0.122, 0.079),
-      knee,
-      elbow,
-      shoulder,
-    });
-  }
+  const root = (e.mesh = new T.Group());
+  const {pelvis,torso,skull,eyes,limbs,express,cloth} = residentModel(root);
   const shadow = new T.Mesh(
     new T.PlaneGeometry(1.57, 1.42),
     new T.MeshBasicMaterial({ map: texture('shadow'), transparent: true, depthWrite: false, opacity: 0.88 }),
   );
   shadow.rotation.x = -Math.PI / 2;
   root.add(shadow);
+  const hold=vec(),origin=vec(),world=vec(),interior=vec(),wrist=vec();
+  let heldSide, heldAt=-100, heldYaw, windupTick=-100;
   function update(end = 0) {
     const p = e.pos,
       base = floorAt(p),
       phase = (e.stride * Math.PI) / 0.99,
       t = e.now / 60,
       age = e.age;
-    const breath = e.state === '발견' ? 1 - clamp(age / 39) : 0;
-    const run = clamp(e.speed / 4.8),
+    const breath = e.state === '발견' ? Math.sin(Math.PI*clamp(age/42)) : 0;
+    const rain=rainExposure(p,base);
+    cloth.color.setRGB(1-.37*rain,1-.29*rain,1-.19*rain);
+    cloth.shininess=5+29*rain;
+    cloth.specular.setRGB(.004+rain*.042,.003+rain*.043,.002+rain*.045);
+    const run = e.state==='덮침' ? ease((age-49)/3) : clamp(e.speed / 4.8),
       search = +(e.state === '수색'),
       miss = e.state === '헛손질' ? 1 - clamp(age / 54) : 0;
     const attack = e.state === '덮침',
       caught = e.state === '포획',
-      load = attack ? clamp(age / 39) : 0;
-    const reach = caught ? 1 - clamp(end * 1.6) : attack ? clamp((age - 39) / 9) : 0;
+      load = attack ? ease(age / 35) : 0;
+    if(attack)windupTick=e.now-age;
+    const reach = caught ? 1 - ease(end * 1.6) : attack ? ease((age - 34) / 14) : 0;
+    const inhale = attack ? Math.sin(Math.PI*clamp(age/38)) : 0;
+    // One compression on the in-breath, a reflex closure on release.
+    const press=attack?ease(age/15)*(1-ease((age-26)/13)):0;
+    const blink=(e.state==='헛손질'||e.state==='발견')?ease(age/4)*(1-ease((age-5)/6)):0;
+    express(Math.max(inhale,breath),press,blink);
     const door = e.map.posts.some((a) => a.f === p.f && D(a, p) < 1.23) ? 1 : 0;
-    const pivot = e.pivot,
-      grip = pivot ? (e.state === '난간' ? 1 : clamp(age / 18)) : 0;
+    const pivot = e.pivot;
+    if(pivot){
+      heldSide=pivot.sign;
+      heldYaw=pivot.start+heldSide*Math.PI/2;
+      heldAt=e.now;
+      hold.set(pivot.post.x+.104*Math.sin(pivot.start),base+1.146,
+        pivot.post.z+.104*Math.cos(pivot.start));
+    }
+    const grip = pivot ? (e.state === '난간' ? 1 : ease(age / 18)) : 1-ease((e.now-heldAt)/9);
     const scan = search * (0.5 + 0.5 * Math.sin(age * 0.06));
-    const y =
+    const ySwing=Math.sin(phase);
+    const current=e.path[0], next=e.path[1];
+    const bend=next&&D(p,current)<1.3?clamp(turn(e.yaw,Math.atan2(next.x-p.x,next.z-p.z)),-1,1):0;
+    // The eyes catch the initial target first. Neck and shoulders join
+    // several ticks later. Turns are anticipated from the known route only.
+    const early=e.state==='발견';
+    const focus=(early?ease(age/4):1)*(1-load)*(1-grip);
+    const headDelay=early?ease((age-4)/13):1, torsoDelay=early?ease((age-12)/17):1;
+    const aim=(e.look*.93+.38*bend+.44*search*Math.sin(age*.051))*focus;
+    const locking=heldSide||0;
+    const yaw=clamp(aim*.27,-.4,.4)*torsoDelay+
+      .14*Math.cos(phase)*run*(1-grip)-.17*locking*grip;
+    const glance=clamp((aim-yaw)*.85,-.88,.88)*headDelay+.21*locking*grip;
+    for(const eye of eyes){
+      eye.rotation.y=clamp(aim-yaw-glance,-.29,.29);
+      eye.rotation.x=.025+.115*scan+.087*load-.09*breath;
+    }
+    let y =
       1.018 -
-      0.081 * run -
-      0.047 * run * Math.abs(Math.sin(phase)) -
-      0.22 * scan -
+      0.061 * run -
+      0.042 * run * Math.max(0,Math.sin(2*phase)) -
+      0.14 * scan -
       0.073 * load -
       0.112 * miss -
       0.038 * grip -
-      0.07 * breath;
+      0.036 * breath;
     root.position.set(p.x, base, p.z);
     root.rotation.y = e.yaw;
-    pelvis.position.y = y;
-    torso.position.set(0.033 * Math.sin(phase) * run, y, 0.018);
+    const sway=.024*ySwing*run+.014*locking*grip;
+    // Lower the pelvis when the planted ankle on a lower tread would
+    // otherwise force an extended leg to drift off the ground.
+    for(const o of limbs){
+      stance(e,o,base,run,load,clamp(end*1.6));
+      const f=o.foot.position;
+      const dx=f.x-sway-o.s*.122;
+      y=Math.min(y,f.y+.098+Math.sqrt(1.044**2-f.z*f.z-dx*dx));
+    }
+    pelvis.position.set(sway,y,0);
+    pelvis.rotation.set(.029,-.083*run*Math.cos(phase),-.03*run*ySwing);
+    torso.position.set(sway,y+.007*Math.cos(t*5)+.028*inhale+.032*breath,.018-.048*inhale+.055*reach);
     torso.rotation.set(
       0.058 +
         0.215 * run +
@@ -175,77 +116,81 @@ export function actor(e) {
         0.186 * reach +
         0.55 * miss +
         0.078 * door +
-        0.146 * breath,
-      clamp((1 - breath) * e.look * 0.41, -0.48, 0.48) * (1 - grip) * (1 - load) +
-        0.15 * Math.cos(phase) * run * (1 - grip),
-      -0.067 * Math.sin(phase) * run + (pivot?.sign || 0) * grip * 0.148 + 0.084 * search,
+        0.072 * breath -.077 * inhale,
+      yaw,
+      -.039-.057*ySwing*run-locking*grip*.134+.084*search-.073*bend*run,
       'YXZ',
     );
     skull.rotation.set(
-      -torso.rotation.x * 0.68 + 0.15 * door + 0.23 * scan + 0.033 * Math.sin(t * 4),
-      clamp(e.look * 0.74, -1.05, 1.05) * (1 - load) + 0.32 * search * Math.sin(age * 0.051),
-      -0.214 + 0.058 * Math.cos(t * 2),
+      -torso.rotation.x*.66+.087*door+.23*scan+.02*Math.sin(t*4)+.09*inhale,
+      glance,
+      -.075+.025*Math.cos(t*2)-torso.rotation.z*.43-.13*scan,
     );
-    torso.position.y += 0.01 * Math.cos(t * 5);
     torso.updateMatrix();
     shadow.position.set(0, 0.02, 0.17);
     shadow.visible = p.f < 2;
     for (const o of limbs) {
       const { s, foot, hand } = o;
-      const swing = phase + (s === 1 ? 0 : Math.PI),
-        forward = Math.cos(swing) * run;
-      const footZ = 0.385 * forward - 0.08 * s + 0.12 * reach + 0.23 * clamp(end * 1.6) * (s === 1);
-      let stepY = 0;
-      const worldZ = p.z + Math.cos(e.yaw) * footZ - Math.sin(e.yaw) * s * 0.123;
-      for (const a of stairs)
-        if (Math.abs(p.x - a.x) < 1.13 && Math.abs(worldZ - (a.lo + a.hi) * 0.5) < 3) {
-          stepY = Math.ceil((18 * (worldZ - a.lo)) / (a.hi - a.lo)) / 6 - base;
-        }
-      const hip = vec(s * 0.122, y, 0),
-        ankle = vec(s * 0.123, 0.098 + stepY + Math.max(0, -Math.sin(swing)) * 0.256 * run, footZ);
-      const knee = joint(hip, ankle, vec(s * 0.13, 0, 1), 0.526, 0.52);
-      foot.position.copy(ankle);
-      foot.position.y -= 0.098;
-      foot.rotation.x = Math.max(0, -Math.sin(swing)) * 0.58 * run;
-      o.knee.position.copy(knee);
+      const forward = Math.cos(phase) * s * run;
+      const hip=(o.hip??=vec()).set(s*.122+sway,y,0),
+        ankle=(o.ankle??=vec()).copy(foot.position);
+      ankle.y+=.098;
+      const knee = joint(hip,ankle,o.knee.position.set(s*.13,0,1),.526,.52);
       o.thigh(hip, knee);
       o.leg(knee, ankle);
-      const shoulder = vec(s * 0.263, 0.606, 0.006).applyMatrix4(torso.matrix);
-      const gripping = !!pivot && s === pivot.sign;
-      const palm = vec(
+      const shoulder = o.shoulder.position.set(s*.263,.606,.006).applyMatrix4(torso.matrix);
+      const gripping = grip>0 && s===heldSide;
+      const palm = hand.position.set(
         s * (0.317 + 0.045 * run),
         y - 0.264 + 0.22 * run + 0.166 * load,
         0.156 - 0.431 * forward - 0.22 * load,
       );
       if (breath && s === 1) palm.lerp(vec(0.34, 1.01, 0.35), breath);
       if (attack || caught) {
-        const v = strikePoint(caught ? 53 : age, s);
+        const v = strikePoint(caught ? e.contactAge??(e.now-windupTick) : age, s);
         palm.lerp(vec(v.x, v.y, v.z), reach);
       }
       if (gripping) {
-        const pos = vec(pivot.post.x - p.x, 1.146, pivot.post.z - p.z).applyAxisAngle(up, -e.yaw);
-        pos.x -= s * 0.104;
-        palm.lerp(pos, grip);
+        palm.lerp(interior.subVectors(hold,root.position).applyAxisAngle(up,-e.yaw),grip);
       }
-      if (!gripping && !attack && !caught) {
-        const origin = shoulder.clone().applyAxisAngle(up, e.yaw).add(root.position);
-        const end = palm.clone().applyAxisAngle(up, e.yaw).add(root.position);
-        if (!e.map.ray(origin, end)) palm.lerp(shoulder, 0.66);
+      if (!gripping) {
+        origin.copy(shoulder).applyAxisAngle(up,e.yaw).add(root.position);
+        world.copy(palm).applyAxisAngle(up,e.yaw).add(root.position);
+        if(!e.map.ray(origin,world)){
+          let a=0,b=1;
+          for(let i=0;i<5;i++){
+            const t=(a+b)/2;
+            if(e.map.ray(origin,interior.lerpVectors(origin,world,t)))a=t;
+            else b=t;
+          }
+          palm.lerp(shoulder,1-Math.max(.04,a-.12));
+        }
       }
-      const elbow = joint(shoulder, palm, vec(s * 0.48, -0.87, -1), 0.417, 0.531);
-      o.shoulder.position.copy(shoulder);
-      o.elbow.position.copy(elbow);
+      const elbow=joint(shoulder,palm,o.elbow.position.set(s*.48,-.87,-1),.417,.531);
       o.arm(shoulder, elbow);
-      o.sleeve(elbow, elbow.clone().lerp(palm, 0.819));
-      o.wrist(elbow.clone().lerp(palm, 0.79), palm);
-      hand.position.copy(palm);
+      o.sleeve(elbow,wrist.lerpVectors(elbow,palm,.819));
+      o.wrist(wrist.lerpVectors(elbow,palm,.79),palm);
       hand.rotation.set(
-        -reach * 1.24 - (gripping ? grip * 0.87 : 0),
-        gripping ? -s * 1.45 : s * 0.38,
-        s * 0.13,
+        -reach * 1.46 - (gripping ? grip * .87 : 0),
+        gripping ? s*.38+grip*(-s*1.83+turn(e.yaw,heldYaw)) : s*(.38-.54*reach),
+        s * (.13-.87*reach),
+        'YXZ',
       );
-      for (const tip of o.fingers) tip.rotation.x = -0.39 - (gripping ? 1.04 * grip : 0) - 0.53 * reach;
+      // Opposed palms wrap the camera from either side. Roll about the
+      // hand's own long axis, leaving the wrist target untouched. The
+      // non-leading hand lets go slightly before the bracing hand.
+      const release=caught?ease((end-(s<0?.27:.15))/.43):0;
+      const grasp=caught?1-.64*release:attack?reach:e.state==='헛손질'?1-ease(age/11):0;
+      if(grasp)hand.rotateY(-s*(1.67+.18*s)*grasp);
+      const curl=gripping ? ease((grip-.52)/.48):0;
+      for(let i=0;i<o.fingers.length;i++){
+        const recoil=miss*(1-ease((age-i)/13));
+        const pressure=caught?1-.72*release:reach;
+        const bias=i===4?.47:.85+.16*Math.sin(i*2+s*.8);
+        o.fingers[i].rotation.x=-.36-.031*i-.96*curl-(.82*pressure+.68*recoil)*bias+
+          .19*inhale+.22*miss*ease((age-i)/14);
+      }
     }
   }
-  return { update, root, limbs };
+  return { update, root, limbs, pelvis, torso, skull, eyes, shadowMap:shadow.material.map };
 }

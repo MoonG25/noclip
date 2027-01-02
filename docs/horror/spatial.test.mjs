@@ -37,15 +37,15 @@ test('벽 모서리 옆으로 우회가 가능할 때 직접음의 위치와 크
   assert.ok(corner.send > blocked.send);
 });
 
-test('옆집 양면 유리창, 같은 층, 천장, 계단, 지지면을 구별한다', () => {
+test('성 중정 유리창, 같은 층, 천장, 계단, 지지면을 구별한다', () => {
   const lv = { map:new Blueprint(317) };
-  const glass = acousticPath(lv, p(12, 37, 1.42), p(17, 37));
-  const room = acousticPath(lv, p(12, 37, 1.42), p(12, 42));
-  const upstairs = acousticPath(lv, p(10, 21, 1.42), p(10, 21, 3.1));
-  const stairs = acousticPath(lv, p(14.7, 27, 1.42), p(14.7, 22, 2.1));
+  const glass = acousticPath(lv, p(14, 22, 1.42), p(30, 22));
+  const room = acousticPath(lv, p(14, 22, 1.42), p(14, 26));
+  const upstairs = acousticPath(lv, p(14, 21, 1.42), p(14, 21, 4.3));
+  const stairs = acousticPath(lv, p(18, 39, 1.42), p(18, 34, 3.4));
   assert.deepEqual([glass.kind, room.kind, upstairs.kind, stairs.kind], ['glass', 'open', 'floor', 'open']);
   assert.ok(upstairs.hz < glass.hz && glass.hz < room.hz);
-  assert.deepEqual([p(12,37), p(5.1,36), p(14,18), {f:2}].map(houseSurface), ['rug','tile','wood','stairs']);
+  assert.deepEqual([{f:-1}, {f:0}, {f:1}, {f:2}].map(houseSurface), ['tile','tile','wood','stairs']);
 });
 
 test('방송국 관찰창, 열린 문, 커튼과 방별 반사량을 나누며 경로 그래프는 생성하지 않는다', () => {

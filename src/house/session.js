@@ -7,7 +7,11 @@ import { Blueprint, floorAt, D, clamp } from './map.js';
 import { Resident } from './hunt.js';
 import { build } from './world.js';
 import { actor } from './actor.js';
+import { Escape } from './escape.js';
+import { locks } from './locks.js';
+import { WaxHunt } from './wax.js';
 import { HouseSound } from './sound.js';
+import { capture } from './capture.js';
 
 export class House {
   constructor(game, theme, seed) {
@@ -28,13 +32,16 @@ export class House {
     });
     this.actor = actor(this.enemy);
     this.root.add(this.actor.root);
-    this.view = build(this);
+    this.view = build(this,this.actor.shadowMap);
+    this.escape = new Escape(m);
+    this.updateLocks = locks(this);
+    this.wax = new WaxHunt(m, this.root, (id, pos) => this.sound.play(id, pos),this.actor.shadowMap);
   }
   groundAt() {
     return floorAt(this.game.player.pos);
   }
   beamBlocked(x, y, z) {
-    return y < 0 || y > 5.84 || !this.map.ray(this.game.camera.position, { x, y, z });
+    return y < -8 || y > 23.84 || !this.map.ray(this.game.camera.position, { x, y, z });
   }
   isWaterAt() {
     return false;
@@ -44,12 +51,13 @@ export class House {
     const g = this.game,
       { player: p, lights, audio, hud } = g;
     hud.card.style.animationDuration = '1.16s';
+    hud.root.classList.add('house');
     g.stage.scene.add(this.root);
     g.stage.setAir(this.theme.fog);
     lights.hemi.color.set(0xb2bedd);
     lights.hemi.groundColor.set(0x9c6e58);
     lights.hemi.intensity = 0.68;
-    p.reset(this.map.spawn.x, this.map.spawn.z, -0.613);
+    p.reset(this.map.spawn.x, this.map.spawn.z, 0);
     p.pos.f = 0;
     p.lit = 0.73;
     p.hand.visible = true;
@@ -61,7 +69,10 @@ export class House {
     this.sound = new HouseSound(this);
     g.fx.stress = g.fx.hold = 0;
     hud.levelCode(this.theme.code);
-    hud.objective('열린 현관으로 도망쳐라.');
+    hud.objective(this.escape.objective);
+    hud.message('', .01);
+    hud.prompt('');
+    this.updateLocks(0);
     $('cue').textContent = '';
     this.actor.update();
     this.view.update();
@@ -76,8 +87,10 @@ export class House {
     m.tidy();
   }
   dispose() {
+    this.finishShot = null;
     document.removeEventListener('visibilitychange', this.hide);
     this.game.hud.card.style.animationDuration = '';
+    this.game.hud.root.classList.remove('house','house-ending');
     this.sound.dispose();
     this.view.dispose();
     dispose(this.root);
@@ -86,33 +99,35 @@ export class House {
     delete this.game.player.pos.f;
   }
   scan() {
-    const g = this.game,
-      p = g.player;
-    let next,
-      last = -Infinity;
+    const g = this.game, p = g.player;
+    const [area, point] = this.escape.hint();
+    if (!point) return g.hud.message(area, 2);
+    let next, last = -Infinity;
     g.hud.message(() => {
-      if (this.now - last >= 8) {
-        const path = this.map.nav.path(p.pos, this.map.exit);
-        next = path.find((n) => D(n, p.pos) > 0.52) || this.map.exit;
+      if (p.pos.f === point.f && D(p.pos, point) < 2) return area;
+      if (this.now - last >= 12) {
+        const path = this.map.nav.path(p.pos, point);
+        next = path.find(n => D(n, p.pos) > .55) || point;
         if (last === -Infinity) g.audio.guide(next, floorAt(next) + 1.3);
         last = this.now;
       }
-      return '열린 현관  ·  ' + bearing(this.grid, p, next);
+      return area + '  ·  ' + bearing(this.grid, p, next);
     }, 2.6);
   }
   step() {
     const g = this.game,
       p = g.player;
     this.now++;
+    this.escape.tick();
     g.input.mouse.update(1 / 60);
     const step = p.update(1 / 60, g.levelT, this);
     if (step) this.sound.play('step', p.pos);
     this.noise = Math.max(step, this.noise - 1 / 60);
     g.levelT = this.now / 60;
     g.tape.elapsed += 1 / 60;
-    // The pavement wins even on an attack frame.
-    if (p.pos.x >= 34 && p.pos.z > 4.2 && p.pos.z < 7 && p.pos.f === 0) this.finish = 'safe';
+    if (this.escape.safe(p.pos)) this.finish = 'safe';
     else if (this.enemy.update(p.pos, p.crouch, step)) this.finish = 'dead';
+    else if ((this.killer = this.wax.update(p, g.camera, step))) this.finish = 'dead';
     if (this.finish) {
       this.actor.update();
       g.go('houseEnd');
@@ -144,6 +159,8 @@ export class HouseState extends Tape {
     if (g.state !== this) return;
     l.actor.update();
     l.view.update();
+    l.updateLocks(l.now);
+    g.hud.prompt(l.escape.prompt(l.escape.target(g.player, g.camera)));
     g.fx.fade = Math.min(1, g.fx.fade + dt * 2.7);
     g.fx.stress = g.settings.comfort ? 0 : clamp((4 - l.enemy.dist) / 4) * 0.24;
     g.fx.show();
@@ -151,6 +168,11 @@ export class HouseState extends Tape {
   }
   key(k) {
     const g = this.game;
+    if (k === 'KeyE') {
+      const l = g.level;
+      l.escape.use(l.escape.target(g.player, g.camera), l);
+      l.updateLocks(l.now);
+    }
     if (k === 'KeyV') g.level.scan();
     if (k === 'KeyF') g.player.flashlight.toggle();
   }
@@ -161,6 +183,7 @@ export class HouseEnd extends Tape {
     const g = this.game,
       l = g.level;
     this.dead = l.finish === 'dead';
+    g.hud.root?.classList.add('house-ending');
     this.t = 0;
     this.done = false;
     g.player.keys.clear();
@@ -171,9 +194,10 @@ export class HouseEnd extends Tape {
     g.hud.objective('');
     g.hud.message('', 0.01);
     g.fx.stress = 0;
-    this.start = g.camera.position.clone();
-    this.quat = g.camera.quaternion.clone();
     if (this.dead) {
+      // HouseEnd is a persistent game state. Keep the camera closure on its
+      // own recording so pausing is safe and retry cannot retain the castle.
+      l.finishShot = capture(l);
       g.progress.recordHouse();
       g.tape.deaths++;
     } else {
@@ -186,27 +210,20 @@ export class HouseEnd extends Tape {
     const g = this.game,
       l = g.level,
       c = g.camera,
-      e = l.enemy,
       still = g.settings.comfort;
     const prev = this.t,
       t = (this.t += dt);
     if (this.dead) {
-      const u = clamp((t - 0.12) * 1.74);
-      if (!still) {
-        c.position.copy(this.start);
-        c.position.y += (floorAt(e.pos) + 0.134 - this.start.y) * u * u;
-        c.lookAt(e.pos.x, floorAt(e.pos) + 1.39 - 1.24 * u, e.pos.z);
-        c.rotateZ(-1.4 * u);
-        c.quaternion.slerp(this.quat, 1 - clamp(t * 5));
-      }
-      l.actor.update(t);
+      l.finishShot(t);
+      l.view.update();
+      if (!l.killer && prev < .76 && t >= .76) l.sound.play('impact', g.player.pos);
       if (prev < 1.57 && t >= 1.57) l.sound.play('off', g.player.pos);
       g.fx.fade = clamp((1.83 - t) * 4.5);
       if (t >= 1.94) return g.go('dead');
     } else {
       const u = still ? 1 : clamp(t / 2.85);
-      c.position.set(34.01 + u * 6.66, 1.57 - u * 0.44, 5.6 - u * 0.94);
-      c.lookAt(43.24, 1.04, 4.65);
+      c.position.set(22 + u * 1.4, 1.62 + u * 1.6, 49 + u * 16);
+      c.lookAt(22, 3.2 + u * 6, 42);
       l.view.update(t);
       g.fx.fade = clamp((3 - t) * 4.3);
       if (t >= 3 - 1e-7) return this.complete();
@@ -224,12 +241,12 @@ export class HouseEnd extends Tape {
     el.className = 'screen';
     el.id = 'house-end';
     el.innerHTML =
-      '<div class="panel"><h2>■ 녹화 종료</h2><p class="sub">05　옆집　 /　 NEXT DOOR</p><p class="story">탈출 ' +
+      '<div class="panel"><h2>■ 녹화 종료</h2><p class="sub">05　밀랍의 성　 /　 HOUSE OF WAX</p><p class="story">탈출 ' +
       Math.round(g.levelT) +
       '초　·　최고 ' +
-      g.progress.houseV1.best +
+      g.progress.castleV1.best +
       '초　·　탈출 ' +
-      g.progress.houseV1.clears +
+      g.progress.castleV1.clears +
       '회</p><button class="btn">◀◀ 다시 녹화　[R]</button><button class="btn ghost">테이프 선택　[Enter]</button></div>';
     document.body.append(el);
     el.querySelector('.btn').onclick = () => this.key('KeyR');

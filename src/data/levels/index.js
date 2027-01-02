@@ -10,12 +10,12 @@ import { broadcast } from './broadcast.js';
 // LEVELS는 본편 진행과 원본 복구에만 쓴다.
 export const LEVELS = [lobby, classrooms, poolrooms, station];
 export const house = {
-  code: 'LEVEL 5', name: '옆집', subtitle: '한밤중의 교외 주택', after: 4,
-  english: 'NEXT DOOR', hint: '두 거실이 계단을 함께 쓴다.',
-  tape: { label: '05 옆집', cover: 'assets/tape-5.jpg',
-    desc: '같은 불이 켜졌다. 열린 현관으로 도망쳐라.' },
-  entity: { kind: 'resident' }, wallH: 5.84, exposure: 1.08,
-  fog: { color: 0x192235, near: 2.2, far: 26 },
+  code: 'LEVEL 5', name: '밀랍의 성', subtitle: '새벽 세 시의 성채', after: 4,
+  english: 'HOUSE OF WAX', hint: '황동 열쇠를 찾아라. 불빛 속에서 눈을 떼지 마라.',
+  tape: { label: '05 밀랍의 성', cover: 'assets/tape-castle.jpg',
+    desc: '비밀실에서 정문 열쇠를 찾아 성을 탈출하라.' },
+  entity: { kind: 'resident' }, wallH: 8, exposure: 1.08,
+  fog: { color: 0x121926, near: 4, far: 32 },
 };
 export const TAPES = [...LEVELS, broadcast, house];
 export const available = (progress, theme) => theme.after == null || Number(progress.clears?.[theme.after]) > 0;

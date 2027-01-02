@@ -110,16 +110,16 @@ test('04 과거 단서의 확인 지점으로 곧바로 역주행하지 않는�
   assert.notDeepEqual(routes[1],t.plan.home);
 });
 
-test('05 창가 단서 하나로 두 거실과 층계참을 다 돌고, 무음 이동은 전달되지 않는다', () => {
+test('05 중정 너머 마지막 목격 뒤 양쪽 회랑과 층계참을 순찰하고 무음 이동은 전달되지 않는다', () => {
   const map = new Blueprint(1996), a = new Resident(map), b = new Resident(map);
-  for (const e of [a,b]) for(let k=0;k<32;k++) e.update(pt(11,42-k*.055),0,0);
+  for (const e of [a,b]) for(let k=0;k<32;k++) e.update(pt(14,24-k*.055),0,0);
   const places = new Set();
   for(let k=0;k<3000;k++) {
-    a.update(pt(3.6,3),1,0);
-    b.update(pt(25,3.3),1,0);
+    a.update(pt(23,5,-1),1,0);
+    b.update(pt(34,7,-1),1,0);
     assert.ok(!a.los && !b.los);
     assert.deepEqual([a.state,a.goal,a.path,a.pos],[b.state,b.goal,b.path,b.pos]);
     if(a.state==='순찰') places.add(zone(a.pos));
   }
-  for(const place of ['내 거실','옆집 거실','계단 홀','위층 복도']) assert.ok(places.has(place));
+  for(const place of ['대연회장','동쪽 회랑','주방 뒷계단','초상화 회랑']) assert.ok(places.has(place));
 });

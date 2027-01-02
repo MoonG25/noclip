@@ -42,15 +42,19 @@ export class TapeShelf {
   }
 }
 
-function openCard({ code, subtitle, tape }, i, { best, clears, seen, houseV1 }) {
+function openCard({ code, subtitle, tape }, i, { best, clears, seen, houseV1, castleV1 }) {
   let previous = '';
   if (i === 5) {
     if (seen[i] || best[i] || clears[i]) {
       previous = '<p class="best">이전 테이프 · 축척 1:50<br>' +
         (best[i] ? recordText(+best[i]) + ' · ' : '') + (+clears[i] || 0) + '회</p>';
     }
-    best = { 5: +houseV1?.best };
-    clears = { 5: +houseV1?.clears || 0 };
+    if (houseV1?.seen || houseV1?.clears) {
+      previous += '<p class="best">옆집 · ' +
+        (houseV1.best ? recordText(+houseV1.best) + ' · ' : '') + (+houseV1.clears || 0) + '회</p>';
+    }
+    best = { 5: +castleV1?.best };
+    clears = { 5: +castleV1?.clears || 0 };
   }
   const record = best[i] ? `최고 기록 ${recordText(best[i])} · 탈출 ${clears[i]}회` : '탈출 기록 없음';
   return {

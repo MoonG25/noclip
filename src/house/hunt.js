@@ -1,30 +1,19 @@
 import { PLAYER_RADIUS } from '../player/player.js';
-import { pt, D, along, floorAt, zone, clamp, mix } from './map.js';
+import { pt, D, along, floorAt, clamp, mix } from './map.js';
 // The animation and the contact test use the same local palm targets.
 export function strikePoint(age, s) {
   const u = clamp((age - 48) / 5);
   return { x: s * 0.204, y: 1.25, z: 0.51 + 0.493 * u };
 }
-const tau = Math.PI * 2;
+
 export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const face = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const step = (q, r, d) => pt(q.x + d * Math.sin(r), q.z + d * Math.cos(r), q.f);
 const here = (p) => pt(p.x, p.z, p.f);
 const height = (p) => floorAt(p);
-const listenPoints = {
-  '내 거실': [12, 29],
-  '옆집 거실': [17.3, 29],
-  부엌: [5.2, 30],
-  세탁실: [21.7, 18],
-  주방: [14, 11],
-  응접실: [14, 6],
-  현관: [24, 8],
-  베란다: [7, 18],
-  '계단 홀': [14.7, 27],
-  '위층 복도': [15, 18, 1],
-  서재: [10, 19, 1],
-  침실: [20, 18, 1],
-};
+const strideLength = .99;
+// Receipts expire in simulation ticks. A projection is never a sighting.
+const lifetime = { sight: 240, glass: 240, step: 65, hinge: 1200 };
 export class Resident {
   constructor(map, event = () => {}) {
     this.map = map;
@@ -43,19 +32,27 @@ export class Resident {
     this.path = [];
     this.look = 0;
     this.block = 0;
-    this.table = 0;
+    this.alertAt = -Infinity;
+    this.heard = -Infinity;
+    this.evidence = null;
+    this.intercept = null;
+    this.detour = [];
     this.swings = 0;
     this.patrolIndex = 0;
     // 수색의 visit과 분리한다. 보이지 않는 플레이어의 집이나 층은 사용하지 않는다.
     this.round = [
-      pt(11.8, 36), pt(14.7, 27), pt(18.5, 16.3, 1),
-      pt(14.7, 19, 1), this.map.home, pt(17.3, 29),
+      pt(14, 30), pt(14, 14), pt(30, 14), pt(30, 14, 1),
+      pt(14, 14, 1), pt(14, 30, 1), pt(30, 30), this.map.home,
     ];
   }
   go(s) {
     this.state = s;
     this.age = 0;
     this.event(s, this.pos);
+  }
+  record(source, point, heading = null) {
+    this.memory = point;
+    this.evidence = { source, point, time: this.now, expires: this.now + lifetime[source], heading };
   }
   perceive(p, crouch, noise) {
     this.prevDist = this.los ? this.dist : Infinity;
@@ -72,20 +69,38 @@ export class Resident {
       const clear = m.ray(along(a, 1.38), along(p, 1.3 - crouch * 0.48));
       return { seen: here(p), glass: !clear };
     }
-    if (noise > 0.24 && d < (noise > 0.6 ? 11 : 5)) {
-      const target = p.f >= 2 ? [p.f === 2 ? 14.7 : 18.5, p.f === 2 ? 26.65 : 8.45] : listenPoints[zone(p)];
-      if (target) {
-        const q = pt(...target);
-        if (q.f === a.f || d < 6) return { heard: q };
+    // Only a footfall gives away the end of a blind route. A ceiling or
+    // locked door can turn a 2 m separation into a 30 m detour.
+    const range = noise > 0.6 ? 15 : 6;
+    if (noise > 0.24 && d < range) {
+      const route = m.nav.path(a, p);
+      let last = a, distance = 0;
+      for (const node of route) {
+        distance += Math.hypot(D(last, node), height(last) - height(node));
+        last = node;
       }
+      if (route.length && distance <= range) return { heard: here(p) };
     }
     return {};
+  }
+  alert(door) {
+    this.alertAt = this.now;
+    this.goal = here(door);
+    this.record('hinge', this.goal);
+    this.intercept = null;
+    this.replan = 0;
+    this.sample = null;
+    this.heard = this.now;
+    this.active = true;
+    if (!this.pivot && !['덮침', '헛손질', '포획'].includes(this.state)) this.go('추적');
   }
   remember({ seen: b, glass, heard }) {
     const a = this.pos;
     if (!b) {
-      if (heard && this.now - this.last > 40 && !(this.now - this.infer < 100 && this.now - this.last < 90)) {
+      if (heard && this.now - this.last > 20) {
         this.goal = heard;
+        this.record('step', heard);
+        this.intercept = null;
         this.heard = this.now;
         this.replan = 0;
       }
@@ -94,74 +109,44 @@ export class Resident {
     }
     this.look = clamp(turn(this.yaw, face(a, b)), -1.26, 1.26);
     this.last = this.now;
-    this.memory = b;
     this.glass = glass;
-    if (glass) this.windowAt = this.now;
     const prev = this.sample;
-    if (!prev || this.now - prev.t > 32) {
+    const continuous = prev && this.now - prev.t <= 32 && prev.f === b.f;
+    const heading = continuous && D(prev,b)>.001 ? face(prev,b) : null;
+    this.record(glass ? 'glass' : 'sight', b, heading);
+    if (!continuous) {
+      this.intercept = null;
       this.sample = { ...b, t: this.now };
       this.goal = b;
       return;
     }
     if (this.now - prev.t < 8) return;
-    const vx = b.x - prev.x,
-      vz = b.z - prev.z;
-    // 계단에서 속도를 바꾸거나 달리다 숨을 고르는 상대에게는 보폭을 예측하지 않는다.
-    const pace = Math.hypot(vx, vz) * 60 / (this.now - prev.t);
-    if (pace > 3.5) this.sprintAt = this.now;
-    const consistent = vx * (prev.vx || 0) + vz * (prev.vz || 0) > 0.015;
+    const vx = b.x - prev.x, vz = b.z - prev.z;
+    this.intercept = null;
     this.sample = { ...b, t: this.now, vx, vz };
     this.goal = b;
-    if (!consistent) return;
-    // Two separate window sightings with a northbound heading suggest the shared landing.
-    if (!a.f && !b.f && b.x < 14 && a.x > 15.4 && b.z > 27.8 && b.z < 42 && vz < -0.12) {
-      const stair = pt(14.7, 24, 2),
-        kitchen = pt(5, 27);
-      const routeCost = (dest) => {
-        const route = this.map.nav.path(a, dest);
-        if (!route.length) return Infinity;
-        let from = a,
-          cost = 0,
-          yaw = this.yaw;
-        for (const n of route) {
-          const dir = face(from, n);
-          cost += D(n, from) + 0.38 * Math.abs(turn(yaw, dir));
-          yaw = dir;
-          from = n;
-        }
-        return cost;
-      };
-      if (b.x > 9.4 && routeCost(stair) < routeCost(kitchen)) {
-        this.goal = stair;
-        this.infer = this.now;
-        this.commitTarget = stair;
-      } else this.goal = kitchen;
-    } else if (
-      !a.f &&
-      !b.f &&
-      b.x < 15.5 &&
-      b.x > 10 &&
-      b.z < 29.5 &&
-      b.z > 26 &&
-      vz < -0.1 &&
-      this.now - this.infer < 100
-    ) {
-      this.goal = this.commitTarget;
-    } else if (!a.f && !b.f && a.x > 19.9 && b.x < 19.9 && b.z < 26 && b.z > 16 && vz < -0.18 && glass) {
-      this.goal = pt(21.5, 16.8);
-    } else if (a.f === b.f && !b.f && b.z > 30 && b.z < 36 && b.x < 14 && b.x > 8) {
-      const angle = face(pt(10, 33.5), b);
-      const delta = this.arc == null ? 0 : turn(this.arc, angle);
-      this.arc = angle;
-      if (Math.abs(delta) < 0.8) this.table += delta;
-      if (Math.abs(this.table) > tau * 1.15) {
-        const q = step(pt(10, 33.5), angle + Math.sign(this.table) * 1.9, 2.03);
-        if (this.map.clear(q, q, 0.33)) {
-          this.goal = q;
-          this.tableAt = this.now;
-        }
+    if (b.f !== a.f || b.f >= 2 || vx * (prev.vx || 0) + vz * (prev.vz || 0) < 0.015) return;
+
+    // Two sightings through the arcade. Race along the opposite windows
+    // to the shared landing; a reversal behind a pier can fool him.
+    const across = (a.x - 22) * (b.x - 22) < 0 && Math.abs(a.x - b.x) >= 12;
+    if (glass && across && Math.abs(vz) > Math.abs(vx) && b.z > 16 && b.z < 28) {
+      const junction = pt(vz < 0 ? 24 : 20, vz < 0 ? 14 : 30, b.f);
+      if (this.map.clear(junction, junction, 0.34)) {
+        this.goal = junction;
+        this.intercept = { point: junction, time: this.now, expires: this.now+310, heading };
       }
-    } else this.table = 0;
+      return;
+    }
+    // Cut a corner only if the extrapolated path itself is walkable.
+    const ahead = step(b, Math.atan2(vx, vz), Math.min(2.6, this.dist * 0.26));
+    if (this.dist > 3 && this.map.clear(b, ahead, 0.32)) this.goal = ahead;
+  }
+  // Pin all three kinds of locomotion to the same footfall sequence.
+  advanceStride(distance) {
+    const n = Math.floor(this.stride / strideLength);
+    this.stride += distance;
+    if (Math.floor(this.stride / strideLength) !== n) this.event('발', this.pos);
   }
   // A constrained arc about an actual post. The hand cannot change sides during a turn.
   grip() {
@@ -199,11 +184,12 @@ export class Resident {
       u = clamp(this.age / (reach ? 18 : 27));
     const angle = start + (reach ? 0 : delta * u);
     const q = step(post, angle, reach ? mix(D(origin, post), 0.74, u) : 0.74);
-    this.stride += D(q, this.pos);
+    const travelled = D(q, this.pos);
     this.pos.x = q.x;
     this.pos.z = q.z;
     this.yaw += turn(this.yaw, angle + (sign * Math.PI) / 2) * (reach ? 0.25 : 1);
     this.speed = reach ? 2 : 3.8;
+    this.advanceStride(travelled);
     if (u >= 1) {
       if (reach) {
         this.go('난간');
@@ -252,16 +238,15 @@ export class Resident {
     a.z = m.z;
     this.map.resolve(a, 0.285);
     const moved = D(old, a);
-    this.stride += moved;
+    this.advanceStride(moved);
     if (moved < 0.002) this.block++;
     else this.block = 0;
-    if (d <= r + 0.001) this.path.shift();
+    if (D(a, q) < 0.10) this.path.shift();
     if (this.block >= 10) {
       this.path = [];
       this.replan = 0;
       this.block = 0;
     }
-    if (Math.floor(this.stride / 0.99) !== Math.floor((this.stride - moved) / 0.99)) this.event('발', a);
   }
   attack(p) {
     const a = this.pos,
@@ -273,7 +258,7 @@ export class Resident {
       if (age >= 52 && this.map.clear(a, q, 0.286)) {
         a.x = q.x;
         a.z = q.z;
-        this.stride += D(a, old);
+        this.advanceStride(D(a, old));
       }
       if (a.f !== p.f || !this.map.clear(a, p, 0.023)) return false;
       for (const side of [-1, 1]) {
@@ -284,6 +269,7 @@ export class Resident {
         const contact = along(hand, v.y);
         if (D(hand, p) > PLAYER_RADIUS + 0.069) continue;
         if (!this.map.ray(along(shoulder, 1.52), contact) || !this.map.ray(contact, along(p, 1.1))) continue;
+        this.contactAge = age;
         this.go('포획');
         return true;
       }
@@ -303,6 +289,49 @@ export class Resident {
     p.z = q.z;
     this.map.resolve(p, PLAYER_RADIUS);
   }
+  // A missed interception buys the runner a short silence. Check the actual
+  // sighting first, then the approach most aligned with the observed motion.
+  beginSearch() {
+    this.go('수색');
+    this.search = this.memory || this.goal;
+    this.path = [];
+    this.visit = 0;
+    this.prevSearch = null;
+    this.replan = this.intercept ? 31 : 18;
+    this.goal = this.search;
+    this.intercept = null;
+  }
+  investigate() {
+    const last = this.search;
+    if (this.visit++ === 0 && (last.f !== this.pos.f || D(this.pos,last) > 1.1)) return last;
+    const heading = this.now < this.evidence?.expires ? this.evidence.heading : null;
+    const direction = heading ?? face(this.pos,last);
+    let best = last, score = -Infinity;
+    for (const q of this.map.nav.links(last)) {
+      const d = D(q,last);
+      if (q.f !== last.f || d < 1.8 || d > 7 || (this.prevSearch && D(this.prevSearch,q)<1.25)) continue;
+      const alignment = Math.cos(face(last,q)-direction);
+      // Look around a corner, then check the other side if time permits.
+      const value = alignment * (this.visit > 2 ? -1 : 1) - .18*Math.abs(d-3.5);
+      if (value > score) { score = value; best = q; }
+    }
+    return here(best);
+  }
+  // On a remote floor check both nearby stairheads before rejoining the
+  // regular beat. Select them from the remembered floor only.
+  leaveSearch() {
+    this.go('순찰');
+    this.replan = 0;
+    const from = this.search;
+    this.detour = [];
+    if (from.f < 0) {
+      this.detour = this.map.nav.ends.flatMap(row=>[row[0],row.at(-1)])
+        .filter(p=>p.f===from.f)
+        .sort((a,b)=>D(a,from)-D(b,from))
+        .slice(0,2).map(here);
+    }
+    this.search = this.memory = this.evidence = this.sample = null;
+  }
   update(p, crouch, noise) {
     this.now++;
     this.age++;
@@ -312,7 +341,8 @@ export class Resident {
     this.remember(observation);
     const a = this.pos;
     if (!this.active) {
-      if (!this.goal) return;
+      if (!this.goal && this.age < 96) return;
+      if (!this.goal) this.goal = this.round[this.patrolIndex++];
       this.active = true;
       this.go('발견');
     }
@@ -345,7 +375,7 @@ export class Resident {
       // 연속으로 본 뒷모습이 멀어지는 중이라면 손이 닿을 거리까지 더 따라간다.
       // 덮침을 시작한 뒤에는 기존처럼 방향을 고정한다.
       const stride = this.sample;
-      const trailing = this.now - (this.sprintAt ?? -Infinity) > 300 &&
+      const trailing = this.dist < this.prevDist &&
         stride?.f === a.f && this.now - stride.t <= 8 &&
         stride.vx * Math.sin(angle) + stride.vz * Math.cos(angle) > 0.2;
       const escape = [-1, 1].some((s) =>
@@ -353,7 +383,7 @@ export class Resident {
       );
       if (
         (trailing ? this.dist < 0.84 :
-          this.dist < 1.36 || this.dist > this.prevDist || (a.z < 29 && a.z > 26)) &&
+          this.dist < 1.36 || this.dist > this.prevDist) &&
         escape &&
         Math.abs(turn(this.yaw, angle)) < 1.35
       ) {
@@ -364,37 +394,35 @@ export class Resident {
       }
     }
     const lost = this.now - this.last,
-      heard = this.now - this.heard < 65;
+      heard = this.now - this.heard < lifetime.step;
+    const closing = this.path.length && (this.now - this.alertAt < lifetime.hinge ||
+      this.now < this.intercept?.expires || this.now < this.evidence?.expires);
     if (this.state !== '추적' && (seen || heard)) {
       this.go('추적');
       this.replan = 0;
     }
-    if (this.state === '추적' && lost > 90 && !heard && !this.pursuit()) {
-      this.go('수색');
-      this.replan = 0;
-      this.search = this.memory || this.goal;
-      this.visit = 0;
-      this.prevSearch = null;
+    if (this.state === '추적' && lost > 90 && !heard && !closing && !this.pursuit()) {
+      this.beginSearch();
     }
     if (this.state === '수색' && this.age >= 312) {
-      this.go('순찰');
-      this.replan = 0;
+      this.leaveSearch();
     }
-    if (this.state === '수색' && this.age === 152) this.replan = 0;
+    if (this.state === '수색' && this.visit === 0 && this.replan > 0) {
+      this.speed = Math.max(0,this.speed-.35);
+      this.look = clamp(turn(this.yaw,face(a,this.search)), -1.08, 1.08);
+      return;
+    }
+    if (this.state === '수색' && this.age === 152 && !this.path.length) this.replan = 0;
     if (this.state === '순찰' && !this.path.length) this.replan = 0;
     if (this.replan <= 0) {
       if (this.state === '수색') {
-        const near = this.map.nav
-          .links(this.search)
-          .filter((n) => D(n, this.search) > 1.8 && D(n, this.search) < 7);
-        const candidates = near.filter((n) => !this.prevSearch || D(this.prevSearch, n) > 1.25);
-        this.goal = candidates[(this.map.posts.length + this.visit++ * 5) % candidates.length] || this.search;
+        this.goal = this.investigate();
         this.prevSearch = this.goal;
         this.replan = 180;
       } else if (this.state === '순찰') {
-        this.goal = this.round[this.patrolIndex++ % this.round.length];
+        this.goal = this.detour.shift() || this.round[this.patrolIndex++ % this.round.length];
         this.replan = 1200; // 도착이 우선이며 20초는 비정상 경로의 상한이다.
-      } else this.replan = 8;
+      } else this.replan = seen ? 10 : 72;
       this.path = this.map.nav.path(a, this.goal);
       if (this.path.length > 1 && D(a, this.path[0]) < 0.09) this.path.shift();
     }

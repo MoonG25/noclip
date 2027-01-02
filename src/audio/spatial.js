@@ -1,19 +1,10 @@
 // 귀는 Mixer.listen의 카메라다. 월드 좌표는 복사해서 쓰며, 길찾기용 격자·그래프를 갱신하지 않는다.
 import { DOOR } from '../world/grid.js';
 
-// house/world.js의 바닥과 덧깔개 순서. 계단은 경사진 지지면과 나무 단을 함께 쓴다.
-const rugs = [
-  [11.54, 40.33, 3.32, 2.75], [18.24, 39.87, 3.32, 2.75],
-  [20, 5.53, 3.32, 2.75], [13.3, 11.37, 3.32, 2.75],
-  [11.14, 36, 5.7, 15.97], [18.4, 36, 6, 15.97],
-  [10, 5.55, 11.85, 6.8], [21.67, 5.6, 10.8, 6.74],
-];
-const tiles = [[6.5, 12.5, 8.8, 6.87], [5.2, 36, 6.07, 15.88], [24.4, 36, 5.86, 15.85]];
-const inside = (p, [x, z, w, d]) => Math.abs(p.x - x) <= w / 2 && Math.abs(p.z - z) <= d / 2;
+// Castle floors and stair treads use the same floor IDs as Blueprint.
 export function houseSurface(p) {
   if (p.f >= 2) return 'stairs';
-  if (p.f === 1 || rugs.some(r => inside(p, r))) return 'rug';
-  return tiles.some(r => inside(p, r)) ? 'tile' : 'wood';
+  return p.f === 1 || p.y >= 4 && p.f == null ? 'wood' : 'tile';
 }
 
 export function studioSurface({ x, z }) {
@@ -78,7 +69,7 @@ function crossesDoor(g, a, b) {
 }
 
 function trace(level, a, b) {
-  if (level?.map?.solids) return obstruction(level.map.solids, a, b);
+  if (level?.map?.solids) return obstruction(level.map.acousticBoxes?.(a,b) ?? level.map.solids, a, b);
   if (level?.plan?.walls) return obstruction(level.plan.walls, a, b);
   const g = level?.grid;
   if (!g?.lineOfSight) return 'open';
@@ -97,7 +88,7 @@ function bend(level, a, b, distance, kind) {
     energy = Math.max(energy, 1 / (1 + .34 * extra));
   }
   if (kind === 'floor') {
-    for (const [l, r, t, u] of level.map.holes) probe({ x: (l+r)/2, z: (t+u)/2, y: 2.92 });
+    for (const [l, r, t, u, y] of level.map.holes) probe({ x: (l+r)/2, z: (t+u)/2, y });
   } else {
     const scale = Math.min(.54, 2.4 / distance);
     for (const s of [-scale, scale]) {

@@ -208,6 +208,46 @@
 #cue:empty {
   display: none;
 }
+/* 05 · The recorder's upper margin holds guidance and a separate, stable
+   direction line. Reserve the lower margin for the action under the lens. */
+#hud.house :is(#message, #cue, #prompt) {
+  width: max-content;
+  font: 500 clamp(14px, 1.38vw, 22px)/1.4 var(--ko);
+  letter-spacing: .025em;
+  padding: .29em .72em;
+  text-shadow: 0 1px 2px #000;
+  background: #090906bf;
+}
+#hud.house #message {
+  top: 4.5vh;
+  bottom: auto;
+  max-width: 54vw;
+  color: #ece5d3;
+  transition-duration: .08s;
+}
+#hud.house #message:empty { display: none; }
+#hud.house-ending #crosshair { display: none; }
+#hud.house #cue {
+  top: calc(4.5vh + 2.2em);
+  bottom: auto;
+  max-width: 63vw;
+  white-space: pre-line;
+}
+#hud.house #prompt {
+  top: auto;
+  bottom: max(16vh, 76px);
+  max-width: 80vw;
+}
+@media (max-width: 630px) {
+  #hud.house #message {
+    top: calc(4vh + 42px);
+    max-width: 96vw;
+  }
+  #hud.house #cue {
+    top: calc(4vh + 42px + 3.6em);
+    max-width: 96vw;
+  }
+}
 #screen-dead {
   background:
     repeating-linear-gradient(#0001 0 1px, transparent 1px 4px),

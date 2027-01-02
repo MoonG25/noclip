@@ -1,540 +1,349 @@
+import { ramparts } from './highWard.js';
+import { crypt } from './crypt.js';
+import { estates } from './estates.js';
+import { elevation } from './levels.js';
+import { stone as stonework } from './stone.js';
+import { timber } from './timber.js';
+import { ruins } from './ruins.js';
+import { court as rainCourt } from './court.js';
+import { fortress } from './fortress.js';
+import { undercroft } from './undercroft.js';
 import * as T from 'three';
 import { studio } from './studio.js';
-import { stairs, clamp, D } from './map.js';
-const oak = 0x70452e,
-  dark = 0x3f271d,
-  ivory = 0xe4d7b9,
-  brass = 0xbe8c4f,
-  jade = 0x78978b;
-export function build(l) {
-  const { root, map: m, game: g } = l;
-  const { place: b, shade, halo, finish } = studio(root),
-    lights = [];
-  const glow = (x, y, z, p = 10, c = 0xffbe75) => lights.push({ x, y, z, p, c });
-  for (const [x, w, z, d] of [
-    [14.7, 25.4, 15, 26],
-    [8, 12, 36, 16],
-    [21.4, 12, 36, 16],
-  ])
-    b(x, -0.079, z, w, 0.15, d, 0x8e644a, 'wood');
-  for (const [x, z, w, d] of [
-    [11.14, 36, 5.7, 15.97],
-    [18.4, 36, 6, 15.97],
-    [10, 5.55, 11.85, 6.8],
-    [21.67, 5.6, 10.8, 6.74],
-    [6.5, 12.5, 8.8, 6.87],
-    [5.2, 36, 6.07, 15.88],
-    [24.4, 36, 5.86, 15.85],
-  ]) {
-    const tile = z === 12.5 || x < 6 || x > 23;
-    b(x, -0.005, z, w, 0.014, d, tile ? 0xb2ad98 : x > 17 ? 0x887969 : 0x986749, tile ? 'tile' : 'rug');
-    if (!tile)
-      for (const s of [-1, 1])
-        for (const t of [0.21, 0.29]) b(x + s * (w / 2 - t), 0.004, z, 0.035, 0.004, d - 0.26, 0xbc9a69);
+import { stairs, clamp, Y } from './map.js';
+import { interiors } from './interiors.js';
+import { furnish } from './furnish.js';
+
+const oak = 0x68442c, dark = 0x432c20, ivory = 0xe4d7b9, brass = 0xbe8c4f,
+  stone = 0xb5a48c, trim = 0xb09771, iron = 0x302827, sides = [-1, 1], halfPi = Math.PI / 2;
+
+export function build(session,shadowMap) {
+  const { root, map:m, game:g } = session;
+  const shop = studio(root,m.holes,shadowMap);
+  const { place:b, shade, halo } = shop;
+  const lights = m.lamps = [];
+  const glow = (x,y,z,p=13,c=0xffb464,r=4.1) => lights.push({x,y,z,p,c,r});
+  for (const {x,y,z,w,h,d,f} of m.slabs) {
+    b(x,y,z,w,h,d,f===1 ? 0x936448 : f===-1 ? 0x948f82 : 0xaba292,f===1 ? 'wood':'flagstone');
   }
-  b(15, 5.93, 18, 16, 0.18, 18, 0xbdafa0);
-  for (const { x, y, z, w, h, d } of m.slabs) {
-    b(x, y, z, w, h, d, 0xd1c3a7);
-    if (z < 28) b(x, 3.001, z, w, 0.005, d, 0x805449, 'rug');
+
+  // Local +u follows the wall and +v faces into the room on the south/west side.
+  function wallFrame({x,z,w,d,f}) {
+    const vertical = d>w, len=Math.max(w,d), base=elevation(f), a=vertical ? -halfPi : 0;
+    const put = (u,h,v,W,H,D,c,k,roll=0) =>
+      b(x+(vertical ? -v:u),base+h,z+(vertical ? u:v),W,H,D,c,k,a,0,roll);
+    return {len,put};
   }
-  function rail(x, y, z, len, a, rise = 0) {
-    const n = Math.ceil(len / 0.19);
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) / n - 0.5;
-      for (const [h, hgt, d] of [
-        [0.5, 0.99, 0.046],
-        [0.25, 0.12, 0.076],
-        [0.75, 0.064, 0.081],
-      ])
-        b(x + Math.cos(a) * len * u, y + h + rise * u, z - Math.sin(a) * len * u, d, hgt, d, ivory);
-    }
-    for (const h of [0.08, 0.99, 1.044])
-      b(
-        x,
-        y + h,
-        z,
-        Math.hypot(len, rise),
-        0.06,
-        0.14,
-        h > 1 ? oak : ivory,
-        'plain',
-        a,
-        0,
-        Math.atan2(rise, len),
-      );
-  }
-  for (const { x, z, f, w, d, k } of m.walls) {
-    const base = f * 3,
-      vert = d > w,
-      a = vert ? -Math.PI / 2 : 0,
-      len = vert ? d : w;
-    const put = (u, y, v, W, H, D, c, kind) =>
-      b(x + (vert ? -v : u), base + y, z + (vert ? u : v), W, H, D, c, kind, a);
-    if (k === 'rail') {
-      rail(x, base, z, len, a);
+
+
+  for(const wall of m.walls) {
+    const {x,z,f,k,w,d} = wall, {len,put}=wallFrame(wall);
+    if(k==='crypt') continue;
+    if (z===42 && f>=0 && d<w) continue; // Cut through the south elevation in fortress().
+    if(k==='gallery'){
+      put(0,.07,0,len,.14,.15,dark,'wood');
+      put(0,.805,0,len,.09,.15,oak,'wood');
+      put(0,.855,0,len,.01,.154,brass);
+      const n=Math.ceil(len/.39);
+      for(let i=0;i<n;i++){
+        const u=len*((i+.5)/n-.5);
+        put(u,.45,0,.05,.62,.05,dark,'wood');
+        for(const y of [.21,.69])put(u,y,0,.073,.086,.073,brass,'column');
+      }
       continue;
     }
-    const paper = f ? 0xaf987c : x > 15 ? 0xc2b290 : 0xe4c194;
-    put(0, 0.484, 0, len, 0.968, 0.16, dark, 'wood');
-    for (let i = 0.15; i < len; i += 0.31) put(i - len / 2, 0.48, 0, 0.032, 0.9, 0.181, oak);
-    for (const [y, h, t, c] of [
-      [0.07, 0.14, 0.22, oak],
-      [0.84, 0.055, 0.2, oak],
-      [0.93, 0.09, 0.236, brass],
-      [0.977, 0.04, 0.24, oak],
-      [2.74, 0.16, 0.208, ivory],
-      [2.63, 0.032, 0.25, oak],
-    ])
-      put(0, y, 0, len, h, t, c);
-    if (k === 'glass') {
-      put(0, 2.58, 0, len, 0.52, 0.16, paper, 'paper');
-      put(0, 1.65, 0, len, 1.32, 0.02, 0xffffff, 'glass');
-      for (const y of [1, 2.32]) put(0, y, 0, len, 0.065, 0.295, ivory);
-      const n = len > 6 ? 2 : Math.ceil(len / 2.35);
-      for (let i = 0; i <= n; i++) put(len * (i / n - 0.5), 1.65, 0, 0.062, 1.32, 0.13, ivory);
-      for (let i = 0; i < 4; i++) put(0, 2.26 - i * 0.047, 0.085, len, 0.024, 0.072, 0xaeaa99);
-      if (x === 15.4)
-        for (let i = 0; i < 5; i++) put(len / 2 - 0.06 - i * 0.095, 1.65, 0, 0.09, 1.33, 0.136, ivory);
-      if (x === 14)
-        for (const s of [-1, 1])
-          for (let i = 0; i < 6; i++)
-            put(
-              s * (len / 2 - 0.024 - i * 0.06),
-              1.54,
-              0.164,
-              0.068,
-              1.8,
-              0.08 + (i % 2) * 0.09,
-              i % 2 ? 0x68442d : 0x865738,
-              'knit',
-            );
-    } else {
-      put(0, 1.9, 0, len, 1.88, 0.16, paper, 'paper');
-      if (len > 2.5)
-        for (const side of [-1, 1])
-          for (let i = 0; i < (f ? 3 : 1); i++)
-            put((i - (f ? 1 : 0)) * 0.82, 1.73, side * 0.102, 0.67, 0.79, 0.055, 0xdfc9a5, 'photo');
+    if (k==='rail') {
+      if(f===-1) continue;
+      put(0,0.16,0,len,0.32,0.21,dark,'wood');
+      put(0,0.94,0,len,0.11,0.22,oak,'wood');
+      put(0,1,0,len,0.03,0.21,brass);
+      const n=Math.ceil(len/0.24);
+      for(let i=0;i<n;i++) put(len*((i+0.5)/n-0.5),0.57,0,0.067,0.68,0.067,dark);
+      continue;
     }
-    for (const s of [-1, 1]) put(s * (len * 0.5 - 0.044), 1.41, 0, 0.088, 2.81, 0.235, oak);
-  }
-  // A greasy print on the inside of the sill, immediately below the reflected room.
-  b(13.849, 0.994, 40.04, 0.009, 0.111, 0.136, 0x886847, 'ball');
-  for (let i = 0; i < 5; i++) {
-    const z = 39.928 + i * 0.044;
-    b(13.851, 1.04, z, 0.012, 0.087 - 0.006 * Math.abs(2 - i), 0.024, 0x77593e, 'ball', 0, (i - 2) * 0.133);
-  }
-  const joints = new Map(),
-    capMesh = new T.SphereGeometry(0.088, 12, 10),
-    capPaint = new T.MeshPhongMaterial({ color: brass, shininess: 38 });
-  for (const { x, z, f } of m.posts) {
-    b(x, f * 3 + 0.55, z, 0.17, 1.1, 0.17, ivory);
-    b(x, f * 3 + 1.09, z, 0.22, 0.12, 0.22, oak);
-    const cap = new T.Mesh(capMesh, capPaint);
-    cap.position.set(x, f * 3 + 1.205, z);
-    root.add(cap);
-    joints.set(cap, z);
-  }
-  for (const { x, lo, hi } of stairs) {
-    const s = Math.sign(hi - lo);
-    for (let i = 0; i < 18; i++) {
-      const z = lo + (s * (i + 0.5)) / 3,
-        h = (i + 1) / 6;
-      b(x, h * 0.5, z, 2.08, h, 0.335, oak, 'wood');
-      b(x, h - 0.01, z, 1.69, 0.032, 0.338, 0x873d34, 'rug');
-      for (const j of [-1, 1]) b(x + j * 0.74, h + 0.009, z, 0.047, 0.008, 0.34, brass);
-      b(x, h - 0.023, z - s * 0.15, 2.04, 0.04, 0.029, brass);
-    }
-    for (const j of [-1, 1]) rail(x + j * 1.04, 1.52, (hi + lo) / 2, 6, -Math.PI * 0.5, s * 3);
-    for (let i = 0; i < 12; i++) shade(x + 0.83, 0.014, lo - s * (i * 0.177 + 0.12), 1.7, 0.095, -0.7);
-  }
-  function couch(x, y, z, a, w, d, c) {
-    const p = (u, h, v, W, H, D, t, k = 'knit', r = 0) =>
-      b(
-        x + u * Math.cos(a) + v * Math.sin(a),
-        y + h,
-        z + v * Math.cos(a) - u * Math.sin(a),
-        W,
-        H,
-        D,
-        t,
-        k,
-        a,
-        r,
-      );
-    p(0, 0.28, 0, w, 0.34, d, c);
-    p(0, 0.15, 0, w - 0.16, 0.22, d - 0.14, dark, 'wood');
-    p(0, 0.59, -d * 0.36, w, 0.76, 0.29, c);
-    for (const side of [-1, 1]) {
-      p(side * (w / 2 - 0.15), 0.52, 0.04, 0.31, 0.5, d, c);
-      p(side * (w / 2 - 0.15), 0.775, 0.04, 0.39, 0.16, d, c, 'ball');
-    }
-    const n = Math.max(2, Math.round(w / 0.91));
-    for (let i = 0; i < n; i++) {
-      const u = (w - 0.6) * ((i + 0.5) / n - 0.5);
-      p(u, 0.505, 0.145, (w - 0.61) / n - 0.014, 0.19, d - 0.28, c);
-      p(u, 0.77, -d * 0.208, (w - 0.61) / n - 0.014, 0.55, 0.29, c, 'knit', -0.17);
-      p(u, 0.79, -d * 0.065, 0.047, 0.045, 0.04, dark, 'ball');
-    }
-    p(w / 2 - 0.59, 0.817, 0.043, 0.49, 0.46, 0.21, 0xad8755, 'rug', -0.41);
-  }
-  for (const { k, x, z, w, d, f, height: H } of m.items) {
-    const y = 3 * f + 0.006;
-    const box = (u, h, v, W, B, D, t = oak, o = 'wood', a = 0) => b(x + u, y + h, z + v, W, B, D, t, o, a);
-    shade(x, y + 0.006, z, w * 2, d * 2);
-    if (k === 'lamp') {
-      for (const [h, r, t] of [
-        [0.06, 0.46, 0.11],
-        [0.7, 0.041, 1.32],
-        [1.1, 0.16, 0.25],
-        [1.28, 0.21, 0.095],
-      ])
-        box(0, h, 0, r, t, r, brass, 'column');
-      box(0, 1.52, 0, 0.65, 0.46, 0.65, 0xffb35a, 'shade');
-      for (const h of [1.3, 1.74])
-        box(0, h, 0, h > 1.5 ? 0.422 : 0.67, 0.03, h > 1.5 ? 0.422 : 0.67, dark, 'column');
-      box(0.17, 1.16, 0.14, 0.011, 0.39, 0.011, brass, 'column');
-      glow(x, y + 1.4, z, 8, 0xffa553);
-      halo(x, y + 1.48, z, 2.55);
-    } else if (k === 'couch' || k === 'white') {
-      couch(
-        x,
-        y,
-        z,
-        w > d ? (z < 5 ? 0 : Math.PI) : x > 15 ? -Math.PI / 2 : Math.PI / 2,
-        Math.max(w, d),
-        Math.min(w, d),
-        k === 'white' ? ivory : 0x8c4b2d,
-      );
-      if (k === 'white') box(0.88, 0.56, 0, 1.19, 0.17, 1.18, oak, 'knit');
-    } else if (k === 'desk' || k === 'table') {
-      box(0, H - 0.067, 0, w, 0.11, d);
-      box(0, H - 0.132, 0, w - 0.11, 0.052, d - 0.1, brass);
-      for (const s of [-1, 1])
-        for (const t of [-1, 1]) {
-          box(s * (w / 2 - 0.13), H / 2, t * (d / 2 - 0.13), 0.105, H, 0.105, dark, 'column');
-          box(s * (w / 2 - 0.33), H + 0.009, t * (d / 2 - 0.36), 0.31, 0.025, 0.31, ivory, 'column');
-        }
-      box(0, H + 0.11, 0.07, 0.16, 0.22, 0.16, jade, 'column');
-      box(0.18, H + 0.056, 0, 0.11, 0.11, 0.11, ivory, 'column');
-    } else if (k === 'console') {
-      const s = z > 20 ? -1 : 1;
-      box(0, 0.35, 0, w, 0.69, d);
-      box(0, 0.69, 0, w + 0.06, 0.06, d + 0.03, dark);
-      for (let i = -1; i <= 1; i++) {
-        box(i * w * 0.32, 0.36, d * 0.5 * s, w * 0.31, 0.49, 0.05, dark);
-        box(i * w * 0.32, 0.44, (d * 0.5 + 0.04) * s, 0.18, 0.042, 0.041, brass, 'plain');
+    if(k==='glass') {
+      put(0,0.525,0,len,1.05,0.22,stone,'stone');
+      put(0,3.52,0,len,0.64,0.22,stone,'stone');
+      if(f<0 || x===42) put(0,2.125,0,len,2.15,0.021,0xffffff,'glass');
+      for(const y of [1.05,3.18]) put(0,y,0,len,0.11,0.36,trim,'stone');
+      for(const s of sides) {
+        put(s*(len/2+0.07),2.12,0,0.14,2.16,0.29,trim,'stone');
+        put(s*len*0.25,2.12,0,0.044,2.16,0.084,iron);
       }
-      box(0, 1.01, 0, 0.94, 0.62, 0.51, 0x292221);
-      box(-0.06, 1.01, 0.256 * s, 0.7, 0.48, 0.065, 0x263235, 'plain');
-      box(-0.06, 1.01, 0.292 * s, 0.034, 0.008, 0.012, 0xe8fcfb, 'lit');
-      for (let i = 0; i < 2; i++) box(0.37, 1.1 - i * 0.18, 0.26 * s, 0.092, 0.092, 0.065, ivory, 'ball');
-      box(0.95, 0.78, 0, 0.39, 0.13, 0.265, ivory, 'plain');
-      box(0.95, 0.896, 0, 0.42, 0.09, 0.092, ivory, 'plain');
-      for (let j = 0; j < 18; j++)
-        box(0.82 + j * 0.015, 0.773 + 0.03 * (j % 2), 0.183, 0.026, 0.036, 0.032, dark, 'ball');
-    } else if (k === 'bed') {
-      box(0, 0.35, 0, w, 0.59, d);
-      box(0, 0.7, 0, w, 0.36, d, ivory, 'knit');
-      box(0, 0.85, -0.29, w + 0.03, 0.2, d - 0.55, jade, 'knit');
-      for (const s of [-1, 1]) box(0.75 * s, 0.95, 0.79, 1.18, 0.29, 0.56, ivory, 'ball');
-    } else {
-      box(0, 0.46, 0, w, 0.92, d, jade);
-      box(0, 0.935, 0, w + 0.045, 0.068, d + 0.045, ivory, 'tile');
-      const n = Math.ceil(d / 0.74);
-      for (let i = 0; i < n; i++)
-        for (const s of [-1, 1]) {
-          const v = d * ((i + 0.5) / n - 0.5);
-          box(s * w * 0.49, 0.49, v, 0.053, 0.77, d / n - 0.02, jade, 'plain');
-          box(s * w * 0.516, 0.73, v, 0.067, 0.035, 0.19, brass, 'plain');
-          if (k === 'laundry') box(s * w * 0.5, 0.43, v, 0.079, 0.5, 0.5, 0x262626, 'ball');
-        }
-      if (k === 'kitchen' || k === 'laundry') {
-        box(0, 1, -d / 2 + 0.65, w, 2, 1.29, ivory, 'plain');
-        box(0, 1.43, -d / 2 + 0.65, w + 0.014, 0.029, 1.31, 0xb9ffff, 'lit');
-        glow(x + (x < 10 ? 1 : -1), 1.33, z - d / 2 + 0.69, 3, 0xaedfff);
+      put(0,2.6,0,len,0.046,0.1,iron);
+      for(const s of sides) {
+        put(0,.98,s*.113,len+.12,.045,.062,0x777061,'stone');
+        put(0,3.31,s*.127,len+.21,.08,.072,0x8a806a,'stone');
+        if(x!==42) put(0,2.93,s*.02,len,.016,.034,iron);
       }
-      box(0.08, 1.09, 0, 0.19, 0.26, 0.18, brass, 'column');
+      shade(x,elevation(f)+.013,z,d>w ? 1.32 : len*1.52,d>w ? len*1.52 : 1.32);
+      if(x===42 && z>30) {
+        glow(41.45,elevation(f)+2.1,36,17,0x4f99ff,4);
+      } else if(!f && x===16) {
+        // The curtains stay over the solid piers. No decorative cloth
+        // overlaps the lines of sight through the courtyard openings.
+        for(const s of sides) {
+          const u=s*(len/2+0.17);
+          put(u,3.18,0.21,0.52,0.062,0.062,brass);
+          for(let j=-2;j<=2;j++)
+            put(u+j*0.054,2,0.166+(j%2)*0.025,0.061,2.32,0.054,
+              j%2 ? 0x481421 : 0x812632,'rug');
+          put(u,1.46,0.21,0.31,0.074,0.048,brass);
+        }
+      }
+      continue;
+    }
+    if (k==='panel') continue;
+    const upstairs=f===1 && x!==2 && x!==42 && z!==2 && z!==42 && len>1.1 && !(x<=9 && z<=8);
+    put(0,1.92,0,len,3.84,0.22,upstairs ? (x>26 && z<15 ? 0x789382 : 0xb69a7a) :
+      f===-1 ? 0x926953 : stone,upstairs ? 'paper':'stone');
+    if(upstairs) {
+      put(0,0.52,0,len-.008,1.04,0.24,dark,'wood');
+      put(0,1.04,0,len-.012,0.09,0.308,oak,'wood');
+    }
+    if(len>.4 && !(x>=3 && x<=9 && (z===5 || z===6.5))) {
+      put(0,0.11,0,len-.016,0.22,0.26,f===1 ? dark:0x655d51);
+      put(0,3.69,0,len-.012,0.26,0.32,f===1 ? oak:0x897866,'wood');
+    }
+    if (len>=1 && (f!==0 || x!==42)) {
+      const vertical=d>w;
+      shade(x,elevation(f)+0.013,z,vertical ? 1.15:len*1.45,vertical ? len*1.45:1.15);
     }
   }
 
-  for (const [x, z, f] of [
-    [11, 32, 0],
-    [18, 32, 0],
-    [6, 24, 0],
-    [14.7, 27, 0],
-    [18.4, 7.6, 0],
-    [8, 12, 0],
-    [22, 17, 0],
-    [14, 18, 1],
-    [9, 24, 1],
-    [19, 13, 1],
-    [25, 40, 0],
-    [5, 39, 0],
-    [11, 5, 0],
-  ]) {
-    const y = 2.79 + 3 * f;
-    b(x, y, z, 0.54, 0.09, 0.54, brass, 'column');
-    b(x, y - 0.064, z, 0.42, 0.13, 0.42, 0xffdeb0, 'ball');
-    b(x, y - 0.12, z, 0.24, 0.05, 0.24, 0xffdf9b, 'lit');
-    glow(x, y - 0.31, z, 6.4);
+  for (const opening of Object.values(m.doors)) {
+    if (opening.name==='secret') continue;
+    const {len,put}=wallFrame(opening);
+    const top=opening.height;
+    if(opening.name!=='gate') put(0,(3.84+top)/2,0,len,3.84-top,0.22,stone,'stone');
+    put(0,top+0.056,0,len+0.08,0.095,0.29,trim);
+    for(const s of sides) put(s*(len/2+0.058),top/2,0,0.12,top,0.32,trim,'stone');
   }
-  glow(14.7, 2.12, 38, 4, 0x87b5ff);
-  glow(14.7, 2.3, 31, 7, 0x85c5ff);
-  glow(17.8, 2.38, 36.8, 5, 0xffdaaf);
-  glow(15, 3.6, 23, 11, 0x97c4ff);
-  glow(18, 3.6, 12, 9, 0xbddaff);
-  glow(10, 3.75, 16, 6, 0x94caff);
-  b(14.7, -0.08, 36, 1.4, 0.15, 16, 0x334333, 'rug');
-  // Separate practical lights from the cold shaft above the yard.
-  for (const x of [14.08, 15.32]) {
-    for (const z of [31, 38.6, 40.8]) {
-      for (let j = 0; j < 6; j++) b(x, 2.426 + j * 0.065, z, 0.12, 0.054, 2.13, 0x4c5d6a, 'wood');
-    }
-  }
-  for (let i = 0; i < 15; i++) shade(12.64, 0.013, 37.12 + i * 0.31, 3.29, 0.105, -0.29);
-  for (const [x, z] of [
-    [11.54, 40.33],
-    [18.24, 39.87],
-    [20, 5.53],
-    [13.3, 11.37],
-  ]) {
-    const y = 0.012;
-    b(x, y, z, 3.32, 0.007, 2.75, 0x803b2e, 'rug');
-    for (const s of [-1, 1])
-      for (const u of [0.06, 0.15, 0.32]) {
-        b(x + s * (1.66 - u), y + 0.005, z, 0.035, 0.006, 2.75 - u * 2, 0xc3965d);
-        b(x, y + 0.005, z + s * (1.375 - u), 3.32 - u * 2, 0.006, 0.037, 0xc3965d);
+
+  for(const {x,y,z,h,d} of m.steps) {
+    if (x===18) {
+      b(x,y+h/2+0.007,z,2.17,0.016,d,0x8c1e2e,'rug');
+      b(x,y+h/2-0.081,z+d/2,2.17,0.17,0.025,0x8c1e2e,'rug');
+      for(const s of sides) {
+        b(x+s, y+h/2+0.02,z,0.046,0.01,d,brass);
+        b(x+s,y+h/2-0.081,z+d/2+0.016,0.046,0.17,0.012,brass);
       }
-    for (let j = 0; j < 7; j++)
-      b(
-        x,
-        y + 0.008 + j * 0.001,
-        z,
-        1.32 - j * 0.145,
-        0.003,
-        1.32 - j * 0.145,
-        j % 2 ? 0x633127 : 0xb1834f,
-        'rug',
-        0.7854,
-      );
-  }
-  for (const [x, z, y] of [
-    [8.48, 35.99, 0],
-    [21.24, 35.99, 0],
-    [16.15, 20.4, 3],
-  ]) {
-    const s = x > 20 ? -1 : 1;
-    b(x, 1.87 + y, z, 0.093, 0.48, 0.48, dark, 'column', 0, 0, Math.PI / 2);
-    b(x + s * 0.055, 1.87 + y, z, 0.023, 0.417, 0.417, ivory, 'column', 0, 0, Math.PI / 2);
-    for (let i = 0; i < 12; i++)
-      b(
-        x + s * 0.07,
-        1.87 + y + 0.177 * Math.sin(i * 0.524),
-        z + 0.177 * Math.cos(i * 0.524),
-        0.01,
-        0.025,
-        0.022,
-        dark,
-      );
-    b(x + s * 0.079, 1.92 + y, z - 0.039, 0.011, 0.153, 0.017, dark, 'plain', 0, -0.59);
-    b(x + s * 0.08, 1.87 + y, z + 0.049, 0.011, 0.016, 0.123, dark);
-  }
-  for (const [x, z, f] of [
-    [7.78, 22.7, 1],
-    [21.77, 12.47, 1],
-    [22.93, 22.71, 0],
-    [5.9, 34.55, 0],
-  ]) {
-    for (let j = 0; j < 4; j++)
-      b(
-        x,
-        3 * f + 1.026 + j * 0.063,
-        z + 0.61,
-        0.44,
-        0.056,
-        0.33,
-        [oak, jade, ivory, dark][j],
-        'plain',
-        j * 0.117,
-      );
-  }
-  // Window light catches on the neighbouring clapboards and parked car.
-  for (let i = 0; i < 31; i++) b(42.01, 0.123 + i * 0.119, 11.9, 0.15, 0.11, 8.42, 0x47617a, 'wood');
-  for (const s of [-1, 1]) {
-    b(43.16, 3.35, 5.6 + s * 3.2, 4.25, 0.21, 7.9, 0x292f38, 'wood', 0, -s * 0.19);
-    b(42.04, 2.67, 5.6 + s * 2.76, 0.32, 0.43, 0.23, 0xffc05f, 'shade');
-    halo(41.82, 2.62, 5.6 + s * 2.76, 1.88);
-    glow(41.57, 2.53, 5.6 + s * 2.76, 6);
-  }
-  // The porch has no gate or trigger. Its long amber light is visible from the landing.
-  b(27.42, 2.61, 5.6, 0.23, 0.5, 2.8, oak);
-  b(27.42, 2.31, 5.6, 0.32, 0.12, 2.85, ivory);
-  for (const s of [-1, 1]) {
-    b(27.43, 1.17, 5.6 + s * 1.37, 0.31, 2.35, 0.14, ivory);
-    b(30.98, 0.22, 5.6 + s * 1.54, 7, 0.46, 0.26, 0x63654c, 'rug');
-    b(30.9, -0.04, 5.6 + s * 6, 7, 0.06, 9, 0x35442e, 'rug');
-  }
-  b(30.8, -0.06, 5.6, 7, 0.1, 2.92, 0xa59b91, 'tile');
-  b(35, -0.041, 5.6, 2, 0.08, 26, 0x767475, 'tile');
-  b(39, -0.11, 6, 6.2, 0.14, 30, 0x242d38, 'rug');
-  b(35, 2.62, 8.21, 0.135, 5.32, 0.135, dark, 'column');
-  b(35, 5.28, 7.3, 0.15, 0.16, 2, dark);
-  b(35, 5.14, 6.36, 0.65, 0.24, 0.65, 0xffb255, 'shade');
-  halo(35, 5, 6.36, 5);
-  glow(34.9, 4.88, 6.4, 53);
-  glow(37, 2.26, 5.6, 13, 0x699eff);
-  glow(28.3, 2.12, 5.7, 19, 0xffbe68);
-  b(26, 0.019, 5.65, 8, 2.58, 1, 0xffa94a, 'light', 0, -Math.PI / 2);
-  for (let i = 0; i < 26; i++)
-    b(
-      38 + Math.sin(i) * 1.5,
-      -0.027,
-      6.4 + Math.sin(i * 5) * 0.86,
-      0.7 + (i % 5) * 0.3,
-      0.074,
-      1,
-      0xffbe73,
-      'light',
-      0,
-      -Math.PI / 2,
-    );
-  b(37.4, 0.68, 10, 1.9, 0.8, 4.6, 0x354856);
-  b(37.4, 1.24, 10, 1.79, 0.63, 2.43, 0x192834);
-  for (let s of [-1, 1]) {
-    b(36.51, 0.42, 10 + s * 1.42, 0.42, 0.87, 0.87, 0x151519, 'ball');
-    b(37.4 + 0.64 * s, 0.78, 7.7, 0.42, 0.14, 0.07, ivory);
-  }
-  const screen = new T.Mesh(
-    new T.BoxGeometry(1.7, 2.2, 0.044),
-    new T.MeshLambertMaterial({ color: 0x5f5245, transparent: true, opacity: 0.55 }),
-  );
-  screen.position.set(28.26, 1.12, 6.81);
-  root.add(screen);
-  // Across the street: a second, empty parlour. Only the camcorder is recording.
-  b(46, 1.52, 5.6, 0.21, 3.18, 17, 0x9d7755, 'paper');
-  b(44, -0.07, 5.6, 4, 0.14, 17, 0x7e5a41, 'rug');
-  for (const s of [-1, 1]) {
-    b(42.15, 1.6, 5.6 + 5.32 * s, 0.3, 3.2, 6.44, 0x554438, 'wood');
-    b(42.15, 1.52, 5.6 + s * 2.11, 0.41, 3.04, 0.14, ivory);
-  }
-  b(42.15, 0.35, 5.6, 0.4, 0.7, 4.2, oak, 'wood');
-  b(42.15, 2.86, 5.6, 0.4, 0.53, 4.2, oak);
-  b(42.15, 1.66, 6.47, 0.2, 2.1, 0.06, ivory);
-  b(42.13, 1.64, 5.6, 0.02, 2, 4.2, ivory, 'glass');
-  couch(43.43, 0, 5.28, -Math.PI / 2, 2.43, 1.23, 0x93502d);
-  b(44.1, 1.45, 7, 0.63, 0.49, 0.64, 0xffae57, 'shade');
-  b(44.1, 0.64, 7, 0.058, 1.28, 0.058, brass);
-  glow(43.51, 1.48, 6.96, 9);
-  halo(44.1, 1.48, 7, 2.2);
-  b(43.28, 1, 4.24, 0.49, 0.26, 0.28, 0x211f20);
-  b(43, 1.03, 4.24, 0.17, 0.19, 0.19, 0x302f31, 'column', 0, 0, Math.PI / 2);
-  b(43.29, 1.18, 4.24, 0.28, 0.08, 0.07, 0x161519);
-  const bulb = new T.Mesh(new T.SphereGeometry(0.028), new T.MeshBasicMaterial({ color: 0xff2818 }));
-  bulb.position.set(42.985, 1.095, 4.375);
-  root.add(bulb);
-  const red = halo(42.96, 1.095, 4.375, 0.56, 0xff1502);
-  red.material.opacity = 1;
-  finish();
-  let last = -1;
-  function update(t = 0) {
-    bulb.visible = red.visible = t > 1.81;
-    screen.rotation.y = 0.07 + 0.11 * Math.sin(l.now * 0.046);
-    const cam = g.camera.position;
-    if (last === l.now && !t) return;
-    last = l.now;
-    for (const [o, z] of joints) {
-      const a = l.enemy.pivot?.post;
-      o.position.z =
-        z +
-        (a && l.enemy.state === '난간' && a.x === o.position.x && a.z === z
-          ? 0.014 * Math.sin(l.enemy.age * 1.8) * Math.exp(-l.enemy.age * 0.17)
-          : 0);
     }
-    for (const a of lights) a.dist = D(a, cam) ** 2 + (a.y - cam.y) ** 2 * 3;
-    lights.sort((a, b) => a.dist - b.dist);
-    g.lights.lights.forEach((o, i) => {
-      const a = lights[i];
-      o.position.set(a.x, a.y, a.z);
-      o.color.setHex(a.c);
-      o.intensity = a.p * clamp((115 - a.dist) / 48);
-      o.distance = 10;
+  }
+  // Cut the drum flush with its backing wall. The other half would protrude
+  // through the south side, directly into the walkable stair landing.
+  const sp=m.spire;
+  const drum=new T.Mesh(
+    new T.CylinderGeometry(sp.r,sp.r,sp.h,24,1,false,halfPi,Math.PI),
+    new T.MeshLambertMaterial({color:stone,map:shop.tex('stone')})
+  );
+  const uv=drum.geometry.attributes.uv;
+  for(let i=0;i<uv.count;i++) uv.setY(i,uv.getY(i)*sp.h/3);
+  drum.position.set(sp.x,sp.y,sp.z);
+  root.add(drum);
+  for(const z of [18.65,25,31.1]) b(5.14,2.22,z,1.32,2.51,0.048,0xbca797,'banner',halfPi);
+  for(const x of [20,24]) b(x,2.01,41.84,0.36,3.49,0.17,brass,'wood');
+
+  // The antlers lean past the plaque, breaking up the silhouette beside the gate.
+  b(25.24,2.33,41.86,1.12,1.28,0.13,dark,'ball');
+  b(25.24,2.32,41.55,0.45,0.69,0.74,oak,'ball',0,0.34,-0.24);
+  b(25.15,2.13,41.23,0.31,0.29,0.48,trim,'ball',0,-0.43);
+  b(25.15,2.05,41.01,0.21,0.14,0.13,iron,'ball');
+  for (const s of sides) {
+    b(25.24+s*0.24,2.58,41.56,0.17,0.32,0.13,oak,'ball',0,0,-s*0.77);
+    b(25.22+s*0.159,2.34,41.33,0.055,0.065,0.046,0x100e0a,'ball');
+    const a=0.6-s*0.15;
+    b(25.25+s*0.62,2.92+s*0.15,41.61,0.075,1.19,0.076,ivory,'column',0,0,-s*a);
+    for(let i=0;i<4;i++) b(25.25+s*(0.55+0.165*i),2.68+i*0.22+s*0.15,41.61,
+      0.04,0.5,0.04,ivory,'column',0,0,-s*(1.21-i*0.14));
+  }
+  furnish(shop,m,glow);
+  grounds(shop,glow,m.courtPiers);
+  const ctx = {...shop, root, map:m, glow, wallFrame, session};
+  fortress(ctx);
+  timber(ctx);
+  stonework(ctx);
+  const seepage = ruins(ctx);
+  interiors(ctx);
+  estates(ctx);
+  ramparts(ctx);
+  const flow=crypt(ctx);
+  undercroft(ctx);
+  const water = rainCourt(ctx);
+
+  function lamp(x,z,f,big=false) {
+    const y=elevation(f)+2.9;
+    b(x,y+(big ? .43 : .56),z,0.05,big ? 1.24 : 1.01,0.05,iron);
+    if(z===27.55){
+      b(x,5.865,z,.048,3.95,.048,iron,'column');
+      for(let i=0;i<15;i++) b(x,4+i*.245,z,.112,.16,.112,brass,'ring',i%2*halfPi);
+    }
+    if(big) {
+      b(x,y-0.14,z,1.56,1.56,1.8,0x815834,'ring',0,halfPi);
+      for(let i=0;i<8;i++) {
+        const a=i*Math.PI/4, u=x+Math.cos(a)*0.74, v=z+Math.sin(a)*0.74;
+        b(u,y,v,0.069,0.33,0.069,ivory,'column');
+        b(u,y+0.22,v,0.054,0.147,0.054,0xffdb91,'lit');
+        if(i%2===0) b(x+Math.cos(a)*0.37,y+0.13,z+Math.sin(a)*0.37,0.95,0.029,0.029,iron,'plain',-a,0,-0.63);
+      }
+    } else {
+      b(x,y+0.18,z,0.28,0.12,0.28,brass,'column');
+      b(x,y,z,0.195,0.32,0.195,f===1 ? 0xffda97:0xffbc64,'shade');
+      b(x,y-0.16,z,0.27,0.05,0.27,iron,'column');
+    }
+    halo(x,y,z,big ? 1.73 : 1.3,big ? 0xe2954b : 0xffac58);
+    glow(x,y-0.16,z,big ? 23 : 11, f===1 ? 0xffce8b : 0xffb366,big ? 5.4 : 4.15);
+  }
+  for(const [x,z] of [[10,19],[10,27.55],[22,38],[19.7,7]]) lamp(x,z,0,true);
+  for(const [x,z] of [[14,14],[31,16],[30,27],[35,6],[39,11],[25,14],[5,11],[14,36],
+    [8,40],[5,34],[37,28],[29,39],[38,32],[38,39],[3.5,24],[29,34]]) lamp(x,z,0);
+  for(const [x,z] of [[7,11],[15,11],[20,4],[25,14],[34,6],[37,12],[30,19],[31,29],[39,37],
+    [38,25],[24,38],[16,40],[10,34],[6,28],[14,20],[11,14],[26,31]]) lamp(x,z,1);
+  lamp(m.iron.x,20,m.iron.f);
+  for (const s of stairs)
+    glow(s.x,elevation(s.from)+4.21,s.spiral ? 6:(s.lo+s.hi)/2,10,s.x===29 ? 0xffbc72:0xa8c9ff,4.5);
+  for(const y of [2.48,6.48]) for(const u of [18.35,25.65]) {
+    for (const v of [14.6,29.4]) {
+      glow(v,y,u,10,0x83bbff);
+      glow(u,y,v,10,0x83bbff);
+    }
+  }
+  const cull=shop.finish(g.stage.renderer);
+  const pool=lights.slice();
+  const forward=new T.Vector3();
+  let prepared=false;
+  function update() {
+    if (!prepared) {
+      // The first reverse look through the secret opening can reveal an
+      // entire wing. Compile its variants and upload shared maps at mount,
+      // before the player is running. Preserve the caller's render target.
+      const {renderer,scene,vhs}=g.stage;
+      const previous=renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(vhs.rt);
+        shop.prepare();
+        const materials=renderer.compile(root,g.camera,scene);
+        for(const mat of materials) if(mat.map?.image) renderer.initTexture(mat.map);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+      prepared=true;
+    }
+    const cam=g.camera.position;
+    const air=g.stage.scene.fog;
+    if(air)air.far=32+52*clamp(Math.max((cam.y-6)/10,(cam.z-41)/8));
+    cull(g.camera,session.escape?.motion.gate>0);
+    water(session.now / 60);
+    seepage(session.now / 60);
+    flow(session.now / 60);
+    // Reserve a pair of lights for the opposite walk. Otherwise the resident
+    // disappears when the whole light pool is occupied by the near windows.
+    const court=cam.y<7.85 && cam.x>10 && cam.x<34 && cam.z>11 && cam.z<33 && cam.y>0;
+    const exterior=cam.z>47;
+    g.camera.getWorldDirection(forward);
+    const f=cam.y>4 ? Y : 0;
+    const acrossX=Math.abs(22-cam.x)>Math.abs(22-cam.z);
+    const sign=Math.sign(22-(acrossX ? cam.x:cam.z));
+    const far=22+sign*7.4;
+    const deck=exterior || (court && sign*(acrossX ? forward.x:forward.z)>0.05);
+    for(const a of pool) {
+      a.required=false;
+      a.dist=(a.x-cam.x)**2+(a.z-cam.z)**2+4*(a.y-cam.y)**2;
+      const behind=(cam.x-a.x)*forward.x+(cam.z-a.z)*forward.z;
+      // Avoid spending a slot on a nearby lantern behind a solid partition.
+      // Keep a small allowance for spill from off-screen candles at corners.
+      a.rank = a.dist + Math.max(0,behind)*4;
+      if(a.dist<145 && !m.ray(cam,a,true)) a.rank+=52;
+    }
+    // A temple visible beyond the last arch can be lit from behind
+    // that arch. Do not discard its actual source as an offscreen lamp.
+    for(const figure of session.wax.figures){
+      const a=figure.observedBy;
+      if(a){
+        a.required=true;
+        a.rank=-1/(1+a.dist);
+      }
+    }
+    pool.sort((a,b)=>a.rank-b.rank);
+    g.lights.lights.forEach((l,i)=>{
+      if(exterior && i>=3 && i<=5){
+        // Catch the freestone details on both turrets and the distant
+        // bell openings, which the nearby bridge lamps cannot illuminate.
+        const centre=i===3;
+        l.position.set(centre?22:i===4?5:39,centre?22:12,centre?21:46);
+        l.color.setHex(centre?0xffca82:i===4?0xffdda2:0xadccff);
+        l.distance=centre?14:9;
+        l.intensity=centre?130:42;
+        return;
+      }
+      if (exterior && i===2) {
+        l.position.set(22,4.6,46.1);
+        l.color.setHex(0xffbc76);
+        l.distance=9;
+        l.intensity=26;
+        return;
+      }
+      if (deck && i<2) {
+        const s=sides[i];
+        if (exterior) {
+          l.position.set(22+s*8,6,48.5);
+          l.color.setHex(0xabc8ff);
+          l.distance=17;
+          l.intensity=104;
+        } else {
+          const u=22+s*3.65;
+          l.position.set(acrossX ? far:u,f+2.48,acrossX ? u:far);
+          l.color.setHex(0xffbf7a);
+          l.distance=9;
+          l.intensity=22;
+        }
+        return;
+      }
+      const a=pool[i-(exterior ? 6:deck ? 2:0)];
+      l.position.set(a.x,a.y,a.z);
+      l.color.setHex(a.c);
+      l.intensity=a.required?a.p:a.p*clamp((145-a.dist)/68);
+      l.distance=a.r*1.75;
     });
   }
-  // Mirror only the near living room pane. Local clipping excludes the real neighbouring house.
-  const rt = new T.WebGLRenderTarget(384, 230),
-    mirror = g.camera.clone(false);
-  const plane = new T.Plane(new T.Vector3(-1, 0, 0), 13.9);
-  const glass = new T.Mesh(
-    new T.PlaneGeometry(6.86, 1.26),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: T.DoubleSide,
-      uniforms: { room: { value: rt.texture }, projector: { value: new T.Matrix4() } },
-      vertexShader:
-        'uniform mat4 projector;varying vec4 p;varying vec3 dir;void main(){vec4 w=modelMatrix*vec4(position,1.);dir=cameraPosition-w.xyz;p=projector*w;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:
-        'uniform sampler2D room;varying vec4 p;varying vec3 dir;void main(){vec3 c=texture2D(room,p.xy/p.w*.5+.5).rgb;gl_FragColor=vec4(c,.09+.31*pow(1.-abs(normalize(dir).x),2.));}',
-    }),
-  );
-  glass.rotation.y = Math.PI / 2;
-  glass.position.set(13.974, 1.65, 38.9);
-  root.add(glass);
-  glass.visible = false;
-  const dir = new T.Vector3();
-  l.feeds = {
-    draw() {
-      const c = g.camera,
-        r = g.stage.renderer,
-        p = c.position;
-      glass.visible = false;
-      if (
-        !g.settings.quality ||
-        p.z < 33 ||
-        p.x < 8 ||
-        p.x > 13.96 ||
-        g.mode !== 'house' ||
-        c.getWorldDirection(dir).x < -0.4
-      )
-        return;
-      mirror.position.copy(p);
-      mirror.position.x = 27.948 - p.x;
-      dir.x *= -1;
-      mirror.lookAt(dir.add(mirror.position));
-      mirror.projectionMatrix.copy(c.projectionMatrix);
-      mirror.updateMatrixWorld();
-      glass.material.uniforms.projector.value.multiplyMatrices(
-        mirror.projectionMatrix,
-        mirror.matrixWorldInverse,
-      );
-      const old = r.getRenderTarget(),
-        clip = r.clippingPlanes,
-        hand = g.player.hand;
-      const vis = hand.visible;
-      hand.visible = false;
-      const actor = l.actor.root,
-        visible = actor.visible;
-      if (actor.position.x > 14) actor.visible = false;
-      try {
-        r.clippingPlanes = [plane];
-        r.setRenderTarget(rt);
-        r.render(g.stage.scene, mirror);
-      } finally {
-        r.setRenderTarget(old);
-        r.clippingPlanes = clip;
-        hand.visible = vis;
-        actor.visible = visible;
-      }
-      glass.visible = true;
-    },
-  };
-  return {
-    update,
-    dispose() {
-      rt.dispose();
-      root.traverse((o) => {
-        if (o.isInstancedMesh) o.dispose();
-      });
-    },
-  };
+  return { update, tex:shop.tex, dispose() {
+    shop.dispose();
+    root.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); });
+  } };
+}
+
+function grounds({place:b, halo, exterior},glow,piers) {
+  for(const {x,z,w,d} of piers) b(x,4,z,w,8,d,0x796e59,'stone');
+  b(22,-0.15,22,12,0.24,12,0x4d5a61,'flagstone');
+  for(const s of sides) {
+    const e=22+s*5.8;
+    for(const u of [20,24]) {
+      b(e-s*0.215,5.37,u,0.47,2.8,0.048,0xffffff,'banner',halfPi);
+      b(u,5.37,e-s*0.215,0.47,2.8,0.048,0xffffff,'banner');
+    }
+    for(const y of [3.85,7.88]) {
+      b(e,y,22,0.52,0.22,12,trim,'stone');
+      b(22,y,e,12,0.22,0.52,trim,'stone');
+    }
+  }
+  for(const x of [16,28]) for(const z of [16,28]) {
+    b(x,8,z,1.04,0.22,1.04,trim,'stone');
+  }
+  exterior(()=>{
+  b(22,-0.1,56.5,3.6,0.2,29,0x9b968b,'flagstone');
+  b(22,-2.45,56.5,92,0.2,29,0x283c39,'rug');
+  b(22,-0.1,78.5,33,0.2,15,0x756b58,'flagstone');
+  for(const s of sides) {
+    const x=22+s*1.92;
+    b(x,0.3,56.5,0.32,0.8,29,0x8d928c,'stone');
+    b(x,0.69,56.5,0.39,0.13,29,trim,'stone');
+    for(const z of [44.9,50,57,64,70]) {
+      b(x,0.61,z,0.46,1.22,0.46,stone,'stone');
+      b(x,1.38,z,0.31,0.35,0.31,0xffcc6d,'shade');
+      b(x,1.61,z,0.44,0.12,0.44,iron,'column');
+      halo(x,1.37,z,1.04,0xffbd79);
+      glow(x,1.5,z,6,0xffa753,3);
+    }
+  }
+  });
 }
