@@ -17,14 +17,18 @@ export const rising=f=>f.id==='W01' && (f.motion?.rise??(f.pose?24:0))<24;
 // Advance once after simulation resolved the movement for this tick.
 // Visual extension survives an interrupted strike. Attack time does not.
 export function stepWax(f,moved,turnDelta=0){
-  if(f.observed)return false;
+  if(f.observed||f.eligible===false)return false;
   const m=f.motion??={rise:f.id==='W01'?0:24,unfold:0,offset:0,extension:0,drive:0,feet:[]};
   const lifting=rising(f);
   const {extension,offset,unfold,drive}=m;
   if(lifting)m.rise++;
+  if(f.id==='W10'&&!m.unfold)m.jawSide=f.flank?(turnDelta>0?-1:1):0;
   const contact=clamp(f.reach/21);
   m.extension+=clamp(contact-m.extension,-.087,.07);
-  if(moved||contact||m.unfold>0)m.unfold=Math.min(17,m.unfold+1);
+  if(f.hunting===false)m.unfold=Math.max(0,m.unfold-1);
+  // Do not charge the arm reach while the wrists are pinned to the chair.
+  // At tick 24 they must still be at the sides where the release left them.
+  else if(!lifting&&(moved||contact||m.unfold>0||f.hunting))m.unfold=Math.min(17,m.unfold+1);
   const lag=f.id==='W10'?.94:.69;
   m.offset=clamp(m.offset*lag-turnDelta,-.84,.84);
   if(Math.abs(m.offset)<.002)m.offset=0;
@@ -72,8 +76,9 @@ function leg(f,i,hip,h,seat,drive){
     const u=clamp((t-(flight?.25:.34))/(flight?.75:.66));
     const push=Math.sin(Math.PI*u);
     const loose=smooth(u*3.8),sweep=ease(.14,1,u);
-    const carry=f.id==='W13'&&i===0&&!flight?.016:flight?.218:.105;
-    const pitch=.29*push*(1-u);
+    const dragging=f.id==='W13'&&i===0&&!flight;
+    const carry=dragging?.003:flight?.218:.105;
+    const pitch=(dragging?.024:.29)*push*(1-u);
     const forward=landing(f,f.pos,s);
     const c=Math.cos(f.yaw), sn=Math.sin(f.yaw);
     const x=lock.point.x-f.pos.x,z=lock.point.z-f.pos.z;
@@ -83,6 +88,7 @@ function leg(f,i,hip,h,seat,drive){
     ankle.x=mix(ankle.x,mix(s*clamp(s*(x*c-z*sn),.046,.208),s*.102,loose),drive);
     ankle.z=mix(ankle.z,mix(mix(clamp(x*sn+z*c,-.31,.31),-.233,loose),
       flight?((forward.x-f.pos.x)*sn+(forward.z-f.pos.z)*c):.245,sweep),drive);
+    if(dragging&&lock.stamp===0)ankle.z=mix(.031-.167*ease(0,.42,f.stride),ankle.z,ease(.42,.81,f.stride));
     ankle.y+=y*drive;
     const angle=lock.yaw-f.yaw;
     footRot.y=mix(footRot.y,clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-.42,.42)*(1-loose),drive);
@@ -128,6 +134,14 @@ function arm(f,s,hip,chest,prop,propRot,u,step,reach,t){
   } else if(id==='W09'){
     wrist.copy(prop).add(v(s*.157,-.024,.006));
     handRot.set(.03,-s*.97,.15);
+    if(s>0){
+      // Slide out from under the folded linen before reaching over it.
+      const free=ease(0,.6,u);
+      wrist.x+=.134*Math.sin(u*Math.PI);
+      wrist.lerp(v(.149,chest.y-.089,chest.z+.555),free*ease(.42,1,u));
+      handRot.y*=(1-free);
+      handRot.x=-.24*free;
+    }
   } else if(id==='W12'&&s===1){
     wrist.set(.122,hip.y+.16+u*.406-.123*reach,.224+.28*reach);
     handRot.set(-.16-u*1.2+1.14*reach,-.6,.12);
@@ -148,12 +162,13 @@ function arm(f,s,hip,chest,prop,propRot,u,step,reach,t){
     handRot.x=mix(handRot.x,-.39-.25*step*s+.38*reach,u);
     handRot.y=mix(handRot.y,-s*.12,u);
     handRot.z=mix(handRot.z,s*.26,u);
-    // A lifted, inward-facing invitation. No change to the wrist or the
-    // attack segment; rotate only the fingers away from a passing sleeve.
+    // Lift the inviting hand to the near shoulder as it closes.
     if(id==='W03'&&s>0){
       handRot.x-=u*(1-reach)*1.05;
       handRot.y-=u*(1-reach)*.22;
+      wrist.y+=.095*reach;
     }
+    if(id==='W13')wrist.lerp(v(s*.136,chest.y-.282,chest.z+.479),u);
   }
   // Keep the elbow outside the torso through a fold. Geometry follows
   // the same start/end pivots for both detail levels.
@@ -188,16 +203,26 @@ export function waxPose(f) {
   const head=chest.clone().add(v(tilt*.058*nod,h*.25-.179-stoop*.31,.113+.068*seat+.083*bow+.047*reach));
   const neckLock=ease(.26,.77,.5+.5*Math.sin(wave-.68))*2-1;
   const roll=tilt+(id==='W09'?.45:.231)*nod+(id==='W09'?.046:.185)*drive*neckLock;
-  const headRot=e(.27+.45*stoop-.2*nod+.21*bow+.29*reach,tilt*.7+(m?.offset??0)+.17*step,roll);
+  const headRot=e(.27+.45*stoop-.2*nod+.21*bow+.29*reach,
+    tilt*.7+(m?.offset??0)+.17*step+(f.listen??0),roll);
+  if(m?.jawSide){
+    // Keep the late chin against the raised shoulder seam until the first
+    // sideways step. The pivot is the bottom ring of this particular cast.
+    const u=ease(2,8,release)*(1-ease(9,16,release));
+    const side=m.jawSide,person=wardrobe[id];
+    headRot.z=mix(roll,.28*side,u);
+    const chin=v(0,-.068-person.chin,.058).applyEuler(headRot);
+    head.lerp(v(side*person.shoulder,.086,.028).add(chest).sub(chin),u);
+  }
   const prop=chest.clone().add(v(0,-.095,.355)),propRot=e();
   if(id==='W02'){prop.x=-armOpen*.215;prop.z-=armOpen*.046;propRot.z=1.35*armOpen;}
   if(id==='W04'){prop.x=armOpen*.174;prop.y+=.121*armOpen;prop.z-=armOpen*.067;propRot.z=-1.28*armOpen;}
   if(id==='W07'){prop.x=-.196;prop.z-=.065;}
-  if(id==='W09'){prop.y-=.083;prop.z-=.116;}
+  if(id==='W09'){prop.y-=.083;prop.z-=.116;prop.x-=.107*armOpen;}
   if(id==='W11'){prop.y+=.12*armOpen;propRot.x=1.43*armOpen;}
   if(trays[id]||id==='W09'){
     prop.x=mix(prop.x,id==='W07'?-.17:0,reach);
-    prop.z=mix(prop.z,chest.z+(id==='W09'?.48:.525),reach);
+    prop.z=mix(prop.z,chest.z+(id==='W09'?.34:.525),reach);
     propRot.z*=1-.67*reach;
     propRot.x*=1-.74*reach;
   }

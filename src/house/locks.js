@@ -5,6 +5,7 @@ import { texture } from './studio.js';
 import { panelling } from './timber.js';
 import { timberShader } from './timberGrain.js';
 import { impression } from './service.js';
+import { leafAngle, leafSides } from './doorLeaf.js';
 
 // Batch by moving part. Both the key bow and the escutcheon use the same trefoil.
 function craft(parent) {
@@ -72,7 +73,7 @@ export function locks({ root, map, game, escape, view }) {
     frame.position.set(door.x, floorAt(door), door.z);
     frame.rotation.y = Math.atan2(door.approach.x - door.x, door.approach.z - door.z);
     const width = Math.max(door.w, door.d) / (gate ? 2 : 1), h = door.height;
-    for (const s of gate ? [1, -1] : [1]) {
+    for (const s of leafSides(door)) {
       const leaf = new T.Group();
       frame.add(leaf);
       leaf.position.x = -s * width * (gate ? 1 : .5);
@@ -165,7 +166,7 @@ export function locks({ root, map, game, escape, view }) {
   return function update(now) {
     for (const { name, leaf, s } of leaves) {
       const t = escape.motion[name];
-      leaf.rotation.y = s * (1 - (1 - t) ** 2) * Math.PI / 2;
+      leaf.rotation.y = leafAngle(t, s);
     }
     game.camera.getWorldDirection(dir);
     for (const { name, key, q, glint } of keys) {

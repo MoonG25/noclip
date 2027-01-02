@@ -1,5 +1,6 @@
 import { clamp, floorAt, stairT, mix } from './map.js';
 import { stairs, elevation, Y } from './levels.js';
+import { attacks } from './combat.js';
 
 const step = .99;
 const ease = t => (t=clamp(t), t*t*(3-2*t));
@@ -69,4 +70,22 @@ export function stance(e, o, base, run, load, end) {
   foot.rotation.set(weight*pitch,
     clamp(Math.atan2(Math.sin(heading),Math.cos(heading)),-.6,.6)*(1-toeOff)*weight+
       side*.092*(1-weight),0,'YXZ');
+  if(load>0){
+    const kind=e.attackKind??'lunge', spec=attacks[kind];
+    const age=e.contactAge??e.age;
+    // Set a wide base, plant the rear foot on the inhale and break
+    // contact only once forward motion starts. A hook pivots on one toe.
+    if(kind==='lunge'){
+      const brace=load*(1-ease((age-spec.drive+3)/3));
+      foot.position.z=mix(foot.position.z,side>0?-.31:.176,brace);
+    }else if(kind==='sweep'){
+      const twist=load*(1-1.4*ease((age-spec.lock)/(spec.last-spec.lock)));
+      foot.rotation.y+=e.attackSide*twist*(side===e.attackSide?.68:.29);
+      foot.position.x+=side*.081*load;
+    }else{
+      foot.position.x+=side*.052*load;
+      foot.rotation.x+=.105*load;
+      foot.position.y+=.02*load;
+    }
+  }
 }

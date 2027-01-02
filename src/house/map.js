@@ -9,6 +9,7 @@ import { Grid } from '../world/grid.js';
 import { ColliderGrid } from '../world/colliders.js';
 import { RNG } from '../core/rng.js';
 import { Nav } from './castleNav.js';
+import { hitsLeaf, resolveLeaf, rotateLeaves } from './doorLeaf.js';
 
 export const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 export const D = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
@@ -153,6 +154,7 @@ export class Blueprint {
     this.slabs = [];
     this.steps = [];
     this.doors = {};
+    this.leaves = [];
     this.room = rng.pick(chambers);
     this.layout();
     this.stairwells();
@@ -241,11 +243,19 @@ export class Blueprint {
     this.solid(b, height, 3.84, 'wall');
     this.solid(b, 0, height, 'wall');
     b.collider = this.solids.at(-1);
+    b.collider.intersects = () => !b.leaves;
     return b;
+  }
+  rotateDoor(name, t) {
+    const door = this.doors[name];
+    door.collider.rotating = true;
+    rotateLeaves(door, t, this.leaves);
+    this.nav.destination = null;
   }
   unlock(name) {
     const b = this.doors[name];
     if (b.open) return;
+    if (!b.leaves) this.rotateDoor(name, 1);
     b.open = true;
     this.solids.splice(this.solids.indexOf(b.collider), 1);
     const blocks = this.bounds[b.f];
@@ -465,6 +475,7 @@ export class Blueprint {
   }
   resolve(p, r) {
     if (p.f < 2) {
+      for (const leaf of this.leaves) if (p.f === leaf.f) resolveLeaf(leaf, p, r);
       this.grids[p.f].resolve(p, r);
       for (let i = 0; i < stairs.length; i++) {
         const s = stairs[i];
@@ -501,9 +512,14 @@ export class Blueprint {
         ? Math.abs(stairT(a,s) - stairT(b,s)) < .22 && b.z <= 8 && Math.abs(D(b,this.spire)-2) < .89-r
         : Math.abs(b.x-s.x) <= s.width/2-.11-r && stairT(b,s) >= 0 && stairT(b,s) <= 1;
     }
-    return unobstructed(this.walkIndex[a.f],a,b,r,false);
+    return this.clearLeaves(a,b,r) && unobstructed(this.walkIndex[a.f],a,b,r,false);
+  }
+  clearLeaves(a, b, r) {
+    for (const leaf of this.leaves) if (a.f === leaf.f && hitsLeaf(leaf,a,b,r,true)) return false;
+    return true;
   }
   ray(a, b, vision = false) {
+    for (const leaf of this.leaves) if (hitsLeaf(leaf,a,b)) return false;
     return unobstructed(this.sightIndex,a,b,0,vision);
   }
   // Audio keeps its own material and diffraction rules. Narrow the set of
@@ -526,10 +542,12 @@ export class Blueprint {
       bits[i]=0;
       while(mask){
         const low=31-Math.clz32(mask&-mask);
-        boxes.push(this.solids[32*i+low]);
+        const box = this.solids[32*i+low];
+        if (!box.rotating) boxes.push(box);
         mask&=mask-1;
       }
     }
+    for (const leaf of this.leaves) if (hitsLeaf(leaf,a,b)) boxes.push(leaf);
     return boxes;
   }
 }

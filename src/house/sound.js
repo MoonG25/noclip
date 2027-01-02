@@ -3,19 +3,26 @@ import { bearing } from '../game/guidance.js';
 import { $ } from '../core/dom.js';
 import { acousticPath, houseSurface } from '../audio/spatial.js';
 import { landing } from './residentGait.js';
+import { attacks, strikeBody, strikePoint } from './combat.js';
 import { trays } from './waxWardrobe.js';
 import { weather } from './weather.js';
 
 const cues = {
-  발:['양말이 바닥을 누른다','sock',.8], 발견:['창가에서 마룻장이 운다','wood',.61],
+  발:['양말이 바닥을 누른다','sock',.8], 발견:['발끝이 돌아간다','sock',.61],
+  제동:['발이 밀린다','sock',.78,.71],
   관절:['관절이 맞물린다','china',.74,.72], 마찰:['인형의 옷자락이 스친다','lining',.54,1.36],
   끌림:['뒤꿈치가 끌린다','shoe',.61,.63], 밀랍:['턱이 벌어진다','china',.74,.49],
   secret:['경첩이 길게 운다','wood',.7,.56], side:['빗장이 밀린다','wood',.66,1.24],
   gate:['정문이 열린다','wood',.94,.69],
-  난간:['난간을 짚는다','wood',.72], 수색:['소매가 벽을 스친다','cloth',.41],
+  난간:['난간을 짚는다','wood',.72],
   덮침:['숨을 들이켠다','breath',.74], 헛손질:['소매가 스친다','cloth',.54],
   포획:['숨이 막힌다','breath',.59,.78], off:['','cloth',.35], end:['','wind',.46],
   impact:['','wood',.38,.68],
+};
+const warnings={
+  lunge:cues.덮침,
+  sweep:['한쪽 소매가 팽팽해진다','lining',.87,1.28],
+  high:['턱을 들고 숨을 삼킨다','breath',.79,1.46],
 };
 
 export function residentFoot(e,q){
@@ -38,14 +45,24 @@ export function exposure(gate,p){
   return p.z<44.62 ? 1 : 2;
 }
 
-export function fromPose(f,v){
+export function fromPose(f,v,out={}){
   const a=f.pos,c=Math.cos(f.yaw),s=Math.sin(f.yaw);
-  return {x:a.x+c*v.x+s*v.z,y:floorAt(a)+v.y,z:a.z-s*v.x+c*v.z,f:a.f};
+  out.x=a.x+c*v.x+s*v.z;
+  out.y=floorAt(a)+v.y;
+  out.z=a.z-s*v.x+c*v.z;
+  out.f=a.f;
+  return out;
 }
 
 function waxPoint(f,id) {
   const t=f.rigPose;
   if(!t)return;
+  if(id==='관절'){
+    const joint=f.id==='W01'||f.id==='W03'?t.arms[1].wrist:
+      f.id==='W07'?t.legs[1].ankle:f.id==='W09'?t.arms[1].elbow:
+      f.id==='W10'?t.head:f.id==='W13'?t.legs[0].ankle:t.chest;
+    return fromPose(f,joint);
+  }
   if(id==='끌림'){
     const [l,r]=t.legs;
     const a=l.ankle.z<r.ankle.z?l.ankle:r.ankle;
@@ -54,6 +71,19 @@ function waxPoint(f,id) {
   if(id==='밀랍')return fromPose(f,t.head);
   if(id==='마찰'&&f.reach)return fromPose(f,t.arms[1].wrist);
   return fromPose(f,id==='마찰'?t.hip:t.chest);
+}
+
+const body={},joint={},movingSource={};
+function warningPoint(e,out){
+  strikeBody(e.age,e.attackKind,e.attackSide,body);
+  const sweep=e.attackKind==='sweep';
+  const height=sweep?.606:.795, forward=sweep?.006:.19;
+  const c=Math.cos(body.pitch),s=Math.sin(body.pitch);
+  const z=height*s+forward*c, x=sweep?.263*e.attackSide:0;
+  joint.x=x*Math.cos(body.twist)+z*Math.sin(body.twist);
+  joint.y=body.y+height*c-forward*s;
+  joint.z=body.z+z*Math.cos(body.twist)-x*Math.sin(body.twist);
+  return fromPose(e,joint,out);
 }
 
 function footfall(l,event){
@@ -85,17 +115,33 @@ export class HouseSound {
   play(id,q){
     const {l,m}=this;
     if(this.closed) return;
+    if(id==='취소'){
+      this.warning?.stop();
+      this.warning=null;
+      if(this.cue?.rank===6){
+        this.cue=this.hand;
+        this.hand=null;
+      }
+      return;
+    }
     if(id==='step'){
       l.game.audio.sfx.footstep(houseSurface(q),l.game.player.sprinting ? 1 : .6);
       this.resonate(q);
       return;
     }
     if(!cues[id]) return;
-    let [label,key,gain,rate=1]=cues[id];
+    const enemy=l.enemy;
+    const attack=id==='덮침' && enemy?.attackKind;
+    let [label,key,gain,rate=1]=attack?warnings[attack]:cues[id];
     const from={x:q.x,z:q.z,f:q.f??0};
     const f=waxEvents.has(id)&&l.wax.figures.find(fig=>fig.pos===q);
+    if(waxEvents.has(id) && (!f || f.eligible===false))return;
     const height=id==='난간'?1.13:id==='발견'||id==='impact'?.04:id==='덮침'||id==='포획'?1.69:1.32;
     let point=f&&waxPoint(f,id)||{...from,y:floorAt(from)+height};
+    if(attack)point=warningPoint(enemy);
+    if(id==='헛손질' && enemy?.attackKind)point=fromPose(enemy,
+      strikePoint(attacks[enemy.attackKind].last,enemy.attackSide||1,enemy.attackKind,enemy.attackSide));
+    if(id==='발견'||id==='제동')point=residentFoot(enemy,from);
     let rank=priority[id]??1;
     if(id==='발'){
       point=residentFoot(l.enemy,from);
@@ -112,15 +158,18 @@ export class HouseSound {
       if(travel&&f.reach){rank=5;label='밀랍 손이 스친다';gain=.75;}
       const wet=travel&&exposure(l.map.doors.gate,f.pos)===2;
       if(wet)rate*=.87;
-      const duration=travel?.254:id==='관절'?.18:id==='난간'?.42:id==='secret'?1.31:.84;
+      const duration=attack?attacks[attack].first/60:
+        travel?.254:id==='관절'?.18:id==='난간'?.42:id==='secret'?1.31:.84;
       const voice=m.bank.play(key,{point,gain,rate,priority:rank>=4||id==='포획'||id==='밀랍',duration,
         // The first five breath slots are inhales. Keep the two exhale
         // slots out of the warning, even on a long route with many attacks.
-        side:id==='덮침'?-1:undefined,
+        side:attack==='sweep'?enemy.attackSide:id==='덮침'?-1:undefined,
         // wood[1] has both the latch onset and a sustained creak. 2 and
         // 3 are single knocks, easily mistaken for the first joint.
         take:id==='secret'?1:undefined,tailGain:id==='secret'?.16:undefined,
         send:id==='관절'?.35:id==='덮침'?.32:id==='secret'?.28:wet?.1:1});
+      if(attack)this.warning=voice;
+      if(id==='제동')m.bank.play('cloth',{point,gain:.42,rate:.73,duration:.22,send:.1});
       if(travel){
         this.stopDrag(f);
         const voices=[voice];
@@ -148,9 +197,10 @@ export class HouseSound {
        (!this.cue || l.now>=this.cue.until || this.cue.owner?.observed || rank>this.cue.rank ||
         rank===5&&this.cue.rank===6)){
       const path=acousticPath(l,l.game.camera.position,point);
+      if(path.kind==='wall'||path.kind==='floor')return;
       if(path.distance>18||path.gain*gain/Math.max(1,path.distance/2)<.024)return;
       const prefix=path.kind==='glass'?'유리 너머 · ':point.f>=2?'계단 · ':'';
-      const cue={from:point,label:prefix+label,until:l.now+(rank>=5?47:id==='발'?24:34),rank,
+      const cue={from:point,label:prefix+label,until:l.now+(attack?attacks[attack].first:rank>=5?47:id==='발'?24:34),rank,
         owner:rank!==4&&f};
       // A real hand within reach remains actionable during an inhale.
       if(rank===5&&this.cue?.rank===6&&this.cue.until>l.now)this.hand=cue;
@@ -212,6 +262,11 @@ export class HouseSound {
     return (high>1.5?'위층 · ':high< -1.5?'아래층 · ':'')+bearing(l.grid,p,c.from)+' · '+c.label;
   }
   update(){
+    if(this.warning){
+      const e=this.l.enemy;
+      if(e.state==='덮침' && e.age<attacks[e.attackKind].first)this.warning.move?.(warningPoint(e,movingSource));
+      else this.warning=null;
+    }
     for(const f of this.drag.keys())if(f.observed)this.stopDrag(f);
     this.weather();
     const {l}=this;

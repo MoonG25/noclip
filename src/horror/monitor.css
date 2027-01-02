@@ -151,12 +151,26 @@
   #screen-tapes .cover {
     aspect-ratio: 1.5;
   }
+  /* Leave both the roof and the near end of the approach in frame. */
+  #screen-tapes .tape[data-index="5"]:not(.locked) .cover {
+    aspect-ratio: 1;
+  }
+  #screen-tapes .tape[data-index="5"] .rec {
+    top: 2px;
+    left: 3px;
+    font-size: 12px;
+  }
   #screen-tapes .keyhint,
   #screen-tapes .panel-head p {
     display: none;
   }
   #screen-tapes .sleeve {
     padding: 7px;
+  }
+}
+@media (max-height: 770px) and (min-width: 761px) {
+  #screen-tapes .tape[data-index="5"] .cover img {
+    object-position: 50% 66%;
   }
 }
 @media (max-width: 760px) {

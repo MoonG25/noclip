@@ -22,6 +22,7 @@ export class House {
       resolve: (p, r) => {
         m.resolve(p, r);
         this.enemy.separate(p);
+        this.wax.separate(p, r);
       },
       hits: (x, z, r) => m.grids[game.player.pos.f].hits(x, z, r),
     };
@@ -57,7 +58,8 @@ export class House {
     lights.hemi.color.set(0xb2bedd);
     lights.hemi.groundColor.set(0x9c6e58);
     lights.hemi.intensity = 0.68;
-    p.reset(this.map.spawn.x, this.map.spawn.z, 0);
+    // Look across the courtyard, along the first pair of lit windows.
+    p.reset(this.map.spawn.x, this.map.spawn.z, -.89);
     p.pos.f = 0;
     p.lit = 0.73;
     p.hand.visible = true;
@@ -162,7 +164,7 @@ export class HouseState extends Tape {
     l.updateLocks(l.now);
     g.hud.prompt(l.escape.prompt(l.escape.target(g.player, g.camera)));
     g.fx.fade = Math.min(1, g.fx.fade + dt * 2.7);
-    g.fx.stress = g.settings.comfort ? 0 : clamp((4 - l.enemy.dist) / 4) * 0.24;
+    g.fx.stress = g.settings.comfort || !l.enemy.los ? 0 : clamp((4 - l.enemy.dist) / 4) * 0.24;
     g.fx.show();
     g.hud.update(dt, g.player, g.tape.elapsed, l.noise);
   }

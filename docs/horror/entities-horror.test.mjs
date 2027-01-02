@@ -31,7 +31,8 @@ test('05 · observed tray stops sounding, inhale wins over joints, footsteps and
     const h={key,options,stop(){h.stopped=true},fade(){}};
     calls.push(h);return h;
   }};
-  const fig={id:'W02',pos:pt(14,27),yaw:0,pose:1,stride:1.3,reach:0};
+  // The tray-bearing W02 is now permanently still. W07 carries a moving tray.
+  const fig={id:'W07',eligible:true,pos:pt(14,27),yaw:0,pose:1,stride:1.3,reach:0};
   fig.rigPose=waxPose(fig);
   const l={map:new Blueprint(7),now:1,game:{
     player:{pos:pt(14,30)},audio:{mixer:{bank}},camera:{position:new Vector3(14,1.62,30)},settings:{captions:true}},

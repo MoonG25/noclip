@@ -124,6 +124,7 @@ export class Nav {
       const visit = (v,d) => {
         const c = cost[u.id]+d;
         if (c < cost[v.id]) {
+          if (this.map.leaves.length && u.f === v.f && !this.map.clearLeaves(u,v,.285)) return;
           via[v.id] = u;
           cost[v.id] = c;
           est[v.id] = c+distance(v,b);

@@ -112,9 +112,12 @@ test('04 과거 단서의 확인 지점으로 곧바로 역주행하지 않는�
 
 test('05 중정 너머 마지막 목격 뒤 양쪽 회랑과 층계참을 순찰하고 무음 이동은 전달되지 않는다', () => {
   const map = new Blueprint(1996), a = new Resident(map), b = new Resident(map);
-  for (const e of [a,b]) for(let k=0;k<32;k++) e.update(pt(14,24-k*.055),0,0);
+  for (const e of [a,b]) {
+    for(let k=0;k<160;k++) e.update(pt(15.5,22),0,0);
+    assert.ok(e.los && e.glass);
+  }
   const places = new Set();
-  for(let k=0;k<3000;k++) {
+  for(let k=0;k<3200;k++) {
     a.update(pt(23,5,-1),1,0);
     b.update(pt(34,7,-1),1,0);
     assert.ok(!a.los && !b.los);

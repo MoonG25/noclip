@@ -224,6 +224,15 @@ export function build(session,shadowMap) {
         shop.prepare();
         const materials=renderer.compile(root,g.camera,scene);
         for(const mat of materials) if(mat.map?.image) renderer.initTexture(mat.map);
+        // compile() leaves vertex buffers lazy. The first glance back from
+        // the panel used to upload the whole gallery during a grab. Submit
+        // that view once at mount, off screen, without moving the player.
+        const door=m.doors.secret, a=door.approach;
+        const preview=new T.PerspectiveCamera(96,g.camera.aspect,.05,g.camera.far);
+        preview.position.set(a.x,elevation(a.f)+1.62,a.z);
+        preview.lookAt(a.x+(a.x-door.x)*.68,preview.position.y,a.z+1);
+        cull(preview,false);
+        renderer.render(scene,preview);
       } finally {
         renderer.setRenderTarget(previous);
       }
@@ -242,7 +251,8 @@ export function build(session,shadowMap) {
     const exterior=cam.z>47;
     g.camera.getWorldDirection(forward);
     const f=cam.y>4 ? Y : 0;
-    const acrossX=Math.abs(22-cam.x)>Math.abs(22-cam.z);
+    // At a corner light the walk actually in view, including its far window.
+    const acrossX=Math.abs(22-cam.x)*Math.abs(forward.x)>Math.abs(22-cam.z)*Math.abs(forward.z);
     const sign=Math.sign(22-(acrossX ? cam.x:cam.z));
     const far=22+sign*7.4;
     const deck=exterior || (court && sign*(acrossX ? forward.x:forward.z)>0.05);
@@ -257,7 +267,7 @@ export function build(session,shadowMap) {
     }
     // A temple visible beyond the last arch can be lit from behind
     // that arch. Do not discard its actual source as an offscreen lamp.
-    for(const figure of session.wax.figures){
+    for(const figure of session.wax.roster){
       const a=figure.observedBy;
       if(a){
         a.required=true;
@@ -291,11 +301,11 @@ export function build(session,shadowMap) {
           l.distance=17;
           l.intensity=104;
         } else {
-          const u=22+s*3.65;
+          const u=22+s*2.85;
           l.position.set(acrossX ? far:u,f+2.48,acrossX ? u:far);
           l.color.setHex(0xffbf7a);
           l.distance=9;
-          l.intensity=22;
+          l.intensity=42;
         }
         return;
       }

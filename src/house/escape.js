@@ -4,10 +4,12 @@ import { D, floorAt } from './map.js';
 
 // The key turns once. Opening is a live part of the chase, even before the gap is passable.
 const durations = { secret: 33, side: 22, gate: 42 };
+const hinges = Object.keys(durations);
 const forward = new Vector3(), delta = new Vector3();
 const labels = {
   brass: '황동 열쇠 줍기', iron: '정문 열쇠 줍기', secret: '벽판 열기', side: '빗장 밀기', gate: '정문 열기',
 };
+const targets = Object.keys(labels);
 
 export class Escape {
   constructor(map) {
@@ -38,7 +40,7 @@ export class Escape {
     camera.getWorldDirection(forward);
     const inside = m.inside(player.pos);
     let best, score = -Infinity;
-    for (const name of Object.keys(labels)) {
+    for (const name of targets) {
       const door = m.doors[name];
       if (door ? this.motion[name] : this[name]) continue;
       if (name === 'iron' && (!m.doors.secret.open || !inside)) continue;
@@ -82,21 +84,25 @@ export class Escape {
     } else {
       this.motion[name] = 1 / durations[name];
       sound.play(name, m.doors[name]);
+      enemy.alert(m.doors[name], name === 'side' ? .7 : 1);
       if (name === 'secret') {
         wax.awaken();
-        enemy.alert(m.doors.secret.approach);
         g.hud.message('인형은 빛을 비추고 지켜보면 멈춘다.', 2.8);
-      } else if (name === 'gate') g.hud.message('돌다리 끝까지 달려라.', 1.6);
+      } else {
+        wax.alert(m.doors[name].approach);
+        if (name === 'gate') g.hud.message('돌다리 끝까지 달려라.', 1.6);
+      }
     }
     g.hud.objective(this.objective);
     g.hud.prompt('');
   }
 
   tick() {
-    for (const name of Object.keys(durations)) {
+    for (const name of hinges) {
       const t = this.motion[name];
       if (!t || t === 1) continue;
       this.motion[name] = Math.min(1, t + 1 / durations[name]);
+      this.map.rotateDoor(name, this.motion[name]);
       if (this.motion[name] >= .7 && !this.map.doors[name].open) this.map.unlock(name);
     }
   }

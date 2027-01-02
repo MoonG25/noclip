@@ -52,9 +52,15 @@ export function capture(level){
     hand=focus;
     grip=-1;
     if(level.actor.limbs){
-      const [a,b]=level.actor.limbs.map(o=>o.hand.getWorldPosition(new Vector3()));
-      hand=a.distanceToSquared(start)<b.distanceToSquared(start)?a:b;
-      grip=hand===a ? -1 : 1;
+      const lead=level.actor.limbs.find(o=>o.s && o.s===level.enemy?.contactSide);
+      if(lead){
+        grip=lead.s;
+        hand=lead.hand.getWorldPosition(new Vector3());
+      }else{
+        const [a,b]=level.actor.limbs.map(o=>o.hand.getWorldPosition(new Vector3()));
+        hand=a.distanceToSquared(start)<b.distanceToSquared(start)?a:b;
+        grip=hand===a ? -1 : 1;
+      }
       level.sound.press(hand);
     }
     const push=start.clone().sub(focus);

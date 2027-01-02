@@ -17,11 +17,11 @@ function fixture(seed) {
   const game = {player:p, camera, hud:{message:noop,objective:noop,prompt:noop}, audio:{cue:noop,sfx:{denied:noop}}};
   const lv = {
     game, escape, wax, enemy, sound:{play:noop}, grid: m.grid,
-    colliders: { resolve(q,r) { m.resolve(q,r); enemy.separate(q); } },
+    colliders: { resolve(q,r) { m.resolve(q,r); enemy.separate(q); wax.separate(q,r); } },
     beamBlocked:(x,y,z) => !m.ray(camera.position,{x,y,z}),
     isWaterAt:() => false, groundAt:() => floorAt(p.pos),
   };
-  p.reset(m.spawn.x,m.spawn.z,0);
+  p.reset(m.spawn.x,m.spawn.z,-.89);
   p.pos.f=0;
   p.update(0,0,lv);
   return {m, escape, camera, p, wax, enemy, lv};
@@ -38,8 +38,9 @@ test('05 · 열쇠 순서, 샛문 역진입, 개방 프레임과 탈출 경계',
     use('brass');
     assert.ok(D(escape.hint()[1],m.doors.secret)>2);
     use('secret');
-    assert.ok(wax.awake && wax.figures.every(f => f.active));
-    assert.deepEqual(enemy.goal,m.doors.secret.approach);
+    assert.ok(wax.awake);
+    assert.deepEqual(wax.figures.filter(f=>f.active).map(f=>f.id),['W01','W03','W07','W09','W10','W13']);
+    assert.notEqual(enemy.state,'추적','a hinge alone does not identify the player');
     assert.ok(escape.motion.secret>0 && !m.doors.secret.open);
     for(let i=0;i<40;i++) escape.tick();
     assert.ok(m.doors.secret.open);
