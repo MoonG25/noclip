@@ -50,6 +50,12 @@ export default async function({run,press,page,shot,out}){
     await press('Enter');assert.ok(await run(()=>g.menu.asking));
     await press('Enter');
     await page.waitForFunction(()=>g.mode==='house',null,{polling:100});
+    if(!process.env.SOURCE_ROOT){
+      await page.waitForTimeout(550);
+      const hint=await page.locator('#tc-hint').boundingBox();
+      assert.ok(hint && hint.y+hint.height < .42*h, 'opening title covers the windows');
+      await shot(w+'-opening');
+    }
     await run(async()=>{
       const {pilot}=await import('/docs/horror/house-path.mjs');
       const driver=pilot('east',p,key,look);

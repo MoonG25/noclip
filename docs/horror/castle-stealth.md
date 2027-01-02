@@ -2,6 +2,8 @@
 
 [이전 녹화](../../screenshots/castle/stealth/before/idle.webm)와 [변경 후 같은 자리](../../screenshots/castle/stealth/after/idle.webm)에서 시드 7의 첫 5초를 비교할 수 있다. 이전에는 1틱에 발견, 43틱에 추격, 294틱에 포획됐다. 이제 제자리에 선 420틱 동안 발견이 없다. 맞은편 창에서 남자가 잠깐 멈추고 고개를 돌린다.
 
+[첫 배포 화면](../../screenshots/castle/stealth/after/patrol-center.jpg)에서 시작 자막이 창문 너머 어깨를 가렸다. [같은 155틱](../../screenshots/castle/stealth/after/patrol-clear.jpg)에서 레벨 5 제목을 위쪽으로 옮겨 첫 고갯짓이 보이게 했다. 메뉴에서 실제로 시작할 때 800×450, 1280×720, 1920×1080 모두 안내 글자의 아래 끝이 화면 높이의 42%보다 위에 있는지 검사한다.
+
 ## 같은 창가에서 다른 선택
 
 [몸을 낮춘 채 기다리기](../../screenshots/castle/stealth/after/low.webm)와 [일어서기](../../screenshots/castle/stealth/after/stand.webm)는 153틱까지 같은 입력이다. (15.52, 21.93)에서 일어서면 154틱에 발견과 추격이 함께 찍히고 187틱에 창기둥으로 시야가 끊겨 제동과 수색으로 바뀐다. [웅크리고 옆걸음](../../screenshots/castle/stealth/after/pass.json)으로 z=17.57까지 통과하면 발견되지 않는다. [뒷걸음 질주](../../screenshots/castle/stealth/after/range.json)는 155틱 발견, 183틱 거리 초과로 끝난다.

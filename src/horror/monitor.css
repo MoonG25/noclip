@@ -222,6 +222,17 @@
 #cue:empty {
   display: none;
 }
+/* Keep the opposite window and the resident's first turn in view. */
+#hud.house ~ #titlecard {
+  bottom: 52vh;
+  line-height: 1.15;
+}
+#hud.house ~ #titlecard #tc-code { font-size: clamp(30px, 7.5vh, 70px); }
+#hud.house ~ #titlecard #tc-name { font-size: clamp(16px, 3.2vh, 30px); }
+#hud.house ~ #titlecard #tc-hint {
+  margin-top: 1.6vh;
+  font-size: clamp(12px, 2vh, 17px);
+}
 /* 05 · The recorder's upper margin holds guidance and a separate, stable
    direction line. Reserve the lower margin for the action under the lens. */
 #hud.house :is(#message, #cue, #prompt) {
