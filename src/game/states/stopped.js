@@ -75,7 +75,7 @@ export class Dead extends Stopped {
       game.tape.elapsed = 0;
     }
     game.begin(game.levelIndex, game.level.seed);
-    if (game.levelIndex < LEVELS.length) game.entity.grace += Math.min(12, game.deaths * 3);
+    if (game.levelIndex < 2) game.entity.grace += Math.min(12, game.deaths * 3);
     game.input.lock();
   }
 }

@@ -24,7 +24,7 @@ export class Backflow extends Entity {
     this.wet = i => !!level.layout.water[i];
     this.disturbed = this.wasWet = this.landed = false;
     this.active = this.mesh.visible = true;
-    this.leg = this.rest = 0;
+    this.leg = this.rest = this.gate = 0;
     this.bank = null;
     this.splash = new Vector3();
     this.lastWet = this.origin = this.heading = -1;
@@ -112,11 +112,19 @@ export class Backflow extends Entity {
 
   _patrol() {
     const { grid: g, layout } = this.level;
-    const loop = layout.patrol ?? [layout.entityCell];
-    const point = this._center(loop[this.leg]);
+    // 마른 우회로로 가도 앞 수조가 비지 않게 한다. 같은 수역에서 건널목과
+    // 바깥 수로 사이를 오가며, 진행도가 넘어간 수조로는 되돌아가지 않는다.
+    const { crossings, channels } = layout;
+    if (!crossings) return this._center(layout.entityCell);
+    const left = Math.round(this.initial * (1 - this.progress));
+    while (this.gate + 1 < crossings.length && left < this.remaining[crossings[this.gate]]) {
+      this.gate++;
+      this.leg = 1;
+    }
+    const point = this._center((this.leg ? crossings : channels)[this.gate]);
     if (g.distance(this.pos.x,this.pos.z,point.x,point.z) > .12) return point;
-    this.leg = (this.leg + 1) % loop.length;
-    return this._center(loop[this.leg]);
+    this.leg ^= 1;
+    return this._center((this.leg ? crossings : channels)[this.gate]);
   }
 
   // 짧은 경로에서도 모서리의 마른 사분면을 스치거나 기둥을 뚫지 않는다.
@@ -212,7 +220,7 @@ export class Backflow extends Entity {
     this.wakeT += dt;
     if (this.climbT) return this._climb(dt);
     if (this.landed) {
-      this._advance(dt,player.pos,this.swim ? 8.8 : 3.78);
+      this._advance(dt,player.pos,this.swim ? 10.6 : 4.85);
       this.ashore = approach(this.ashore,this.swim ? 0 : 1,dt,7);
       if (this.brace && (this.brace+=dt)>1.62) this.brace=0;
       return;
@@ -223,7 +231,7 @@ export class Backflow extends Entity {
         events.push('surface');
         this.disturbed = true;
         // 짧은 왕복은 같은 돌진이다. 새 유예는 충분히 물을 떠난 뒤에만 준다.
-        if (this.dryT >= 2) this.reaction = 1.48;
+        if (this.dryT >= 2) this.reaction = this.phase ? 1.05 : 1.34;
         this.bank = null;
         this.rest = 0;
       }
@@ -234,7 +242,7 @@ export class Backflow extends Entity {
       this.lastWet = cell;
       this.splash.copy(player.pos);
       this.dryT = 0;
-      this._advance(dt,player.pos,this.phase ? 9.8 : 8.8,Math.min(1.5,this.reaction*6));
+      this._advance(dt,player.pos,this.phase ? 10.6 : 9.75,Math.min(1.5,this.reaction*6));
     } else {
       this.dryT += dt;
       if (this.wasWet) {
@@ -248,23 +256,23 @@ export class Backflow extends Entity {
         this.rest = 0;
       }
       if (!this.bank) {
-        this._advance(dt,this._patrol(),this.leg > 1 ? 3.9 : 1.52);
+        const point = this._patrol();
+        const far = g.distance(pos.x,pos.z,point.x,point.z) > g.S * 1.5;
+        this._advance(dt,point,far ? 8.4 : 2.65);
       } else {
         const b = this.bank;
-        this._advance(dt,b,this.rest ? 0 : 9.4);
+        this._advance(dt,b,this.rest ? 0 : 10.6);
         if (g.distance(pos.x,pos.z,b.x,b.z) < .016) {
           this.rest += dt;
           if (b.dx != null) this.yaw = angleLerp(this.yaw,Math.atan2(b.dx,b.dz),Math.min(1,dt*18));
-          if (this.chasing && this.rest >= .66) {
+          if (this.chasing && this.rest >= .28) {
             this.climbT = 1.12;
             this.speed = 0;
             events.push('climb');
-          } else if (!this.chasing && this.rest >= .92) {
+          } else if (!this.chasing && this.rest >= .48) {
             this.bank = null;
             this.rest = 0;
-            // 마지막 물자국이 속한 수로에서 다음 순찰 구간으로 복귀한다.
-            const gates = level.layout.crossings;
-            this.leg = !gates ? 0 : this.remaining[this.lastWet] <= this.remaining[gates[1]] ? 3 : 2;
+            this.leg = 0;
           }
         }
       }

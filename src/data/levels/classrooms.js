@@ -34,10 +34,11 @@ export const classrooms = {
   entity: {
     kind: 'doll',
     wander: 1.6,
+    approach: 3.55,
     chase: 4.2,
     sight: 22,
     hearing: 1.3,
-    grace: 18,
+    grace: 10,
     flicker: { radius: 5, chance: 0.6 },
   },
   audio: { space: 'classrooms', hum: 0.55, drone: 1.0, reverb: 0.12, bell: true },

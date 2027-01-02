@@ -1,4 +1,5 @@
 import { Patrol } from './patrol.js';
+import { Encounter, openingCorner } from './encounter.js';
 // 엔티티 공통: 경로 이동, 끼임 처리, 소리 듣기, 조사·수색·배회 루틴.
 // 조형은 bodies, 행동은 각 엔티티의 _think에서 처리한다.
 import * as THREE from 'three';
@@ -53,6 +54,7 @@ export class Entity {
     this.mesh.position.copy(this.pos);
     this.cfg = theme.entity;
     this.patrol = ['hound', 'doll'].includes(this.cfg.kind) ? new Patrol(level) : null;
+    this.encounter = this.cfg.approach ? new Encounter() : null;
     this.active = false;
     this.grace = theme.entity.grace;
     this.learning = false;
@@ -100,6 +102,7 @@ export class Entity {
     if (this._sleeping(dt, events, world.player)) return events;
     this._sense(world.player, this.level);
     this.patrol?.tick(dt, this);
+    this.encounter?.tick(this, dt);
     this._think(dt, world, events);
     for (const event of pending) events.push(event);
     pending.length = 0;
@@ -113,7 +116,16 @@ export class Entity {
     if (this.active) return false;
     this.grace -= dt;
     const { learning } = this;
-    if ((learning ? this.grace >= -1e-8 : this.grace > 0) || this.pos.distanceTo(player.pos) < (learning ? 11 : 7)) return true;
+    if (learning ? this.grace >= -1e-8 : this.grace > 0) return true;
+    if (this.encounter && !this.encounter.placed) {
+      this.encounter.placed = true;
+      const corner = openingCorner(this, player);
+      if (corner) {
+        this.pos.set(corner.x, 0, corner.z);
+        this.stuckRef = corner;
+      }
+    }
+    if (this.pos.distanceTo(player.pos) < (learning ? 11 : 7)) return true;
     this.reaction = 1.55;
     this.active = true;
     this.mesh.visible = true;
@@ -149,11 +161,14 @@ export class Entity {
   }
 
   // 들으면 소리 난 곳으로 간다. 들었는지 여부를 돌려준다
-  hear(x, z, radius, level = this.level) {
+  hear(x, z, radius, level = this.level, source) {
     if (!this.active || this.state === CHASE) return false;
     const d = Math.hypot(x - this.pos.x, z - this.pos.z);
     const los = level.lineOfSight(this.pos.x, this.pos.z, x, z);
-    if (d > radius * this.cfg.hearing * (los ? 1 : 0.6)) return false;
+    if (d > radius * this.cfg.hearing * (los ? 1 : 0.6)) {
+      if (source === 'step') this.encounter?.step(this, x, z, radius);
+      return false;
+    }
     this._goInvestigate(x, z, level);
     return true;
   }
@@ -203,6 +218,8 @@ export class Entity {
         }
       } else this.farT = 0;
     }
+    if (this.state === WANDER && this.path === this.encounter?.route && this.path.length)
+      speed = this.cfg.approach;
     return { target, speed };
   }
 

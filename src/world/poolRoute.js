@@ -68,8 +68,7 @@ export function connectPools(layout) {
     open(edge, a, true);
   }
   layout.entityCell = deck[2];
-  layout.patrol = [next(deck[2], outside), deck[2], next(deck[mid], turn > mid ? outside : a),
-    next(deck[last], a), next(deck[mid], turn > mid ? outside : a)];
+  layout.channels = [next(deck[2], outside), next(deck[mid], turn > mid ? outside : a), next(deck[last], a)];
   layout.deck = deck;
   layout.crossings = [deck[2], deck[mid], deck[last]];
   layout.pillars = layout.pillars.filter(([x,z]) =>

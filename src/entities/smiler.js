@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Entity, CHASE } from './entity.js';
 import { buildMolt } from './bodies/smiler.js';
 import { resetGrip, pullFace, RIP_AT } from '../horror/creatures/smilerGrip.js';
-import { contactCheck } from '../horror/creatures/navigation.js';
+import { contactCheck, openCenter } from '../horror/creatures/navigation.js';
 
 const _v = new THREE.Vector3();
 
@@ -76,6 +76,17 @@ export class Molt extends Entity {
     return !this.shedReady && super.hear(...args);
   }
 
+  // 빛 건너편의 소리에 벽을 밀지 않고, 실제로 갈 수 있는 어둠까지 좁혀 온다.
+  _goInvestigate(x, z, level) {
+    const from = level.cellAt(this.pos.x, this.pos.z);
+    const cell = level.cellAt(x, z);
+    const near = this._darkNear(level, ...cell, from);
+    if (!near) return;
+    if (near[0] === cell[0] && near[1] === cell[1]) return super._goInvestigate(x, z, level);
+    const p = openCenter(level, near);
+    if (p) super._goInvestigate(p.x, p.z, level);
+  }
+
   _prepare({ level, have = 0 }) {
     if (!this.shedReady && level.goalTotal > 0 && have * 2 > level.goalTotal) startHunt(this);
   }
@@ -134,7 +145,7 @@ export class Molt extends Entity {
     // 벽 너머의 손전등 불빛에 끌려온다
     this.lureT -= dt;
     if (flash && !sees && this.state !== CHASE && !this.fleeing && this.dist < cfg.lure && this.lureT <= 0) {
-      this.lureT = 1.5;
+      this.lureT = .8;
       this._goInvestigate(player.pos.x, player.pos.z, level);
     }
 

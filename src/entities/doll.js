@@ -83,7 +83,7 @@ export class Doll extends Entity {
   }
 
   hear(x, z, radius, level = this.level, source) {
-    if (!this.active || !this.chasing) return super.hear(x, z, radius, level);
+    if (!this.active || !this.chasing) return super.hear(x, z, radius, level, source);
     if (source !== 'step' || this.observed) return false;
     if (!this.pursuit.hear(level, this.pos, this.lastSeen, { x, z }, radius * this.cfg.hearing, this.lostT))
       return false;

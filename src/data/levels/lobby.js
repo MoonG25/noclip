@@ -31,6 +31,7 @@ export const lobby = {
   entity: {
     kind: 'hound',
     wander: 1.2,
+    approach: 3.35,
     investigate: 2.8,
     chase: 5.2,
     sight: 0,

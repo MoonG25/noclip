@@ -70,7 +70,7 @@ function reveal(e, dt, player, time, camera, comfort, ev) {
   player.focused = false;
   e.focus = null;
   e.state = 'chase';
-  e.reaction = Math.max(e.reaction, comfort ? 1.85 : 1.35);
+  e.reaction = Math.max(e.reaction, comfort ? 1.85 : 1.05);
   ev.push('pursuit');
 }
 
@@ -107,10 +107,10 @@ export function hunt(e, dt, { level, player, time, camera, have, comfort }, ev) 
     }
     if (!target && !lit) target = roundCorner(e, level);
   }
-  e.charge = e.los && !lit && e.reaction <= 0 ? Math.min(1, e.charge + dt / 2.4) : 0;
+  e.charge = e.los && !lit && e.reaction <= 0 ? Math.min(1, e.charge + dt / 1.35) : 0;
   // 코너를 꺾으면 가속을 잃는다. 밝은 곳에서도 계속 쫓아온다.
-  const pace = lerp(3.05, e.tripped ? 4.85 : 4.6, Math.max(e.charge, smoothstep(e.dist, 8, 16)));
-  const speed = !e.peel ? lerp(3.6, 5.4, smoothstep(e.dist, 3, 10)) : lit ? 2.35 : pace;
+  const pace = lerp(3.95, e.tripped ? 5.25 : 4.95, Math.max(e.charge, smoothstep(e.dist, 6, 13)));
+  const speed = !e.peel ? lerp(4.4, 6.35, smoothstep(e.dist, 3, 10)) : lit ? 3.15 : pace;
   const moving = e._move(dt, level, target, speed, player.pos);
   if (moving) e._footstep(dt, e.peel ? .92 : 1.18, ev);
   if (e.peel === 1 && e.reaction <= 0) contactCheck(e, level, player, ev, true, .86);

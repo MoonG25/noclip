@@ -116,7 +116,7 @@ export class Game {
     this.tape = { elapsed: 0, deaths: 0, notes: new Set() };
     this.player.flashlight.battery = 100;
     this.begin(index, seed, preparedLevel);
-    if (index === 0) {
+    if (index === 0 && !this.progress.seen[0]) {
       this.entity.learning = true;
       this.entity.grace = this.entity.cfg.firstGrace;
     }
